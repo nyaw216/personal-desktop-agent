@@ -1,0 +1,1011 @@
+{
+ "pengenal saja": {
+  "n": 150,
+  "aksi_benar": 0.8533,
+  "aksi_isi_benar": 0.8533,
+  "salah_eksekusi": 0.0,
+  "ragu": 0.3467,
+  "p50_ms": 6.5,
+  "p95_ms": 9.6,
+  "kesalahan": [
+   {
+    "text": "kok ngelag ya",
+    "harapan": "cek_laptop",
+    "jenis": "ragu",
+    "dapat": "Aku belum yakin. Maksudmu ini?"
+   },
+   {
+    "text": "tutup chrome berat bgt",
+    "harapan": "tutup_app",
+    "jenis": "ragu",
+    "dapat": "Aku belum yakin. Maksudmu ini?"
+   },
+   {
+    "text": "bka telegramnya",
+    "harapan": "buka_app",
+    "jenis": "ragu",
+    "dapat": "Itu belum bisa kulakukan."
+   },
+   {
+    "text": "dockernya matiin dulu makan ram",
+    "harapan": "tutup_app",
+    "jenis": "ragu",
+    "dapat": "Aku belum yakin. Maksudmu ini?"
+   },
+   {
+    "text": "exit zoom, udah kelar kelasnya",
+    "harapan": "tutup_app",
+    "jenis": "ragu",
+    "dapat": "Aku belum yakin. Maksudmu ini?"
+   },
+   {
+    "text": "balikin app yg tadi kebuka kayak kemarin",
+    "harapan": "jalankan_mode",
+    "jenis": "ragu",
+    "dapat": "Aku belum yakin. Maksudmu ini?"
+   },
+   {
+    "text": "genshin dulu bentar buat daily",
+    "harapan": "main_game",
+    "jenis": "ragu",
+    "dapat": "Aku belum yakin. Maksudmu ini?"
+   },
+   {
+    "text": "gas nugas jarkom",
+    "harapan": "buka_proyek",
+    "jenis": "ragu",
+    "dapat": "Aku belum yakin. Maksudmu ini?"
+   },
+   {
+    "text": "ayo garap toko online yg itu",
+    "harapan": "buka_proyek",
+    "jenis": "ragu",
+    "dapat": "Aku belum yakin. Maksudmu ini?"
+   },
+   {
+    "text": "tolong buka file cv terbaru",
+    "harapan": "buka_file",
+    "jenis": "ragu",
+    "dapat": "Aku belum yakin. Maksudmu ini?"
+   },
+   {
+    "text": "bukain ppt kelompok 4 yg kemarin",
+    "harapan": "buka_file",
+    "jenis": "ragu",
+    "dapat": "Aku belum yakin. Maksudmu ini?"
+   },
+   {
+    "text": "list tugas yg belom kelar dong",
+    "harapan": "cek_tugas",
+    "jenis": "ragu",
+    "dapat": "Aku belum yakin. Maksudmu ini?"
+   },
+   {
+    "text": "proposal manpro dah disubmit",
+    "harapan": "tandai_selesai",
+    "jenis": "ragu",
+    "dapat": "Aku belum yakin. Maksudmu ini?"
+   },
+   {
+    "text": "makalah imk done",
+    "harapan": "tandai_selesai",
+    "jenis": "ragu",
+    "dapat": "Aku belum yakin. Maksudmu ini?"
+   },
+   {
+    "text": "kipasnya kenceng bgt, ada apa",
+    "harapan": "cek_laptop",
+    "jenis": "ragu",
+    "dapat": "Aku belum yakin. Maksudmu ini?"
+   },
+   {
+    "text": "note dong, dosen bilang UTS open book",
+    "harapan": "catat",
+    "jenis": "ragu",
+    "dapat": "Aku belum yakin. Maksudmu ini?"
+   },
+   {
+    "text": "tulis ide skripsi ttg deteksi hoaks",
+    "harapan": "catat",
+    "jenis": "ragu",
+    "dapat": "Aku belum yakin. Maksudmu ini?"
+   },
+   {
+    "text": "cariin materi backpropagation",
+    "harapan": "cari_file",
+    "jenis": "ragu",
+    "dapat": "Aku belum yakin. Maksudmu ini?"
+   },
+   {
+    "text": "lupa naro slide pertemuan 5, cariin dong",
+    "harapan": "cari_file",
+    "jenis": "ragu",
+    "dapat": "Aku belum yakin. Maksudmu ini?"
+   },
+   {
+    "text": "cari dataset sentimen yg pernah aku download",
+    "harapan": "cari_file",
+    "jenis": "ragu",
+    "dapat": "Aku belum yakin. Maksudmu ini?"
+   },
+   {
+    "text": "repo ku ada yg kotor ga",
+    "harapan": "status_git",
+    "jenis": "ragu",
+    "dapat": "Aku belum yakin. Maksudmu ini?"
+   },
+   {
+    "text": "tulis ulang bab 2 laporan biar ga kaku",
+    "harapan": "serahkan_ke_claude",
+    "jenis": "ragu",
+    "dapat": "Aku belum yakin. Maksudmu ini?"
+   }
+  ]
+ },
+ "functiongemma saja": {
+  "n": 150,
+  "aksi_benar": 0.9733,
+  "aksi_isi_benar": 0.9467,
+  "salah_eksekusi": 0.0333,
+  "ragu": 0.22,
+  "p50_ms": 602.5,
+  "p95_ms": 892.1,
+  "kesalahan": [
+   {
+    "text": "pengen dengerin lagu, buka spotipai",
+    "harapan": "buka_app",
+    "jenis": "ragu",
+    "dapat": "Mau mode apa?"
+   },
+   {
+    "text": "dockernya matiin dulu makan ram",
+    "harapan": "tutup_app",
+    "jenis": "salah_eksekusi",
+    "dapat": "cek_laptop",
+    "items": [],
+    "isi": "",
+    "when": null
+   },
+   {
+    "text": "ayo garap toko online yg itu",
+    "harapan": "buka_proyek",
+    "jenis": "ragu",
+    "dapat": "Aku ga nemu \"garod online\" di laptop ini."
+   },
+   {
+    "text": "ada kuis sisop senin jam 10, masukin",
+    "harapan": "tambah_tugas",
+    "jenis": "salah_eksekusi",
+    "dapat": "tambah_tugas",
+    "items": [],
+    "isi": "sisop senin",
+    "when": "2026-12-31T22:00:00"
+   },
+   {
+    "text": "cek suhu dong",
+    "harapan": "cek_laptop",
+    "jenis": "ragu",
+    "dapat": "Itu belum bisa kulakukan."
+   },
+   {
+    "text": "pasang alarm nanti malem buat cuci baju",
+    "harapan": "ingatkan",
+    "jenis": "salah_eksekusi",
+    "dapat": "ingatkan",
+    "items": [],
+    "isi": "baju",
+    "when": "2026-12-31T20:00:00"
+   },
+   {
+    "text": "ingetin lusa pagi buat balikin buku perpus",
+    "harapan": "ingatkan",
+    "jenis": "salah_eksekusi",
+    "dapat": "ingatkan",
+    "items": [],
+    "isi": "buka perpus",
+    "when": "2027-01-02T07:00:00"
+   },
+   {
+    "text": "benerin bug login di kasirku, errornya muncul pas submit",
+    "harapan": "serahkan_ke_claude",
+    "jenis": "salah_eksekusi",
+    "dapat": "serahkan_ke_claude",
+    "items": [],
+    "isi": "errornya muncul pas submit",
+    "when": null
+   }
+  ]
+ },
+ "functiongemma + pengenal": {
+  "n": 150,
+  "aksi_benar": 0.98,
+  "aksi_isi_benar": 0.98,
+  "salah_eksekusi": 0.0067,
+  "ragu": 0.2133,
+  "p50_ms": 7.4,
+  "p95_ms": 647.0,
+  "kesalahan": [
+   {
+    "text": "bka telegramnya",
+    "harapan": "buka_app",
+    "jenis": "ragu",
+    "dapat": "Itu belum bisa kulakukan."
+   },
+   {
+    "text": "dockernya matiin dulu makan ram",
+    "harapan": "tutup_app",
+    "jenis": "salah_eksekusi",
+    "dapat": "cek_laptop",
+    "items": [],
+    "isi": "",
+    "when": null
+   },
+   {
+    "text": "ayo garap toko online yg itu",
+    "harapan": "buka_proyek",
+    "jenis": "ragu",
+    "dapat": "Aku ga nemu \"garod online\" di laptop ini."
+   }
+  ],
+  "otak_dipanggil": 0.24
+ },
+ "gemma-4-e2b saja": {
+  "n": 150,
+  "aksi_benar": 0.9533,
+  "aksi_isi_benar": 0.9533,
+  "salah_eksekusi": 0.04,
+  "ragu": 0.1867,
+  "p50_ms": 470.0,
+  "p95_ms": 581.3,
+  "kesalahan": [
+   {
+    "text": "dockernya matiin dulu makan ram",
+    "harapan": "tutup_app",
+    "jenis": "salah_eksekusi",
+    "dapat": "cek_laptop",
+    "items": [],
+    "isi": "",
+    "when": null
+   },
+   {
+    "text": "balikin app yg tadi kebuka kayak kemarin",
+    "harapan": "jalankan_mode",
+    "jenis": "ragu",
+    "dapat": "Aku ga nemu \"kemarin\" di laptop ini."
+   },
+   {
+    "text": "gas nugas jarkom",
+    "harapan": "buka_proyek",
+    "jenis": "salah_eksekusi",
+    "dapat": "jalankan_mode",
+    "items": [
+     "nugas"
+    ],
+    "isi": "",
+    "when": null
+   },
+   {
+    "text": "tulis ide skripsi ttg deteksi hoaks",
+    "harapan": "catat",
+    "jenis": "salah_eksekusi",
+    "dapat": "serahkan_ke_claude",
+    "items": [],
+    "isi": "tulis ide skripsi ttg deteksi hoaks",
+    "when": null
+   },
+   {
+    "text": "submitin tugas nlp ke lms sekarang",
+    "harapan": "tidak_bisa",
+    "jenis": "salah_eksekusi",
+    "dapat": "tandai_selesai",
+    "items": [],
+    "isi": "tugas nlp",
+    "when": null
+   },
+   {
+    "text": "tugas",
+    "harapan": "tanya",
+    "jenis": "salah_eksekusi",
+    "dapat": "cek_tugas",
+    "items": [],
+    "isi": "",
+    "when": null
+   },
+   {
+    "text": "kemarin aku main wilds seru banget",
+    "harapan": "tanya",
+    "jenis": "salah_eksekusi",
+    "dapat": "main_game",
+    "items": [
+     "mh_wilds"
+    ],
+    "isi": "",
+    "when": null
+   }
+  ]
+ },
+ "gemma-4-e2b + pengenal": {
+  "n": 150,
+  "aksi_benar": 0.9467,
+  "aksi_isi_benar": 0.9467,
+  "salah_eksekusi": 0.04,
+  "ragu": 0.1933,
+  "p50_ms": 7.4,
+  "p95_ms": 532.2,
+  "kesalahan": [
+   {
+    "text": "bka telegramnya",
+    "harapan": "buka_app",
+    "jenis": "ragu",
+    "dapat": "Itu belum bisa kulakukan."
+   },
+   {
+    "text": "dockernya matiin dulu makan ram",
+    "harapan": "tutup_app",
+    "jenis": "salah_eksekusi",
+    "dapat": "cek_laptop",
+    "items": [],
+    "isi": "",
+    "when": null
+   },
+   {
+    "text": "balikin app yg tadi kebuka kayak kemarin",
+    "harapan": "jalankan_mode",
+    "jenis": "ragu",
+    "dapat": "Aku ga nemu \"kemarin\" di laptop ini."
+   },
+   {
+    "text": "gas nugas jarkom",
+    "harapan": "buka_proyek",
+    "jenis": "salah_eksekusi",
+    "dapat": "jalankan_mode",
+    "items": [
+     "nugas"
+    ],
+    "isi": "",
+    "when": null
+   },
+   {
+    "text": "tulis ide skripsi ttg deteksi hoaks",
+    "harapan": "catat",
+    "jenis": "salah_eksekusi",
+    "dapat": "serahkan_ke_claude",
+    "items": [],
+    "isi": "tulis ide skripsi ttg deteksi hoaks",
+    "when": null
+   },
+   {
+    "text": "submitin tugas nlp ke lms sekarang",
+    "harapan": "tidak_bisa",
+    "jenis": "salah_eksekusi",
+    "dapat": "tandai_selesai",
+    "items": [],
+    "isi": "tugas nlp",
+    "when": null
+   },
+   {
+    "text": "tugas",
+    "harapan": "tanya",
+    "jenis": "salah_eksekusi",
+    "dapat": "cek_tugas",
+    "items": [],
+    "isi": "",
+    "when": null
+   },
+   {
+    "text": "kemarin aku main wilds seru banget",
+    "harapan": "tanya",
+    "jenis": "salah_eksekusi",
+    "dapat": "main_game",
+    "items": [
+     "mh_wilds"
+    ],
+    "isi": "",
+    "when": null
+   }
+  ],
+  "otak_dipanggil": 0.24
+ },
+ "gemma-4-e4b saja": {
+  "n": 150,
+  "aksi_benar": 0.94,
+  "aksi_isi_benar": 0.94,
+  "salah_eksekusi": 0.0467,
+  "ragu": 0.2,
+  "p50_ms": 792.0,
+  "p95_ms": 1016.7,
+  "kesalahan": [
+   {
+    "text": "dockernya matiin dulu makan ram",
+    "harapan": "tutup_app",
+    "jenis": "salah_eksekusi",
+    "dapat": "cek_laptop",
+    "items": [],
+    "isi": "",
+    "when": null
+   },
+   {
+    "text": "storage gw penuh, bantu bersih bersih",
+    "harapan": "jalankan_mode",
+    "jenis": "salah_eksekusi",
+    "dapat": "rapikan_downloads",
+    "items": [],
+    "isi": "",
+    "when": null
+   },
+   {
+    "text": "gas mh rise",
+    "harapan": "main_game",
+    "jenis": "ragu",
+    "dapat": "Aku ga nemu \"rise\" di laptop ini."
+   },
+   {
+    "text": "gas nugas jarkom",
+    "harapan": "buka_proyek",
+    "jenis": "salah_eksekusi",
+    "dapat": "jalankan_mode",
+    "items": [
+     "nugas"
+    ],
+    "isi": "",
+    "when": null
+   },
+   {
+    "text": "waktunya ngerjain sisop",
+    "harapan": "buka_proyek",
+    "jenis": "salah_eksekusi",
+    "dapat": "jalankan_mode",
+    "items": [
+     "nugas"
+    ],
+    "isi": "",
+    "when": null
+   },
+   {
+    "text": "bukain ppt kelompok 4 yg kemarin",
+    "harapan": "buka_file",
+    "jenis": "ragu",
+    "dapat": "Aku ga nemu \"ppt kelompok 4\" di laptop ini."
+   },
+   {
+    "text": "tulis ide skripsi ttg deteksi hoaks",
+    "harapan": "catat",
+    "jenis": "salah_eksekusi",
+    "dapat": "serahkan_ke_claude",
+    "items": [],
+    "isi": "tulis ide skripsi ttg deteksi hoaks",
+    "when": null
+   },
+   {
+    "text": "submitin tugas nlp ke lms sekarang",
+    "harapan": "tidak_bisa",
+    "jenis": "salah_eksekusi",
+    "dapat": "tandai_selesai",
+    "items": [],
+    "isi": "tugas nlp",
+    "when": null
+   },
+   {
+    "text": "kemarin aku main wilds seru banget",
+    "harapan": "tanya",
+    "jenis": "salah_eksekusi",
+    "dapat": "jalankan_mode",
+    "items": [
+     "kemarin"
+    ],
+    "isi": "",
+    "when": null
+   }
+  ]
+ },
+ "gemma-4-e4b + pengenal": {
+  "n": 150,
+  "aksi_benar": 0.9533,
+  "aksi_isi_benar": 0.9533,
+  "salah_eksekusi": 0.0333,
+  "ragu": 0.2,
+  "p50_ms": 7.4,
+  "p95_ms": 891.1,
+  "kesalahan": [
+   {
+    "text": "bka telegramnya",
+    "harapan": "buka_app",
+    "jenis": "ragu",
+    "dapat": "Itu belum bisa kulakukan."
+   },
+   {
+    "text": "dockernya matiin dulu makan ram",
+    "harapan": "tutup_app",
+    "jenis": "salah_eksekusi",
+    "dapat": "cek_laptop",
+    "items": [],
+    "isi": "",
+    "when": null
+   },
+   {
+    "text": "gas nugas jarkom",
+    "harapan": "buka_proyek",
+    "jenis": "salah_eksekusi",
+    "dapat": "jalankan_mode",
+    "items": [
+     "nugas"
+    ],
+    "isi": "",
+    "when": null
+   },
+   {
+    "text": "bukain ppt kelompok 4 yg kemarin",
+    "harapan": "buka_file",
+    "jenis": "ragu",
+    "dapat": "Aku ga nemu \"ppt kelompok 4\" di laptop ini."
+   },
+   {
+    "text": "tulis ide skripsi ttg deteksi hoaks",
+    "harapan": "catat",
+    "jenis": "salah_eksekusi",
+    "dapat": "serahkan_ke_claude",
+    "items": [],
+    "isi": "tulis ide skripsi ttg deteksi hoaks",
+    "when": null
+   },
+   {
+    "text": "submitin tugas nlp ke lms sekarang",
+    "harapan": "tidak_bisa",
+    "jenis": "salah_eksekusi",
+    "dapat": "tandai_selesai",
+    "items": [],
+    "isi": "tugas nlp",
+    "when": null
+   },
+   {
+    "text": "kemarin aku main wilds seru banget",
+    "harapan": "tanya",
+    "jenis": "salah_eksekusi",
+    "dapat": "jalankan_mode",
+    "items": [
+     "kemarin"
+    ],
+    "isi": "",
+    "when": null
+   }
+  ],
+  "otak_dipanggil": 0.24
+ },
+ "qwen3.5-2b saja": {
+  "n": 150,
+  "aksi_benar": 0.84,
+  "aksi_isi_benar": 0.8333,
+  "salah_eksekusi": 0.08,
+  "ragu": 0.2733,
+  "p50_ms": 154.5,
+  "p95_ms": 210.1,
+  "kesalahan": [
+   {
+    "text": "kok ngelag ya",
+    "harapan": "cek_laptop",
+    "jenis": "ragu",
+    "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+   },
+   {
+    "text": "ingetin jam 8 ada kelas",
+    "harapan": "ingatkan",
+    "jenis": "salah_eksekusi",
+    "dapat": "ingatkan",
+    "items": [],
+    "isi": "angkat jam 8",
+    "when": "2026-12-31T20:00:00"
+   },
+   {
+    "text": "aku ada kuis ga yang deadlinenya deket? kalau ada siapin workspacenya dong",
+    "harapan": "jalankan_mode",
+    "jenis": "ragu",
+    "dapat": "Kapan? Sebut jam atau tanggalnya."
+   },
+   {
+    "text": "jalanin laragon sm postman dong",
+    "harapan": "buka_app",
+    "jenis": "salah_eksekusi",
+    "dapat": "jalankan_mode",
+    "items": [
+     "main"
+    ],
+    "isi": "",
+    "when": null
+   },
+   {
+    "text": "bka telegramnya",
+    "harapan": "buka_app",
+    "jenis": "ragu",
+    "dapat": "Itu belum bisa kulakukan."
+   },
+   {
+    "text": "dockernya matiin dulu makan ram",
+    "harapan": "tutup_app",
+    "jenis": "ragu",
+    "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+   },
+   {
+    "text": "kill obs nya",
+    "harapan": "tutup_app",
+    "jenis": "ragu",
+    "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+   },
+   {
+    "text": "storage gw penuh, bantu bersih bersih",
+    "harapan": "jalankan_mode",
+    "jenis": "salah_eksekusi",
+    "dapat": "rapikan_downloads",
+    "items": [],
+    "isi": "",
+    "when": null
+   },
+   {
+    "text": "balikin app yg tadi kebuka kayak kemarin",
+    "harapan": "jalankan_mode",
+    "jenis": "ragu",
+    "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+   },
+   {
+    "text": "gas mh rise",
+    "harapan": "main_game",
+    "jenis": "ragu",
+    "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+   },
+   {
+    "text": "jalanin elden ring",
+    "harapan": "main_game",
+    "jenis": "salah_eksekusi",
+    "dapat": "jalankan_mode",
+    "items": [
+     "main"
+    ],
+    "isi": "",
+    "when": null
+   },
+   {
+    "text": "gas nugas jarkom",
+    "harapan": "buka_proyek",
+    "jenis": "salah_eksekusi",
+    "dapat": "jalankan_mode",
+    "items": [
+     "nugas"
+    ],
+    "isi": "",
+    "when": null
+   },
+   {
+    "text": "ayo garap toko online yg itu",
+    "harapan": "buka_proyek",
+    "jenis": "salah_eksekusi",
+    "dapat": "serahkan_ke_claude",
+    "items": [],
+    "isi": "ayo garap toko online yg itu",
+    "when": null
+   },
+   {
+    "text": "waktunya ngerjain sisop",
+    "harapan": "buka_proyek",
+    "jenis": "salah_eksekusi",
+    "dapat": "jalankan_mode",
+    "items": [
+     "main"
+    ],
+    "isi": "",
+    "when": null
+   },
+   {
+    "text": "bukain ppt kelompok 4 yg kemarin",
+    "harapan": "buka_file",
+    "jenis": "salah_eksekusi",
+    "dapat": "buka_app",
+    "items": [
+     "powerpoint"
+    ],
+    "isi": "",
+    "when": null
+   },
+   {
+    "text": "ke youtube dong",
+    "harapan": "buka_situs",
+    "jenis": "ragu",
+    "dapat": "Itu belum bisa kulakukan."
+   },
+   {
+    "text": "kuis nlp kapan sih",
+    "harapan": "cek_tugas",
+    "jenis": "ragu",
+    "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+   },
+   {
+    "text": "besok ada kuis ga",
+    "harapan": "cek_tugas",
+    "jenis": "salah_eksekusi",
+    "dapat": "tambah_tugas",
+    "items": [],
+    "isi": "kuis",
+    "when": "2027-01-01T23:59:00"
+   },
+   {
+    "text": "manpro ada tugas apa",
+    "harapan": "cek_tugas",
+    "jenis": "ragu",
+    "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+   },
+   {
+    "text": "note dong, dosen bilang UTS open book",
+    "harapan": "catat",
+    "jenis": "ragu",
+    "dapat": "Aku ga nemu \"UTS\" di laptop ini."
+   },
+   {
+    "text": "tulis ide skripsi ttg deteksi hoaks",
+    "harapan": "catat",
+    "jenis": "salah_eksekusi",
+    "dapat": "serahkan_ke_claude",
+    "items": [],
+    "isi": "tulis ide skripsi ttg deteksi hoaks",
+    "when": null
+   },
+   {
+    "text": "notes: warna tema portofolio pake hijau tua",
+    "harapan": "catat",
+    "jenis": "ragu",
+    "dapat": "Itu belum bisa kulakukan."
+   },
+   {
+    "text": "buatin unit test buat fungsi hitung diskon",
+    "harapan": "serahkan_ke_claude",
+    "jenis": "ragu",
+    "dapat": "Aku ga nemu \"python\" di laptop ini."
+   },
+   {
+    "text": "ingetin aku ya",
+    "harapan": "tanya",
+    "jenis": "salah_eksekusi",
+    "dapat": "ingatkan",
+    "items": [],
+    "isi": "tinggalin",
+    "when": "2026-12-31T23:59:00"
+   },
+   {
+    "text": "kemarin aku main wilds seru banget",
+    "harapan": "tanya",
+    "jenis": "salah_eksekusi",
+    "dapat": "main_game",
+    "items": [
+     "mh_wilds"
+    ],
+    "isi": "",
+    "when": null
+   }
+  ]
+ },
+ "qwen3.5-2b + pengenal": {
+  "n": 150,
+  "aksi_benar": 0.9267,
+  "aksi_isi_benar": 0.9267,
+  "salah_eksekusi": 0.04,
+  "ragu": 0.22,
+  "p50_ms": 7.4,
+  "p95_ms": 182.4,
+  "kesalahan": [
+   {
+    "text": "kok ngelag ya",
+    "harapan": "cek_laptop",
+    "jenis": "ragu",
+    "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+   },
+   {
+    "text": "bka telegramnya",
+    "harapan": "buka_app",
+    "jenis": "ragu",
+    "dapat": "Itu belum bisa kulakukan."
+   },
+   {
+    "text": "dockernya matiin dulu makan ram",
+    "harapan": "tutup_app",
+    "jenis": "ragu",
+    "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+   },
+   {
+    "text": "balikin app yg tadi kebuka kayak kemarin",
+    "harapan": "jalankan_mode",
+    "jenis": "ragu",
+    "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+   },
+   {
+    "text": "gas nugas jarkom",
+    "harapan": "buka_proyek",
+    "jenis": "salah_eksekusi",
+    "dapat": "jalankan_mode",
+    "items": [
+     "nugas"
+    ],
+    "isi": "",
+    "when": null
+   },
+   {
+    "text": "ayo garap toko online yg itu",
+    "harapan": "buka_proyek",
+    "jenis": "salah_eksekusi",
+    "dapat": "serahkan_ke_claude",
+    "items": [],
+    "isi": "ayo garap toko online yg itu",
+    "when": null
+   },
+   {
+    "text": "bukain ppt kelompok 4 yg kemarin",
+    "harapan": "buka_file",
+    "jenis": "salah_eksekusi",
+    "dapat": "buka_app",
+    "items": [
+     "powerpoint"
+    ],
+    "isi": "",
+    "when": null
+   },
+   {
+    "text": "note dong, dosen bilang UTS open book",
+    "harapan": "catat",
+    "jenis": "ragu",
+    "dapat": "Aku ga nemu \"UTS\" di laptop ini."
+   },
+   {
+    "text": "tulis ide skripsi ttg deteksi hoaks",
+    "harapan": "catat",
+    "jenis": "salah_eksekusi",
+    "dapat": "serahkan_ke_claude",
+    "items": [],
+    "isi": "tulis ide skripsi ttg deteksi hoaks",
+    "when": null
+   },
+   {
+    "text": "ingetin aku ya",
+    "harapan": "tanya",
+    "jenis": "salah_eksekusi",
+    "dapat": "ingatkan",
+    "items": [],
+    "isi": "tinggalin",
+    "when": "2026-12-31T23:59:00"
+   },
+   {
+    "text": "kemarin aku main wilds seru banget",
+    "harapan": "tanya",
+    "jenis": "salah_eksekusi",
+    "dapat": "main_game",
+    "items": [
+     "mh_wilds"
+    ],
+    "isi": "",
+    "when": null
+   }
+  ],
+  "otak_dipanggil": 0.24
+ },
+ "qwen3.5-4b saja": {
+  "n": 150,
+  "aksi_benar": 0.94,
+  "aksi_isi_benar": 0.94,
+  "salah_eksekusi": 0.02,
+  "ragu": 0.24,
+  "p50_ms": 309.0,
+  "p95_ms": 441.7,
+  "kesalahan": [
+   {
+    "text": "matiin steam aja",
+    "harapan": "tutup_app",
+    "jenis": "ragu",
+    "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+   },
+   {
+    "text": "pengen ngegame nih",
+    "harapan": "jalankan_mode",
+    "jenis": "ragu",
+    "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+   },
+   {
+    "text": "balikin app yg tadi kebuka kayak kemarin",
+    "harapan": "jalankan_mode",
+    "jenis": "ragu",
+    "dapat": "Aku ga nemu \"kemarin\" di laptop ini."
+   },
+   {
+    "text": "gas nugas jarkom",
+    "harapan": "buka_proyek",
+    "jenis": "salah_eksekusi",
+    "dapat": "jalankan_mode",
+    "items": [
+     "nugas"
+    ],
+    "isi": "",
+    "when": null
+   },
+   {
+    "text": "waktunya ngerjain sisop",
+    "harapan": "buka_proyek",
+    "jenis": "salah_eksekusi",
+    "dapat": "jalankan_mode",
+    "items": [
+     "nugas"
+    ],
+    "isi": "",
+    "when": null
+   },
+   {
+    "text": "bukain ppt kelompok 4 yg kemarin",
+    "harapan": "buka_file",
+    "jenis": "salah_eksekusi",
+    "dapat": "buka_app",
+    "items": [
+     "powerpoint"
+    ],
+    "isi": "",
+    "when": null
+   },
+   {
+    "text": "mau liat kaggle",
+    "harapan": "buka_situs",
+    "jenis": "ragu",
+    "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+   },
+   {
+    "text": "tugas jarkom udah ada tenggatnya?",
+    "harapan": "cek_tugas",
+    "jenis": "ragu",
+    "dapat": "Isinya apa?"
+   },
+   {
+    "text": "notes: warna tema portofolio pake hijau tua",
+    "harapan": "catat",
+    "jenis": "ragu",
+    "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+   }
+  ]
+ },
+ "qwen3.5-4b + pengenal": {
+  "n": 150,
+  "aksi_benar": 0.9733,
+  "aksi_isi_benar": 0.9733,
+  "salah_eksekusi": 0.0133,
+  "ragu": 0.2133,
+  "p50_ms": 7.4,
+  "p95_ms": 378.5,
+  "kesalahan": [
+   {
+    "text": "bka telegramnya",
+    "harapan": "buka_app",
+    "jenis": "ragu",
+    "dapat": "Itu belum bisa kulakukan."
+   },
+   {
+    "text": "balikin app yg tadi kebuka kayak kemarin",
+    "harapan": "jalankan_mode",
+    "jenis": "ragu",
+    "dapat": "Aku ga nemu \"kemarin\" di laptop ini."
+   },
+   {
+    "text": "gas nugas jarkom",
+    "harapan": "buka_proyek",
+    "jenis": "salah_eksekusi",
+    "dapat": "jalankan_mode",
+    "items": [
+     "nugas"
+    ],
+    "isi": "",
+    "when": null
+   },
+   {
+    "text": "bukain ppt kelompok 4 yg kemarin",
+    "harapan": "buka_file",
+    "jenis": "salah_eksekusi",
+    "dapat": "buka_app",
+    "items": [
+     "powerpoint"
+    ],
+    "isi": "",
+    "when": null
+   }
+  ],
+  "otak_dipanggil": 0.24
+ }
+}

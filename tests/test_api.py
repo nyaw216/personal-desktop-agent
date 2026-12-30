@@ -105,3 +105,12 @@ def test_broken_settings_file_is_set_aside_not_erased(tmp_path):
     (tmp_path / "config.json").write_text("{rusak", encoding="utf-8")
     assert Settings(tmp_path)["brain_mode"] == "privat"
     assert (tmp_path / "config.rusak.json").read_text(encoding="utf-8") == "{rusak"
+
+
+def test_taught_routines_can_be_seen_and_forgotten(app):
+    runtime, client = app
+    runtime.memory.save_routine("nonton anime", "nonton anime", [("app", "discord", "Discord")])
+    row = client.get("/api/routines", headers=GOOD).json()["routines"][0]
+    assert row["label"] == "nonton anime" and row["steps"] == ["Discord"]
+    assert client.delete(f"/api/routines/{row['id']}", headers={**GOOD, "content-type": "application/json"}).json() == {"ok": True}
+    assert client.get("/api/routines", headers=GOOD).json() == {"routines": []}

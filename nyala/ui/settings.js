@@ -152,8 +152,22 @@ export function settings(akar) {
     }
   }
 
+  const rutinitas = h('div', { class: 'blok' });
+  async function muatRutinitas() {
+    try {
+      const { routines } = await api('GET', '/api/routines');
+      rutinitas.replaceChildren(
+        h('p', { class: 'redup', text: 'Ajari lewat bar: "kalau aku mau nonton anime, buka Discord sama Spotify". Hanya untuk membuka sesuatu, dan selalu ditanya dulu sebelum diingat.' }),
+        routines.length ? h('ul', { class: 'kiriman' }, routines.map((r) => h('li', {},
+          h('div', { class: 'kiriman-kepala' }, h('strong', { text: r.label }), h('span', { class: 'redup', text: r.steps.join(', ') })),
+          tombolHapus('Lupakan', `Lupakan "${r.label}"?`, 'Ya, lupakan', async (b) => { await jalankan(b, () => api('DELETE', `/api/routines/${r.id}`), 'Dilupakan.'); await muatRutinitas(); })))) : '');
+    } catch (err) {
+      rutinitas.replaceChildren(galatKotak(err, muatRutinitas));
+    }
+  }
+
   const bagian = (id, judul, ...isi) => h('section', { id, 'aria-labelledby': `${id}-judul` }, h('h2', { id: `${id}-judul`, text: judul }), ...isi);
-  const tautan = [['otak', 'Otak'], ['model', 'Model di laptop'], ['haiku', 'Kunci Haiku'], ['umum', 'Umum'], ['kiriman', 'Yang dikirim']];
+  const tautan = [['otak', 'Otak'], ['model', 'Model di laptop'], ['haiku', 'Kunci Haiku'], ['umum', 'Umum'], ['rutinitas', 'Rutinitas'], ['kiriman', 'Yang dikirim']];
 
   const isi = h('div', { class: 'setelan-isi' },
     bagian('otak', 'Otak', h('fieldset', {}, h('legend', { class: 'sr', text: 'Pilih otak' }), radio.map(([, l]) => l)), butuhKunci),
@@ -177,6 +191,7 @@ export function settings(akar) {
       sakelar(desktop, 'Panel di desktop', 'Panel kecil menempel di atas wallpaper.'),
       pintasan, simpanan,
       h('div', { class: 'aksi' }, tombolHapus('Matikan NYALA', 'Pengingat tidak akan muncul sampai NYALA dibuka lagi.', 'Ya, matikan', () => panggil('quit')))),
+    bagian('rutinitas', 'Rutinitas', rutinitas),
     bagian('kiriman', 'Yang dikirim hari ini', kiriman));
 
   const bara = ikon('nyala', 'bara');
@@ -228,6 +243,7 @@ export function settings(akar) {
   }
 
   function refresh() {
+    muatRutinitas();
     muatKiriman();
     return muat();
   }

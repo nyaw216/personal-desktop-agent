@@ -192,3 +192,7 @@ def test_only_privacy_package_touches_the_network():
             found += [(rel, n) for n in names if n in NETWORK or n.split(".")[0] in NETWORK or n == "impor dinamis"]
     # Soket pendengar loopback milik server lokal; bukan sambungan keluar.
     assert [f for f in found if f != ("nyala/shell/app.py", "socket")] == []
+
+
+def test_new_style_google_key_is_red():
+    assert red.find("ini AQ.Xy0CONTOHabcdefghijklmnopqrstuvwxyz012345") == ["kunci atau token"]

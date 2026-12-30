@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 438" font-family="Segoe UI, system-ui, sans-serif" font-size="13" role="img" aria-label="Perintah yang benar per model pada 150 kalimat uji">
+<style>.s{fill:#fff}.t{fill:#191919}.r{fill:#666}.g{stroke:#e4e4e4}.a{fill:#257de0}.b{fill:#f47230}.l{stroke:#191919}@media(prefers-color-scheme:dark){.s{fill:#191919}.t{fill:#efefef}.r{fill:#9c9c9c}.g{stroke:#383838}.a{fill:#338ced}.b{fill:#e76624}.l{stroke:#efefef}}</style>
+<rect class="s" width="720" height="438"/>
+<text class="t" x="20" y="28" font-size="16" font-weight="600">Perintah yang aksi dan isinya benar, 150 kalimat uji</text>
+<rect class="a" x="20" y="44" width="12" height="12" rx="3"/><text class="r" x="38" y="55">Model sendirian</text>
+<rect class="b" x="150" y="44" width="12" height="12" rx="3"/><text class="r" x="168" y="55">Pengenal cepat dulu, model saat ragu</text>
+<line class="g" x1="150" y1="84" x2="150" y2="404"/><text class="r" x="150" y="424" text-anchor="middle">0%</text>
+<line class="g" x1="267.5" y1="84" x2="267.5" y2="404"/><text class="r" x="267.5" y="424" text-anchor="middle">25%</text>
+<line class="g" x1="385.0" y1="84" x2="385.0" y2="404"/><text class="r" x="385.0" y="424" text-anchor="middle">50%</text>
+<line class="g" x1="502.5" y1="84" x2="502.5" y2="404"/><text class="r" x="502.5" y="424" text-anchor="middle">75%</text>
+<line class="g" x1="620" y1="84" x2="620" y2="404"/><text class="r" x="620" y="424" text-anchor="middle">100%</text>
+<text class="t" x="138" y="114" text-anchor="end">Pengenal cepat saja</text>
+<path class="b" d="M150 101h397.1a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4h-397.1z"><title>Pengenal cepat saja: 85.3%</title></path><text class="t" x="557.1" y="113">85.3%</text>
+<text class="t" x="138" y="166" text-anchor="end">FunctionGemma</text>
+<path class="a" d="M150 144h440.9a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4h-440.9z"><title>FunctionGemma: 94.7%</title></path><text class="t" x="600.9" y="156">94.7%</text>
+<path class="b" d="M150 162h456.6a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4h-456.6z"><title>FunctionGemma: 98.0%</title></path><text class="t" x="616.6" y="174">98.0%</text>
+<text class="t" x="138" y="218" text-anchor="end">Qwen 3.5 4B</text>
+<path class="a" d="M150 196h437.8a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4h-437.8z"><title>Qwen 3.5 4B: 94.0%</title></path><text class="t" x="597.8" y="208">94.0%</text>
+<path class="b" d="M150 214h453.5a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4h-453.5z"><title>Qwen 3.5 4B: 97.3%</title></path><text class="t" x="613.5" y="226">97.3%</text>
+<text class="t" x="138" y="270" text-anchor="end">Gemma 4 E4B</text>
+<path class="a" d="M150 248h437.8a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4h-437.8z"><title>Gemma 4 E4B: 94.0%</title></path><text class="t" x="597.8" y="260">94.0%</text>
+<path class="b" d="M150 266h444.1a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4h-444.1z"><title>Gemma 4 E4B: 95.3%</title></path><text class="t" x="604.1" y="278">95.3%</text>
+<text class="t" x="138" y="322" text-anchor="end">Gemma 4 E2B</text>
+<path class="a" d="M150 300h444.1a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4h-444.1z"><title>Gemma 4 E2B: 95.3%</title></path><text class="t" x="604.1" y="312">95.3%</text>
+<path class="b" d="M150 318h440.9a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4h-440.9z"><title>Gemma 4 E2B: 94.7%</title></path><text class="t" x="600.9" y="330">94.7%</text>
+<text class="t" x="138" y="374" text-anchor="end">Qwen 3.5 2B</text>
+<path class="a" d="M150 352h387.7a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4h-387.7z"><title>Qwen 3.5 2B: 83.3%</title></path><text class="t" x="547.7" y="364">83.3%</text>
+<path class="b" d="M150 370h431.5a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4h-431.5z"><title>Qwen 3.5 2B: 92.7%</title></path><text class="t" x="591.5" y="382">92.7%</text>
+<line class="l" x1="573.0" y1="84" x2="573.0" y2="404" stroke-dasharray="4 4"/><text class="t" x="573.0" y="79" text-anchor="middle">batas lulus 90%</text></svg>

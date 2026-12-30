@@ -21,6 +21,19 @@ Asisten laptop Windows. Tulis satu kalimat, NYALA membuka app, menyiapkan game a
 
 Menutup app dan memindahkan file selalu menunggu satu klik. NYALA tidak bisa menghapus file, mengirim pesan, atau membaca email.
 
+## Mengajari NYALA
+
+Kegiatan yang belum dikenal bisa diajarkan lewat kalimat biasa:
+
+| Tulis | Yang terjadi |
+|---|---|
+| `kalau aku mau nonton anime, buka discord sama spotify` | Rutinitas baru |
+| `sekarang kalau aku minta lanjut tugas nlp, buka whatsapp juga ya` | Langkah tambahan untuk perintah yang sudah ada |
+| `aku mau rekaman podcast` | Belum dikenal, jadi NYALA bertanya apa saja yang dibuka |
+| `kamu sudah diajari apa aja` · `lupain nonton anime` | Melihat dan melupakan |
+
+NYALA menunjukkan dulu apa yang ditangkapnya dan baru mengingat setelah satu klik. Yang bisa diajarkan hanya **membuka** app, game, situs, dan folder; menutup, menghapus, dan mengirim tidak bisa. Kalimat ajaran dibaca dengan aturan pasti di laptop, tidak pernah dikirim ke AI.
+
 ## Cara kerja
 
 1. **Pengenal cepat** (e5-small dan TF-IDF, di prosesor) mengenali perintah dalam hitungan milidetik.

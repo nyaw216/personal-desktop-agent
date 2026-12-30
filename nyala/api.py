@@ -219,6 +219,14 @@ def create_app(token: str, port: int, runtime: Runtime) -> FastAPI:
         runtime.brain.delete()
         return {"state": runtime.brain.state}
 
+    @app.get("/api/routines")
+    def taught() -> dict[str, Any]:
+        return {"routines": [{"id": r["id"], "label": r["label"], "steps": [s[2] for s in r["steps"]]} for r in runtime.memory.routines()]}
+
+    @app.delete("/api/routines/{routine_id}")
+    def forget(routine_id: int) -> dict[str, Any]:
+        return {"ok": runtime.memory.delete_routine(routine_id)}
+
     @app.get("/api/outbox")
     def outbox() -> dict[str, Any]:
         return {"entries": runtime.gateway.outbox()}

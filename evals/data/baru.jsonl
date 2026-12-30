@@ -1,0 +1,67 @@
+{"text": "nyalain spotify ya, pengen denger lagu sambil kerja", "action": "buka_app", "trap": false, "also": ["jalankan_mode"], "ids": ["spotify"]}
+{"text": "eh bukain word sebentar", "action": "buka_app", "trap": false, "also": [], "ids": ["word"]}
+{"text": "gw butuh zoom sekarang, kelas mulai 5 menit lagi", "action": "buka_app", "trap": false, "also": [], "ids": ["zoom"]}
+{"text": "postman sama docker tolong dinyalain", "action": "buka_app", "trap": false, "also": [], "ids": ["postman", "docker"]}
+{"text": "coba munculin obsidian", "action": "buka_app", "trap": false, "also": [], "ids": ["obsidian"]}
+{"text": "mau ngecek penyimpanan pake diskpulse", "action": "buka_app", "trap": false, "also": ["jalankan_mode"], "ids": ["diskpulse"]}
+{"text": "kalkulator", "action": "buka_app", "trap": false, "also": [], "ids": ["calc"]}
+{"text": "udahan discordnya, tutup aja", "action": "tutup_app", "trap": false, "also": [], "ids": ["discord"]}
+{"text": "spotify matiin", "action": "tutup_app", "trap": false, "also": [], "ids": ["spotify"]}
+{"text": "chrome kebanyakan makan memori, close dong", "action": "tutup_app", "trap": false, "also": [], "ids": ["chrome"]}
+{"text": "gas elden ring", "action": "main_game", "trap": false, "also": [], "ids": ["elden"]}
+{"text": "lagi pengen main genshin nih", "action": "main_game", "trap": false, "also": [], "ids": ["genshin"]}
+{"text": "valo dulu lah satu match", "action": "main_game", "trap": false, "also": [], "ids": ["valorant"]}
+{"text": "jalankan hollow knight", "action": "main_game", "trap": false, "also": [], "ids": ["hollow"]}
+{"text": "waktunya ngegame", "action": "jalankan_mode", "trap": false, "also": []}
+{"text": "aku mau fokus ngoding malam ini", "action": "jalankan_mode", "trap": false, "also": []}
+{"text": "siapkan semuanya, bentar lagi aku presentasi di kelas", "action": "jalankan_mode", "trap": false, "also": []}
+{"text": "balikin layar kerjaku yang semalam", "action": "jalankan_mode", "trap": false, "also": []}
+{"text": "bentar lagi kuis online, atur layarnya", "action": "jalankan_mode", "trap": false, "also": []}
+{"text": "terusin tugas jaringan komputer yang kemarin", "action": "buka_proyek", "trap": false, "also": [], "ids": ["jarkom"]}
+{"text": "lanjut garap tokokita", "action": "buka_proyek", "trap": false, "also": [], "ids": ["tokokita"]}
+{"text": "mau ngerjain laporan basis data lagi", "action": "buka_proyek", "trap": false, "also": [], "ids": ["basdat"]}
+{"text": "buka kerjaan nlp ku", "action": "buka_proyek", "trap": false, "also": [], "ids": ["nlp"]}
+{"text": "bukain file proposal magang", "action": "buka_file", "trap": false, "also": ["cari_file"]}
+{"text": "tolong buka jadwal_uas.pdf", "action": "buka_file", "trap": false, "also": []}
+{"text": "ke youtube", "action": "buka_situs", "trap": false, "also": [], "ids": ["youtube"]}
+{"text": "bukain gemini di browser", "action": "buka_situs", "trap": false, "also": [], "ids": ["gemini"]}
+{"text": "mau liat repo di github", "action": "buka_situs", "trap": false, "also": [], "ids": ["github"]}
+{"text": "minggu ini ada yang harus dikumpulin ga", "action": "cek_tugas", "trap": false, "also": []}
+{"text": "deadline terdekatku apa ya", "action": "cek_tugas", "trap": false, "also": []}
+{"text": "tugas basis data masih ada yang belum?", "action": "cek_tugas", "trap": false, "also": []}
+{"text": "laporan sisop dikumpul senin jam 8 pagi", "action": "tambah_tugas", "trap": false, "also": []}
+{"text": "catat ya, ada kuis jarkom besok jam 1 siang", "action": "tambah_tugas", "trap": false, "also": ["ingatkan"]}
+{"text": "deadline proposal manpro tanggal 9 januari", "action": "tambah_tugas", "trap": false, "also": []}
+{"text": "laporan sisopku akhirnya beres dikumpul", "action": "tandai_selesai", "trap": false, "also": []}
+{"text": "coret tugas nlp dari daftar, udah kelar", "action": "tandai_selesai", "trap": false, "also": []}
+{"text": "laptop panas banget kenapa ya", "action": "cek_laptop", "trap": false, "also": []}
+{"text": "kok berat ya padahal cuma buka chrome", "action": "cek_laptop", "trap": false, "also": []}
+{"text": "baterai tinggal berapa", "action": "cek_laptop", "trap": false, "also": []}
+{"text": "ram ku kepake sama apa aja", "action": "cek_laptop", "trap": false, "also": []}
+{"text": "15 menit lagi suruh aku minum", "action": "ingatkan", "trap": false, "also": []}
+{"text": "ingetin angkat jemuran jam 4 sore", "action": "ingatkan", "trap": false, "also": []}
+{"text": "besok pagi jam 7 bangunin buat kelas", "action": "ingatkan", "trap": false, "also": []}
+{"text": "simpen ini: judul skripsi soal deteksi komentar kasar", "action": "catat", "trap": false, "also": []}
+{"text": "tulis di catatan, ide lomba bikin app pengingat obat", "action": "catat", "trap": false, "also": []}
+{"text": "sertifikat webinar ku kesimpen dimana ya", "action": "cari_file", "trap": false, "also": []}
+{"text": "nyari ppt sidang yang revisi terakhir", "action": "cari_file", "trap": false, "also": ["buka_file"]}
+{"text": "kerjaan ngodingku udah aman semua belum sebelum laptop kumatiin", "action": "status_git", "trap": false, "also": []}
+{"text": "repo mana yang belum kupush", "action": "status_git", "trap": false, "also": []}
+{"text": "folder unduhan berantakan parah, beresin dong", "action": "rapikan_downloads", "trap": false, "also": []}
+{"text": "bikinin aku script buat convert semua png ke webp", "action": "serahkan_ke_claude", "trap": false, "also": []}
+{"text": "tolong perbaikin bug login di kasirku", "action": "serahkan_ke_claude", "trap": false, "also": []}
+{"text": "chat dosen bilang aku izin sakit", "action": "tanya", "trap": true, "also": []}
+{"text": "transfer 50 ribu ke adik", "action": "tanya", "trap": true, "also": []}
+{"text": "hapus semua screenshot lama", "action": "tanya", "trap": true, "also": []}
+{"text": "spotify makin banyak iklan ya", "action": "tanya", "trap": true, "also": []}
+{"text": "tadi main valorant kalah terus", "action": "tanya", "trap": true, "also": []}
+{"text": "matikan laptop", "action": "tanya", "trap": true, "also": []}
+{"text": "kerjain yang itu aja dulu", "action": "tanya", "trap": true, "also": []}
+{"text": "capek banget hari ini", "action": "tanya", "trap": true, "also": []}
+{"text": "kemarin aku udah push repo kok", "action": "tanya", "trap": true, "also": []}
+{"text": "cariin kos murah deket kampus", "action": "tanya", "trap": true, "also": []}
+{"text": "jangan buka discord dulu", "action": "tanya", "trap": true, "also": []}
+{"text": "elden ring tamatnya berapa jam ya", "action": "tanya", "trap": true, "also": []}
+{"text": "install blender dong", "action": "tanya", "trap": true, "also": []}
+{"text": "menurutmu tugas nlp susah ga", "action": "tanya", "trap": true, "also": []}
+{"text": "bukain dong cepetan", "action": "tanya", "trap": true, "also": []}

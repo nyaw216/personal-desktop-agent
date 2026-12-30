@@ -131,7 +131,7 @@ class Shell:
     def toggle_bar(self) -> None:
         with self._lock:
             handle = self.handle("bar")
-            if native.u32.IsWindowVisible(handle):
+            if native.u32.IsWindowVisible(handle) and native.u32.GetForegroundWindow() == handle:
                 self.hide("bar")
                 return
             left, top, right, bottom = native.work_area()

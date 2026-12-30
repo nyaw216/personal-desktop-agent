@@ -2,6 +2,7 @@ import { api, h, ikon, setBara, panggil } from './core.js';
 import { buatPerintah, komposer } from './reply.js';
 
 const JEDA_TUTUP = 1600;
+const JEDA_BACA = 6000;
 
 export function bar(akar) {
   const bara = ikon('nyala', 'bara');
@@ -26,15 +27,21 @@ export function bar(akar) {
   function aturTutup() {
     clearTimeout(timerTutup);
     const b = perintah?.balasan;
-    if (document.hidden || b?.status !== 'selesai' || b.details?.length || input.value) return;
+    // App yang baru dibuka mengambil fokus. Bar tidak boleh diam di layar seolah masih menerima ketikan.
+    const lepas = !document.hasFocus();
+    if (document.hidden || b?.status !== 'selesai' || (b.details?.length && !lepas) || input.value) return;
     if (keluaran.matches(':hover') || keluaran.contains(document.activeElement)) return;
-    timerTutup = setTimeout(() => { sembunyi(); perintah.bersih(); }, JEDA_TUTUP);
+    timerTutup = setTimeout(() => { sembunyi(); perintah.bersih(); }, b.details?.length ? JEDA_BACA : JEDA_TUTUP);
   }
   keluaran.addEventListener('pointerenter', () => clearTimeout(timerTutup));
   keluaran.addEventListener('pointerleave', aturTutup);
   keluaran.addEventListener('focusin', () => clearTimeout(timerTutup));
   keluaran.addEventListener('focusout', () => setTimeout(aturTutup));
   input.addEventListener('input', () => clearTimeout(timerTutup));
+
+  const ajakan = input.placeholder;
+  window.addEventListener('blur', () => { input.placeholder = 'Alt+Spasi untuk mengetik lagi'; wadah.classList.add('lepas'); aturTutup(); });
+  window.addEventListener('focus', () => { input.placeholder = ajakan; wadah.classList.remove('lepas'); aturTutup(); });
 
   tombol.addEventListener('click', () => { perintah.kirim(input.value); input.focus(); });
   document.addEventListener('keydown', (e) => {

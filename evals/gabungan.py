@@ -12,7 +12,7 @@ import sys
 import time
 from pathlib import Path
 
-from evals.run import MODELS, NOW, muat_kasus, score
+from evals.run import DATA, MODELS, NOW, muat_kasus, score
 from nyala.contracts import Guess
 from nyala.router.classifier import Router
 from nyala.router.resolve import THRESHOLD, resolve
@@ -21,7 +21,9 @@ from nyala.router.train import muat_katalog
 
 def main() -> None:
     folder = Path(sys.argv[1])
-    cases, catalog = muat_kasus(), muat_katalog()
+    data = [a.split("=")[1] for a in sys.argv if a.startswith("--data=")]
+    cases, catalog = muat_kasus(*[DATA / f"{d}.jsonl" for d in data]), muat_katalog()
+    sys.argv = [a for a in sys.argv if not a.startswith("--data=")]
     router = Router(Path(sys.argv[2]) if len(sys.argv) > 2 else MODELS / "e5-small")
     router.predict("halo", catalog, NOW)
     first = []

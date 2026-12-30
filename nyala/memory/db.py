@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS cards(id INTEGER PRIMARY KEY, at TEXT NOT NULL, title
 CREATE TABLE IF NOT EXISTS history(id INTEGER PRIMARY KEY, at TEXT NOT NULL, text TEXT NOT NULL, action TEXT NOT NULL, status TEXT NOT NULL, source TEXT NOT NULL, ms INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS corrections(id INTEGER PRIMARY KEY, at TEXT NOT NULL, text TEXT NOT NULL, wrong TEXT NOT NULL, right TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions(boot TEXT PRIMARY KEY, at TEXT NOT NULL, apps TEXT NOT NULL, project TEXT NOT NULL DEFAULT '');
+CREATE TABLE IF NOT EXISTS routines(id INTEGER PRIMARY KEY, at TEXT NOT NULL, key TEXT NOT NULL UNIQUE, label TEXT NOT NULL, steps TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS choices(text TEXT PRIMARY KEY, at TEXT NOT NULL, action TEXT NOT NULL, item TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS moves(id INTEGER PRIMARY KEY, batch TEXT NOT NULL, source TEXT NOT NULL, target TEXT NOT NULL);
 """
@@ -98,6 +99,21 @@ class Memory:
     def forget_choice(self, text: str) -> bool:
         with self._lock:
             return self._db.execute("DELETE FROM choices WHERE text=?", (scrub(text.lower()),)).rowcount == 1
+
+    # Rutinitas yang diajarkan user. Tidak ikut dihapus setelah 90 hari.
+    def save_routine(self, key: str, label: str, steps: list[tuple[str, str, str]]) -> None:
+        self._run("INSERT INTO routines(at,key,label,steps) VALUES(?,?,?,?) ON CONFLICT(key) DO UPDATE SET at=excluded.at,label=excluded.label,steps=excluded.steps",
+                  datetime.now().isoformat(timespec="seconds"), key, label, json.dumps(steps, ensure_ascii=False))
+
+    def routines(self) -> list[dict[str, Any]]:
+        return [{**r, "steps": json.loads(r["steps"])} for r in self._run("SELECT * FROM routines ORDER BY label")]
+
+    def routine(self, key: str) -> dict[str, Any] | None:
+        return next((r for r in self.routines() if r["key"] == key), None)
+
+    def delete_routine(self, routine_id: int) -> bool:
+        with self._lock:
+            return self._db.execute("DELETE FROM routines WHERE id=?", (routine_id,)).rowcount == 1
 
     # Sesi terakhir
     def save_session(self, boot: str, apps: list[str], project: str) -> None:

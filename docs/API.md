@@ -21,6 +21,8 @@ Halaman: `/?view=panel|bar|card|settings`. Shell memanggil `window.nyala.refresh
 | `PUT /api/settings/haiku-key` `{key}` · `DELETE` | `{has_key}` |
 | `POST /api/settings/haiku-test` | `{ok, message}` |
 | `POST /api/model/download` · `POST /api/model/cancel` · `DELETE /api/model` | `{state}` |
+| `GET /api/routines` | `{routines:[{id, label, steps:[str]}]}` yang diajarkan lewat bar |
+| `DELETE /api/routines/{id}` | `{ok}` |
 | `GET /api/outbox` | `{entries:[{id, at, purpose, body, usd}]}` isi persis setiap kiriman hari ini |
 | `DELETE /api/outbox` | `{deleted}` |
 

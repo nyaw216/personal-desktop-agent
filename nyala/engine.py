@@ -10,10 +10,12 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any
 
+from nyala import routines
 from nyala.actions import REGISTRY
 from nyala.actions.base import ActionError, Context, Outcome
 from nyala.brain.local import LocalBrain, LocalUnavailable
-from nyala.contracts import ACTIONS, LABELS, Command, Guess, Question
+from nyala.contracts import ACTIONS, LABELS, Command, Guess, Item, Question
+from nyala.privacy import red
 from nyala.privacy.gateway import Blocked, Gateway, Unavailable
 from nyala.router.classifier import Router, isian
 from nyala.router.resolve import THRESHOLD, resolve
@@ -43,6 +45,16 @@ class _Pending:
 
 
 @dataclass
+class _Lesson:
+    key: str
+    label: str
+    steps: tuple[Item, ...]
+    expires: float
+    run: bool
+    """Langsung dijalankan setelah disimpan: user mengajarkannya di tengah kegiatan."""
+
+
+@dataclass
 class _Past:
     text: str
     action: str
@@ -55,6 +67,8 @@ class Engine:
         self._past: dict[int, _Past] = {}
         self._lock = threading.Lock()
         self._working = threading.Lock()
+        self._lessons: dict[str, _Lesson] = {}
+        self._learning: tuple[str, float] | None = None
 
     @property
     def busy(self) -> bool:
@@ -66,11 +80,13 @@ class Engine:
         text = " ".join(text.split())[:MAX_TEXT]
         if not text:
             return self._reply("ditolak", "Ketik dulu mau ngapain.")
-        return self._guard(text, lambda started: self._understand(text, started))
+        return self._guard(text, lambda started: self._teach(text, started) or self._understand(text, started))
 
     def choose(self, token: str) -> dict[str, Any]:
         with self._lock:
-            entry = self._pending.pop(token, None)
+            entry, lesson = self._pending.pop(token, None), self._lessons.pop(token, None)
+        if lesson and lesson.expires > time.monotonic():
+            return self._guard(lesson.label, lambda started: self._learn(lesson, started))
         if entry is None or entry.expires < time.monotonic():
             return self._reply("ditolak", "Pilihan itu sudah kedaluwarsa. Ketik ulang perintahnya, ya.")
         if entry.wrong:
@@ -82,6 +98,7 @@ class Engine:
     def cancel(self, token: str) -> dict[str, Any]:
         with self._lock:
             self._pending.pop(token, None)
+            self._lessons.pop(token, None)
         return self._reply("ditolak", "Oke, tidak jadi.")
 
     def correct(self, reply_id: int) -> dict[str, Any]:
@@ -95,6 +112,109 @@ class Engine:
         if not options:
             return self._reply("pilih", "Maaf, salah tangkap. Coba tulis dengan kata lain.")
         return self._reply("pilih", "Maaf, salah tangkap. Maksudmu yang mana?", options=self._offer(options, past.text, wrong=past.action))
+
+    # Rutinitas yang diajarkan user
+
+    def _teach(self, text: str, started: float) -> dict[str, Any] | None:
+        """Mengajari, melupakan, atau menjalankan rutinitas. None bila ini perintah biasa."""
+        rows, learning, self._learning = self.ctx.memory.routines(), self._learning, None
+        if routines.asks_for_list(text):
+            details = tuple(f"{r['label']}: {', '.join(s[2] for s in r['steps'])}" for r in rows)
+            message = f"Ada {len(rows)} rutinitas yang kuingat." if rows else "Belum ada. Ajari aku, misalnya \"kalau aku mau nonton, buka chrome sama spotify\"."
+            return self._reply("selesai", message, details, text=text, started=started)
+        if (phrase := routines.forget(text)) and (row := self._routine_for(phrase, rows)):
+            self.ctx.memory.delete_routine(row["id"])
+            return self._reply("selesai", f"Oke, rutinitas \"{row['label']}\" kulupakan.", text=text, started=started)
+        if lesson := routines.read(text, self.ctx.catalog):
+            return self._propose(lesson, text, started, run=False)
+        if learning and learning[1] > time.monotonic():
+            steps, unknown = routines.steps_in(text, self.ctx.catalog)
+            if steps:
+                self._learning = learning if unknown else None  # satu nama meleset: user cukup menyebut ulang
+                return self._propose(routines.Lesson(learning[0], steps, unknown), text, started, run=True)
+        if row := next((r for r in rows if r["key"] == routines.phrase_key(text)), None):
+            return self._run_routine(row, text, started)
+        return None
+
+    def _routine_for(self, phrase: str, rows: list[dict[str, Any]]) -> dict[str, Any] | None:
+        built_in = self._built_in(phrase)
+        keys = {routines.phrase_key(phrase), routines.key(built_in) if built_in else ""}
+        return next((r for r in rows if r["key"] in keys), None)
+
+    def _built_in(self, phrase: str) -> Command | None:
+        """Perintah yang sudah dipahami tanpa diajari, kalau ada."""
+        now = self.ctx.now()
+        guess = self.router.predict(phrase, self.ctx.catalog, now)
+        found = resolve(guess, phrase, self.ctx.catalog, now) if guess.confidence >= THRESHOLD else None
+        return found if isinstance(found, Command) else None
+
+    def _propose(self, lesson: routines.Lesson, text: str, started: float, run: bool) -> dict[str, Any]:
+        """Tunjukkan dulu yang ditangkap. Tidak ada yang disimpan tanpa klik."""
+        if lesson.unknown or not lesson.steps:
+            missing = f"Aku belum nemu \"{lesson.unknown[:40]}\" di laptop ini." if lesson.unknown else "Yang harus dibuka apa saja?"
+            return self._reply("pilih", f"{missing} Sebut nama app, game, atau mata kuliahnya. Untuk situs, tulis alamatnya, misalnya netflix.com.", text=text, started=started)
+        if red.find(lesson.phrase):
+            return self._reply("ditolak", "Kalimat itu memuat data pribadi, jadi tidak kusimpan. Coba nama yang lebih pendek.", started=started)
+        built_in = self._built_in(lesson.phrase)
+        if built_in and built_in.action not in routines.ATTACHABLE:
+            return self._reply("ditolak", f"\"{lesson.phrase}\" sudah punya arti sendiri ({TITLES[built_in.action].lower()}). Pakai nama lain, ya.", text=text, started=started)
+        key = routines.key(built_in) if built_in else routines.phrase_key(lesson.phrase)
+        old = self.ctx.memory.routine(key)
+        steps = lesson.steps
+        if old and lesson.adds:
+            steps = tuple(dict.fromkeys((*(Item(*s) for s in old["steps"]), *steps)))
+        if built_in:
+            steps = tuple(i for i in steps if i not in built_in.items)
+            if not steps:
+                return self._reply("ditolak", "Itu memang sudah kubuka setiap kali kamu minta.", text=text, started=started)
+        label = old["label"] if old else lesson.phrase
+        token = secrets.token_urlsafe(18)
+        with self._lock:
+            now = time.monotonic()
+            self._lessons = {k: v for k, v in self._lessons.items() if v.expires > now}
+            self._lessons[token] = _Lesson(key, label, steps, now + _TOKEN_LIFE, run)
+        what = f"Setiap \"{label}\", {'selain yang biasa, ' if built_in else ''}aku juga buka ini?" if built_in else f"Setiap \"{label}\", aku buka ini?"
+        return self._reply("konfirmasi", what, tuple(i.label for i in steps), confirm={"label": "Ingat dan buka" if run else "Ya, ingat", "token": token}, text=text, started=started)
+
+    def _learn(self, lesson: _Lesson, started: float) -> dict[str, Any]:
+        known = self.ctx.settings["sites"]
+        fresh = {i.id: f"https://{i.id}" for i in lesson.steps if i.kind == "situs" and i.id not in known}
+        if fresh:
+            self.ctx.settings.update(sites={**known, **fresh})
+        self.ctx.memory.save_routine(lesson.key, lesson.label, [(i.kind, i.id, i.label) for i in lesson.steps])
+        if lesson.run:
+            return self._run_routine(self.ctx.memory.routine(lesson.key) or {}, lesson.label, started)
+        return self._reply("selesai", f"Kuingat. Bilang saja \"{lesson.label}\". Kalau berubah pikiran: \"lupain {lesson.label}\".", text=lesson.label, started=started)
+
+    def _run_routine(self, row: dict[str, Any], text: str, started: float) -> dict[str, Any]:
+        done, failed = self._run_steps(row["steps"])
+        return self._reply("gagal" if failed else "selesai", " ".join((*done, *failed)), text=text, started=started)
+
+    def _run_steps(self, steps: list[list[str]]) -> tuple[list[str], list[str]]:
+        """Kalimat hasil yang sudah diperiksa, dan kalimat untuk yang gagal. Satu langkah gagal tidak menghentikan yang lain."""
+        done: list[str] = []
+        failed: list[str] = []
+        for command in routines.commands(Item(*s) for s in steps):
+            action, what = REGISTRY[command.action], ", ".join(i.label for i in command.items)
+            try:
+                outcome = action.run(self.ctx, command)
+                checked = action.verify(self.ctx, command, outcome)
+            except ActionError as error:
+                failed.append(f"{what}: {error}")
+                continue
+            if checked:
+                done.append(checked.message)
+            else:
+                failed.append(f"{what} belum berhasil dibuka.")
+        return done, failed
+
+    def _offer_lesson(self, text: str, started: float) -> dict[str, Any] | None:
+        """Kegiatan yang belum dikenal: tawarkan untuk diajari."""
+        phrase = routines.wanted(text)
+        if not phrase or red.find(phrase):
+            return None
+        self._learning = (phrase, time.monotonic() + _TOKEN_LIFE)
+        return self._reply("pilih", f"Aku belum tahu \"{phrase[:60]}\" itu perlu apa. Sebut yang harus kubuka, misalnya \"chrome, spotify, netflix.com\", nanti kuingat.", text=text, started=started)
 
     # Memahami
 
@@ -123,6 +243,8 @@ class Engine:
         better = self._think(text)
         if better is not None:
             return self._act_on(resolve(better, text, self.ctx.catalog, now), text, started, better)
+        if offer := self._offer_lesson(text, started):
+            return offer
         options = self._nearest(text)[:3]
         if options:
             return self._reply("pilih", "Aku belum yakin maksudnya. Yang mana?", options=self._offer(options, text, wrong=guess.action), text=text, started=started, source=guess.source)
@@ -154,6 +276,8 @@ class Engine:
                     return self._execute(again, text, started, approved=False)
             options = [(self._label(c), c) for c in found.options[:3]]
             return self._reply("pilih", found.message, options=self._offer(options, text, twin=twin), text=text, started=started, source=guess.source)
+        if offer := self._offer_lesson(text, started):
+            return offer
         return self._reply("ditolak" if found.refused else "pilih", found.message, text=text, started=started, source=guess.source)
 
     def _nearest(self, text: str) -> list[tuple[str, Command]]:
@@ -196,12 +320,19 @@ class Engine:
             preview = action.preview(self.ctx, cmd)
             token = self._offer([(preview.label, preview.command)], text, approved=True)[0]
             return self._reply("konfirmasi", preview.message, preview.details, confirm=token, text=text, started=started, source=cmd.source, action=cmd.action)
-        outcome = action.run(self.ctx, cmd)
-        checked = action.verify(self.ctx, cmd, outcome)
-        if checked is None:
-            message = outcome.failed or "Sudah kucoba, tapi belum berhasil."
-            return self._reply("gagal", message, outcome.details, text=text, started=started, source=cmd.source, action=cmd.action)
-        return self._reply("selesai", checked.message, checked.details, options=self._offer(checked.options, text), text=text, started=started, source=cmd.source, action=cmd.action)
+        extra = self.ctx.memory.routine(routines.key(cmd)) if cmd.action in routines.ATTACHABLE else None
+        try:
+            outcome = action.run(self.ctx, cmd)
+            checked = action.verify(self.ctx, cmd, outcome)
+        except ActionError as error:
+            if not extra:
+                raise
+            outcome, checked = Outcome("", failed=str(error)), None
+        done, failed = self._run_steps(extra["steps"]) if extra else ([], [])
+        shown = checked or outcome
+        first = checked.message if checked else outcome.failed or "Sudah kucoba, tapi belum berhasil."
+        return self._reply("selesai" if checked and not failed else "gagal", " ".join((first, *done, *failed)), shown.details,
+                           options=self._offer(checked.options, text) if checked else None, text=text, started=started, source=cmd.source, action=cmd.action)
 
     def _reply(self, status: str, message: str, details: tuple[str, ...] = (), *, options: list[dict[str, str]] | None = None, confirm: dict[str, str] | None = None,
                text: str = "", started: float | None = None, source: str = "lokal", action: str = "") -> dict[str, Any]:

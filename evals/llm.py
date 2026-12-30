@@ -14,13 +14,16 @@ from pathlib import Path
 
 from nyala.brain import models
 from nyala.brain.local import LocalBrain
+from nyala.privacy.gateway import Gateway
+from nyala.router.train import muat_katalog
+from nyala.runtime import read_key
 
 DATA = Path(__file__).with_name("data")
 
 
 def cases(which: str) -> list[dict]:
-    rows = [json.loads(line) for line in (DATA / ("test.jsonl" if which == "uji" else "train.jsonl")).read_text(encoding="utf-8").splitlines() if line.strip()]
-    if which == "uji":
+    rows = [json.loads(line) for line in (DATA / {"uji": "test.jsonl", "baru": "baru.jsonl"}.get(which, "train.jsonl")).read_text(encoding="utf-8").splitlines() if line.strip()]
+    if which in ("uji", "baru"):
         return rows
     groups: dict[str, list[dict]] = {}
     for row in rows:
@@ -34,13 +37,29 @@ def vram() -> int:
     return int(out.stdout.split()[0])
 
 
+class Haiku:
+    """Haiku lewat gerbang privasi yang sama dengan app: kalimat disamarkan dulu, biaya dicatat, berhenti di US$1."""
+
+    def __init__(self, log: Path) -> None:
+        self.gateway, self.catalog = Gateway(log, private=lambda: False, limit_usd=lambda: 1.0, key=read_key), muat_katalog()
+
+    def understand(self, text: str, timeout: float) -> dict[str, str]:
+        return self.gateway.understand(text, self.catalog)
+
+    def unload(self) -> None:
+        print(f"biaya US${self.gateway.month_usd():.4f}")
+
+
 def main() -> None:
     name, which, folder, engine, target = sys.argv[1:]
-    before = vram()
-    brain = LocalBrain(Path(folder), models.ALL[name], engine=Path(engine))
-    started = time.perf_counter()
-    brain._start()
-    load, used = time.perf_counter() - started, vram() - before
+    if name == "haiku":
+        brain, load, used = Haiku(Path(target).with_suffix(".db")), 0.0, 0
+    else:
+        before = vram()
+        brain = LocalBrain(Path(folder), models.ALL[name], engine=Path(engine))
+        started = time.perf_counter()
+        brain._start()
+        load, used = time.perf_counter() - started, vram() - before
     answers = []
     try:
         for case in cases(which):
