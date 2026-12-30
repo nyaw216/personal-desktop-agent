@@ -1,5 +1,6 @@
 import { api, h, ikon, galatKotak } from './core.js';
 
+const AJAKAN = 'Mau ngapain?';
 const STATUS = {
   selesai: ['Selesai', 'centang'],
   gagal: ['Gagal', 'silang'],
@@ -7,6 +8,8 @@ const STATUS = {
   pilih: ['Pilih salah satu', 'daftar'],
   ditolak: ['Tidak dijalankan', 'lewati'],
 };
+const YA = /^(?:ya+|iya+|y|yes|yoi|yup|oke?|okay|sip|gas+|boleh|lanjut|setuju|betul|bener)(?:\s+(?:dong|deh|aja|ingat|lanjut|gas))*[\s.!]*$/i;
+const TIDAK = /^(?:g|ga+|gak|ngga+k?|engga+k?|tidak|jangan|batal(?:in)?|no|nope)(?:\s+(?:jadi|usah|dulu|deh|dong))*[\s.!]*$/i;
 const SUMBER = { lokal: 'di laptop', otak: 'di laptop', klik: 'di laptop', haiku: 'lewat Haiku', gemini: 'lewat Gemini' };
 
 // Alur satu perintah, dipakai panel dan bar. `keluaran` adalah wilayah aria-live yang tetap ada.
@@ -48,6 +51,7 @@ export function buatPerintah({ input, keluaran, wadah, onUbah }) {
         if (!input.value) input.value = teksTerakhir;
         input.select();
       } else input.value = '';
+      input.placeholder = hasil.status === 'konfirmasi' || hasil.options?.length === 1 && hasil.status === 'pilih' ? 'Ketik "ya" atau "batal"' : AJAKAN;
       tampil(gambar(hasil));
     } catch (err) {
       clearTimeout(tunda);
@@ -61,12 +65,23 @@ export function buatPerintah({ input, keluaran, wadah, onUbah }) {
   function kirim(teks) {
     teks = teks.trim();
     if (!teks || sibuk) return;
+    if (jawab(teks)) return;
     batalDiam();
     teksTerakhir = teks;
     if (riwayat.at(-1) !== teks) riwayat.push(teks);
     posisi = riwayat.length;
     input.value = teks;
     minta('/api/command', { text: teks });
+  }
+
+  // Pertanyaan boleh dijawab dengan mengetik, seperti mengobrol.
+  function jawab(teks) {
+    const satu = balasan?.status === 'pilih' && balasan.options?.length === 1 ? balasan.options[0] : null;
+    const tanya = balasan?.status === 'konfirmasi' ? balasan.confirm : satu;
+    if (!tanya || !(YA.test(teks) || TIDAK.test(teks))) return false;
+    input.value = '';
+    minta(YA.test(teks) ? '/api/choose' : '/api/cancel', { token: tanya.token });
+    return true;
   }
 
   // Token konfirmasi yang ditinggalkan dibatalkan supaya tidak menggantung di server.
@@ -77,6 +92,7 @@ export function buatPerintah({ input, keluaran, wadah, onUbah }) {
 
   function bersih() {
     balasan = null;
+    input.placeholder = AJAKAN;
     tampil(null);
   }
 
@@ -87,8 +103,8 @@ export function buatPerintah({ input, keluaran, wadah, onUbah }) {
   }
 
   function gambar(b) {
-    const [label, gambarIkon] = STATUS[b.status] ?? STATUS.gagal;
     const opsi = b.status === 'pilih' ? b.options ?? [] : [];
+    const [label, gambarIkon] = b.status === 'pilih' && !opsi.length ? ['Aku perlu tahu dulu', 'tanya'] : STATUS[b.status] ?? STATUS.gagal;
     const aksi = [];
     if (b.status === 'konfirmasi' && b.confirm) {
       aksi.push(
@@ -147,9 +163,9 @@ export function buatPerintah({ input, keluaran, wadah, onUbah }) {
 
 export function komposer(labelKirim = 'Jalankan') {
   const input = h('input', {
-    type: 'text', name: 'perintah', class: 'ketik', placeholder: 'Mau ngapain?', 'aria-label': 'Mau ngapain?',
+    type: 'text', name: 'perintah', class: 'ketik', placeholder: AJAKAN, 'aria-label': 'Mau ngapain?',
     autocomplete: 'off', spellcheck: 'false', maxlength: '500', enterkeyhint: 'send',
   });
-  const tombol = h('button', { type: 'button', class: 'tombol-ikon', 'aria-label': labelKirim, title: `${labelKirim} (Enter)` }, ikon('kirim'));
+  const tombol = h('button', { type: 'button', class: 'tombol-ikon', tabindex: '-1', 'aria-label': labelKirim, title: `${labelKirim} (Enter)` }, ikon('kirim'));
   return { input, tombol };
 }
