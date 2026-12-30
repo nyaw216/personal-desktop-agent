@@ -1,0 +1,1060 @@
+{"text": "buka chrome", "action": "buka_app", "target": "chrome", "time": ""}
+{"text": "bukain discord dong", "action": "buka_app", "target": "discord", "time": ""}
+{"text": "open spotify", "action": "buka_app", "target": "spotify", "time": ""}
+{"text": "tolong nyalain steam", "action": "buka_app", "target": "steam", "time": ""}
+{"text": "jalanin antigravity", "action": "buka_app", "target": "antigravity", "time": ""}
+{"text": "buka vscode sama chrome", "action": "buka_app", "target": "vscode, chrome", "time": ""}
+{"text": "gw mau pake framecraft, bukain", "action": "buka_app", "target": "framecraft", "time": ""}
+{"text": "nyalakan zoom, kelas mau mulai", "action": "buka_app", "target": "zoom", "time": ""}
+{"text": "wa dong bukain", "action": "buka_app", "target": "wa", "time": ""}
+{"text": "buka ms word", "action": "buka_app", "target": "ms word", "time": ""}
+{"text": "pengen buka powerpoint buat liat slide", "action": "buka_app", "target": "powerpoint", "time": ""}
+{"text": "excel dong excel", "action": "buka_app", "target": "excel", "time": ""}
+{"text": "start docker desktop", "action": "buka_app", "target": "docker desktop", "time": ""}
+{"text": "notepad please", "action": "buka_app", "target": "notepad", "time": ""}
+{"text": "claude nya bukain", "action": "buka_app", "target": "claude", "time": ""}
+{"text": "buka tele", "action": "buka_app", "target": "tele", "time": ""}
+{"text": "obsidian bukain, mau nyatet", "action": "buka_app", "target": "obsidian", "time": ""}
+{"text": "jalanin postman buat ngetes api", "action": "buka_app", "target": "postman", "time": ""}
+{"text": "nyalain laragon", "action": "buka_app", "target": "laragon", "time": ""}
+{"text": "buka obs mau record", "action": "buka_app", "target": "obs", "time": ""}
+{"text": "play pake vlc dong", "action": "buka_app", "target": "vlc", "time": ""}
+{"text": "kalkulator mana, bukain", "action": "buka_app", "target": "kalkulator", "time": ""}
+{"text": "buka discord ama steam sekalian", "action": "buka_app", "target": "discord, steam", "time": ""}
+{"text": "bukain chrome, spotify, sm wa", "action": "buka_app", "target": "chrome, spotify, wa", "time": ""}
+{"text": "aktifin docker sm vscode bro", "action": "buka_app", "target": "docker, vscode", "time": ""}
+{"text": "open word and excel", "action": "buka_app", "target": "word, excel", "time": ""}
+{"text": "butuh browser nih, buka edge", "action": "buka_app", "target": "edge", "time": ""}
+{"text": "bukain anti gravity dong gw mau nyoba", "action": "buka_app", "target": "anti gravity", "time": ""}
+{"text": "cepetan buka zoom udah telat", "action": "buka_app", "target": "zoom", "time": ""}
+{"text": "mau chattingan, buka discord", "action": "buka_app", "target": "discord", "time": ""}
+{"text": "spotify donggg biar semangat", "action": "buka_app", "target": "spotify", "time": ""}
+{"text": "boleh bukain vs code ga", "action": "buka_app", "target": "vs code", "time": ""}
+{"text": "bisa tolong buka steam? mau cek diskon", "action": "buka_app", "target": "steam", "time": ""}
+{"text": "luncurin framecraft", "action": "buka_app", "target": "framecraft", "time": ""}
+{"text": "munculin kalkulator bentar", "action": "buka_app", "target": "kalkulator", "time": ""}
+{"text": "buka aplikasi whatsapp", "action": "buka_app", "target": "whatsapp", "time": ""}
+{"text": "jalankan powerpoint sekarang", "action": "buka_app", "target": "powerpoint", "time": ""}
+{"text": "hidupin spotify pls", "action": "buka_app", "target": "spotify", "time": ""}
+{"text": "pgn buka telegram", "action": "buka_app", "target": "telegram", "time": ""}
+{"text": "bka crome", "action": "buka_app", "target": "crome", "time": ""}
+{"text": "buak discrod", "action": "buka_app", "target": "discrod", "time": ""}
+{"text": "opn vscod", "action": "buka_app", "target": "vscod", "time": ""}
+{"text": "akses docker dong", "action": "buka_app", "target": "docker", "time": ""}
+{"text": "minta tolong bukain notepad buat corat coret", "action": "buka_app", "target": "notepad", "time": ""}
+{"text": "buka disk pulse", "action": "buka_app", "target": "disk pulse", "time": ""}
+{"text": "diskpulse nyalain, mau liat folder gede", "action": "buka_app", "target": "diskpulse", "time": ""}
+{"text": "tutup discord", "action": "tutup_app", "target": "discord", "time": ""}
+{"text": "close chrome dong", "action": "tutup_app", "target": "chrome", "time": ""}
+{"text": "matiin spotify", "action": "tutup_app", "target": "spotify", "time": ""}
+{"text": "keluarin steam", "action": "tutup_app", "target": "steam", "time": ""}
+{"text": "exit dari vscode", "action": "tutup_app", "target": "vscode", "time": ""}
+{"text": "stop docker nya", "action": "tutup_app", "target": "docker", "time": ""}
+{"text": "kill chrome, makan memori", "action": "tutup_app", "target": "chrome", "time": ""}
+{"text": "tutupin word sama powerpoint", "action": "tutup_app", "target": "word, powerpoint", "time": ""}
+{"text": "udahan dulu zoom nya, close", "action": "tutup_app", "target": "zoom", "time": ""}
+{"text": "close wa", "action": "tutup_app", "target": "wa", "time": ""}
+{"text": "matikan aplikasi telegram", "action": "tutup_app", "target": "telegram", "time": ""}
+{"text": "tolong tutup antigravity", "action": "tutup_app", "target": "antigravity", "time": ""}
+{"text": "quit obsidian", "action": "tutup_app", "target": "obsidian", "time": ""}
+{"text": "shutdown postman aja, ga kepake", "action": "tutup_app", "target": "postman", "time": ""}
+{"text": "laragon dimatiin dulu", "action": "tutup_app", "target": "laragon", "time": ""}
+{"text": "berhentiin obs", "action": "tutup_app", "target": "obs", "time": ""}
+{"text": "tutup vlc nya dong", "action": "tutup_app", "target": "vlc", "time": ""}
+{"text": "tutup edge, gw ga pake", "action": "tutup_app", "target": "edge", "time": ""}
+{"text": "tutup framecraft bro", "action": "tutup_app", "target": "framecraft", "time": ""}
+{"text": "close excel tanpa ribet", "action": "tutup_app", "target": "excel", "time": ""}
+{"text": "matiin discord biar fokus", "action": "tutup_app", "target": "discord", "time": ""}
+{"text": "ngeberatin nih steam, tutup", "action": "tutup_app", "target": "steam", "time": ""}
+{"text": "bisa matiin chrome ga, kipas bunyi", "action": "tutup_app", "target": "chrome", "time": ""}
+{"text": "spotify stop dulu dong, tutup aja", "action": "tutup_app", "target": "spotify", "time": ""}
+{"text": "tutup claude", "action": "tutup_app", "target": "claude", "time": ""}
+{"text": "tutup notepad", "action": "tutup_app", "target": "notepad", "time": ""}
+{"text": "tutup semua browser chrome", "action": "tutup_app", "target": "chrome", "time": ""}
+{"text": "close discord and spotify", "action": "tutup_app", "target": "discord, spotify", "time": ""}
+{"text": "matiin docker sama laragon", "action": "tutup_app", "target": "docker, laragon", "time": ""}
+{"text": "ttp chrome", "action": "tutup_app", "target": "chrome", "time": ""}
+{"text": "tutp discrod", "action": "tutup_app", "target": "discrod", "time": ""}
+{"text": "killl docker pls", "action": "tutup_app", "target": "docker", "time": ""}
+{"text": "end task vscode dong", "action": "tutup_app", "target": "vscode", "time": ""}
+{"text": "force close zoom", "action": "tutup_app", "target": "zoom", "time": ""}
+{"text": "cloes steam", "action": "tutup_app", "target": "steam", "time": ""}
+{"text": "udah ga butuh word, tutupin", "action": "tutup_app", "target": "word", "time": ""}
+{"text": "keluar dari whatsapp desktop", "action": "tutup_app", "target": "whatsapp", "time": ""}
+{"text": "buang aja chrome nya dari layar, tutup", "action": "tutup_app", "target": "chrome", "time": ""}
+{"text": "diskpulse tutup aja udah kelar scan", "action": "tutup_app", "target": "diskpulse", "time": ""}
+{"text": "pliss matiin app spotify", "action": "tutup_app", "target": "spotify", "time": ""}
+{"text": "mau main game nih", "action": "jalankan_mode", "target": "main", "time": ""}
+{"text": "mode gaming on", "action": "jalankan_mode", "target": "gaming", "time": ""}
+{"text": "saatnya ngegame", "action": "jalankan_mode", "target": "ngegame", "time": ""}
+{"text": "gas mabar malem ini", "action": "jalankan_mode", "target": "mabar", "time": ""}
+{"text": "pengen main dulu, stres", "action": "jalankan_mode", "target": "main", "time": ""}
+{"text": "siapin buat main dong", "action": "jalankan_mode", "target": "main", "time": ""}
+{"text": "mode ngoding", "action": "jalankan_mode", "target": "ngoding", "time": ""}
+{"text": "gw mau coding, setup kayak biasa", "action": "jalankan_mode", "target": "coding", "time": ""}
+{"text": "waktunya vibecoding", "action": "jalankan_mode", "target": "vibecoding", "time": ""}
+{"text": "siapin workspace koding", "action": "jalankan_mode", "target": "koding", "time": ""}
+{"text": "ayo koding, buka semua tools nya", "action": "jalankan_mode", "target": "koding", "time": ""}
+{"text": "mode belajar dong", "action": "jalankan_mode", "target": "belajar", "time": ""}
+{"text": "saatnya nugas, siapin", "action": "jalankan_mode", "target": "nugas", "time": ""}
+{"text": "mau ngerjain tugas, setup dong", "action": "jalankan_mode", "target": "ngerjain tugas", "time": ""}
+{"text": "kuliah mode on", "action": "jalankan_mode", "target": "kuliah", "time": ""}
+{"text": "siapin meja belajar digital", "action": "jalankan_mode", "target": "belajar", "time": ""}
+{"text": "bersihin laptop dari sampah storage", "action": "jalankan_mode", "target": "bersih", "time": ""}
+{"text": "free up storage dong", "action": "jalankan_mode", "target": "free up storage", "time": ""}
+{"text": "disk penuh nih, mode bersih bersih", "action": "jalankan_mode", "target": "bersih bersih", "time": ""}
+{"text": "waktunya bersih bersih file sampah", "action": "jalankan_mode", "target": "bersih bersih", "time": ""}
+{"text": "mau ngosongin storage", "action": "jalankan_mode", "target": "bersih", "time": ""}
+{"text": "mode presentasi dong", "action": "jalankan_mode", "target": "presentasi", "time": ""}
+{"text": "siapin buat presentasi kelas", "action": "jalankan_mode", "target": "presentasi kelas", "time": ""}
+{"text": "10 menit lagi sidang, siapin", "action": "jalankan_mode", "target": "sidang", "time": ""}
+{"text": "gw mau present, rapiin layar", "action": "jalankan_mode", "target": "present", "time": ""}
+{"text": "mode kuis dong", "action": "jalankan_mode", "target": "kuis", "time": ""}
+{"text": "mau kuis nih, split layar lms sama gemini", "action": "jalankan_mode", "target": "kuis", "time": ""}
+{"text": "siapin workspace buat ujian online", "action": "jalankan_mode", "target": "ujian online", "time": ""}
+{"text": "atur layar buat quiz", "action": "jalankan_mode", "target": "quiz", "time": ""}
+{"text": "buka lagi yang kayak kemarin", "action": "jalankan_mode", "target": "kemarin", "time": ""}
+{"text": "lanjutin sesi terakhir dong", "action": "jalankan_mode", "target": "sesi terakhir", "time": ""}
+{"text": "restore app yang terakhir kebuka", "action": "jalankan_mode", "target": "yang terakhir", "time": ""}
+{"text": "balikin workspace kemaren", "action": "jalankan_mode", "target": "kemarin", "time": ""}
+{"text": "setup seperti kemarin ya", "action": "jalankan_mode", "target": "seperti kemarin", "time": ""}
+{"text": "mode main", "action": "jalankan_mode", "target": "main", "time": ""}
+{"text": "ngoding time", "action": "jalankan_mode", "target": "ngoding", "time": ""}
+{"text": "nugas time, fokus", "action": "jalankan_mode", "target": "nugas", "time": ""}
+{"text": "gas ngegame yok", "action": "jalankan_mode", "target": "ngegame", "time": ""}
+{"text": "pengen gaming santai malam ini", "action": "jalankan_mode", "target": "gaming", "time": ""}
+{"text": "ayo belajar, siapin app nya", "action": "jalankan_mode", "target": "belajar", "time": ""}
+{"text": "storage merah nih, bersihin", "action": "jalankan_mode", "target": "bersih", "time": ""}
+{"text": "bukain setup presentasi", "action": "jalankan_mode", "target": "presentasi", "time": ""}
+{"text": "masuk mode coding", "action": "jalankan_mode", "target": "coding", "time": ""}
+{"text": "jalankan mode nugas", "action": "jalankan_mode", "target": "nugas", "time": ""}
+{"text": "aktifkan mode kuis", "action": "jalankan_mode", "target": "kuis", "time": ""}
+{"text": "setup buat mabar dong", "action": "jalankan_mode", "target": "mabar", "time": ""}
+{"text": "main wilds", "action": "main_game", "target": "wilds", "time": ""}
+{"text": "buka monster hunter wilds", "action": "main_game", "target": "monster hunter wilds", "time": ""}
+{"text": "gas mh wilds malam ini", "action": "main_game", "target": "mh wilds", "time": ""}
+{"text": "pengen berburu di monhun world", "action": "main_game", "target": "monhun world", "time": ""}
+{"text": "mhw dong", "action": "main_game", "target": "mhw", "time": ""}
+{"text": "lanjut mh rise yuk", "action": "main_game", "target": "mh rise", "time": ""}
+{"text": "monster hunter rise bukain", "action": "main_game", "target": "monster hunter rise", "time": ""}
+{"text": "valorant gas", "action": "main_game", "target": "valorant", "time": ""}
+{"text": "pengen ngerank valo", "action": "main_game", "target": "valo", "time": ""}
+{"text": "login valorant dong", "action": "main_game", "target": "valorant", "time": ""}
+{"text": "minecraft time", "action": "main_game", "target": "minecraft", "time": ""}
+{"text": "main minecraft bareng temen", "action": "main_game", "target": "minecraft", "time": ""}
+{"text": "maenkrap yuk", "action": "main_game", "target": "maenkrap", "time": ""}
+{"text": "elden ring lagi ah, mau ngalahin boss", "action": "main_game", "target": "elden ring", "time": ""}
+{"text": "jalanin elden", "action": "main_game", "target": "elden", "time": ""}
+{"text": "hollow knight dong", "action": "main_game", "target": "hollow knight", "time": ""}
+{"text": "lanjutin hk gw", "action": "main_game", "target": "hk", "time": ""}
+{"text": "buka genshin impact", "action": "main_game", "target": "genshin impact", "time": ""}
+{"text": "mau gacha di genshin", "action": "main_game", "target": "genshin", "time": ""}
+{"text": "launch wilds", "action": "main_game", "target": "wilds", "time": ""}
+{"text": "start game elden ring", "action": "main_game", "target": "elden ring", "time": ""}
+{"text": "nyalain valorant buruan", "action": "main_game", "target": "valorant", "time": ""}
+{"text": "monhun wilds gaskeun", "action": "main_game", "target": "monhun wilds", "time": ""}
+{"text": "pgn maen mh world lagi", "action": "main_game", "target": "mh world", "time": ""}
+{"text": "maen wilds bentar aja", "action": "main_game", "target": "wilds", "time": ""}
+{"text": "wildsss", "action": "main_game", "target": "wilds", "time": ""}
+{"text": "ayo main hollow knight", "action": "main_game", "target": "hollow knight", "time": ""}
+{"text": "genshin skrg", "action": "main_game", "target": "genshin", "time": ""}
+{"text": "run minecraft please", "action": "main_game", "target": "minecraft", "time": ""}
+{"text": "tolong jalanin monster hunter world", "action": "main_game", "target": "monster hunter world", "time": ""}
+{"text": "mau main mh rise di laptop", "action": "main_game", "target": "mh rise", "time": ""}
+{"text": "game elden ring nyalain", "action": "main_game", "target": "elden ring", "time": ""}
+{"text": "buka game valorant", "action": "main_game", "target": "valorant", "time": ""}
+{"text": "pengen main genshin nih", "action": "main_game", "target": "genshin", "time": ""}
+{"text": "saatnya farming di wilds", "action": "main_game", "target": "wilds", "time": ""}
+{"text": "mian wilds", "action": "main_game", "target": "wilds", "time": ""}
+{"text": "valornt", "action": "main_game", "target": "valornt", "time": ""}
+{"text": "open mhw", "action": "main_game", "target": "mhw", "time": ""}
+{"text": "lanjut tugas nlp", "action": "buka_proyek", "target": "nlp", "time": ""}
+{"text": "mau ngerjain manpro", "action": "buka_proyek", "target": "manpro", "time": ""}
+{"text": "garap proyek kasirku lagi", "action": "buka_proyek", "target": "kasirku", "time": ""}
+{"text": "buka projek tokokita", "action": "buka_proyek", "target": "tokokita", "time": ""}
+{"text": "lanjutin bot cuaca kemaren", "action": "buka_proyek", "target": "bot cuaca", "time": ""}
+{"text": "porto web gw lanjut dong", "action": "buka_proyek", "target": "porto", "time": ""}
+{"text": "kerjain tugas kecerdasan artifisial", "action": "buka_proyek", "target": "kecerdasan artifisial", "time": ""}
+{"text": "ayo lanjut jarkom", "action": "buka_proyek", "target": "jarkom", "time": ""}
+{"text": "buka folder kuliah basis data", "action": "buka_proyek", "target": "basis data", "time": ""}
+{"text": "sisop lanjut lagi yuk", "action": "buka_proyek", "target": "sisop", "time": ""}
+{"text": "mau nyicil imk", "action": "buka_proyek", "target": "imk", "time": ""}
+{"text": "buka kerjaan mata kuliah manajemen proyek", "action": "buka_proyek", "target": "manajemen proyek", "time": ""}
+{"text": "lanjutkan ngoding aplikasi kasir", "action": "buka_proyek", "target": "aplikasi kasir", "time": ""}
+{"text": "lanjut garap web toko", "action": "buka_proyek", "target": "web toko", "time": ""}
+{"text": "kerjain lagi proyek portofolio", "action": "buka_proyek", "target": "portofolio", "time": ""}
+{"text": "nyicil laporan proyek kasir", "action": "buka_proyek", "target": "proyek kasir", "time": ""}
+{"text": "gas tugas ai", "action": "buka_proyek", "target": "ai", "time": ""}
+{"text": "waktunya nyentuh pemrosesan bahasa alami", "action": "buka_proyek", "target": "pemrosesan bahasa alami", "time": ""}
+{"text": "buka workspace botcuaca", "action": "buka_proyek", "target": "botcuaca", "time": ""}
+{"text": "mau lanjut kodingan toko online", "action": "buka_proyek", "target": "toko online", "time": ""}
+{"text": "lanjutin yang jaringan komputer", "action": "buka_proyek", "target": "jaringan komputer", "time": ""}
+{"text": "ngerjain basdat yuk", "action": "buka_proyek", "target": "basdat", "time": ""}
+{"text": "buka project kasirku di vscode", "action": "buka_proyek", "target": "kasirku", "time": ""}
+{"text": "balik ke tugas interaksi manusia dan komputer", "action": "buka_proyek", "target": "interaksi manusia dan komputer", "time": ""}
+{"text": "pengen lanjut proyek tokokita semalem", "action": "buka_proyek", "target": "tokokita", "time": ""}
+{"text": "lanjut kerjaan ka yang belom kelar", "action": "buka_proyek", "target": "ka", "time": ""}
+{"text": "resume tugas manpro", "action": "buka_proyek", "target": "manpro", "time": ""}
+{"text": "continue project portofolio", "action": "buka_proyek", "target": "portofolio", "time": ""}
+{"text": "buka tugas natural language processing", "action": "buka_proyek", "target": "natural language processing", "time": ""}
+{"text": "ayok sisop", "action": "buka_proyek", "target": "sisop", "time": ""}
+{"text": "lanjutt nlp", "action": "buka_proyek", "target": "nlp", "time": ""}
+{"text": "garap jarkom dulu deh", "action": "buka_proyek", "target": "jarkom", "time": ""}
+{"text": "kerjain tgs basdat", "action": "buka_proyek", "target": "basdat", "time": ""}
+{"text": "mau ngelarin kecerdasan buatan", "action": "buka_proyek", "target": "kecerdasan buatan", "time": ""}
+{"text": "buka proyek bot cuaca gw", "action": "buka_proyek", "target": "bot cuaca", "time": ""}
+{"text": "lanjut skripsian nya porto", "action": "buka_proyek", "target": "porto", "time": ""}
+{"text": "setup buat ngerjain manajemen proyek", "action": "buka_proyek", "target": "manajemen proyek", "time": ""}
+{"text": "kita lanjut imk yg kemarin", "action": "buka_proyek", "target": "imk", "time": ""}
+{"text": "buka file proposal kp", "action": "buka_file", "target": "proposal kp", "time": ""}
+{"text": "bukain dokumen transkrip nilai", "action": "buka_file", "target": "transkrip nilai", "time": ""}
+{"text": "open cv.pdf", "action": "buka_file", "target": "cv.pdf", "time": ""}
+{"text": "buka slide pertemuan 3 jarkom", "action": "buka_file", "target": "slide pertemuan 3 jarkom", "time": ""}
+{"text": "tolong bukain file revisi bab 1", "action": "buka_file", "target": "revisi bab 1", "time": ""}
+{"text": "buka laporan akhir manpro", "action": "buka_file", "target": "laporan akhir manpro", "time": ""}
+{"text": "buka excel anggaran himpunan", "action": "buka_file", "target": "anggaran himpunan", "time": ""}
+{"text": "file jadwal kuliah bukain", "action": "buka_file", "target": "jadwal kuliah", "time": ""}
+{"text": "pdf jurnal attention dong buka", "action": "buka_file", "target": "jurnal attention", "time": ""}
+{"text": "buka notulen rapat kemarin", "action": "buka_file", "target": "notulen rapat", "time": ""}
+{"text": "bukain gambar erd kasirku", "action": "buka_file", "target": "gambar erd kasirku", "time": ""}
+{"text": "open file requirements.txt", "action": "buka_file", "target": "requirements.txt", "time": ""}
+{"text": "buka main.py", "action": "buka_file", "target": "main.py", "time": ""}
+{"text": "buka readme tokokita", "action": "buka_file", "target": "readme tokokita", "time": ""}
+{"text": "liatin file sertifikat magang", "action": "buka_file", "target": "sertifikat magang", "time": ""}
+{"text": "buka berkas surat izin", "action": "buka_file", "target": "surat izin", "time": ""}
+{"text": "bukain ppt seminar proposal", "action": "buka_file", "target": "ppt seminar proposal", "time": ""}
+{"text": "buka docx tugas etika profesi", "action": "buka_file", "target": "tugas etika profesi", "time": ""}
+{"text": "tampilkan file kisi kisi uts", "action": "buka_file", "target": "kisi kisi uts", "time": ""}
+{"text": "buka kontrak kuliah sisop", "action": "buka_file", "target": "kontrak kuliah sisop", "time": ""}
+{"text": "file logbook kp buka dong", "action": "buka_file", "target": "logbook kp", "time": ""}
+{"text": "bukain dataset.csv", "action": "buka_file", "target": "dataset.csv", "time": ""}
+{"text": "buka hasil scan ktp", "action": "buka_file", "target": "scan ktp", "time": ""}
+{"text": "buka bukti pembayaran ukt", "action": "buka_file", "target": "bukti pembayaran ukt", "time": ""}
+{"text": "open the file rundown acara", "action": "buka_file", "target": "rundown acara", "time": ""}
+{"text": "buka foto poster lomba", "action": "buka_file", "target": "poster lomba", "time": ""}
+{"text": "tlg bukain modul praktikum 2", "action": "buka_file", "target": "modul praktikum 2", "time": ""}
+{"text": "buka rps imk", "action": "buka_file", "target": "rps imk", "time": ""}
+{"text": "bukain template laporan", "action": "buka_file", "target": "template laporan", "time": ""}
+{"text": "buka file yang namanya daftar hadir", "action": "buka_file", "target": "daftar hadir", "time": ""}
+{"text": "pdf ebook algoritma bukain", "action": "buka_file", "target": "ebook algoritma", "time": ""}
+{"text": "buka catatan.md", "action": "buka_file", "target": "catatan.md", "time": ""}
+{"text": "tolong open surat rekomendasi", "action": "buka_file", "target": "surat rekomendasi", "time": ""}
+{"text": "buka spreadsheet keuangan kos", "action": "buka_file", "target": "keuangan kos", "time": ""}
+{"text": "bka file abstrak", "action": "buka_file", "target": "abstrak", "time": ""}
+{"text": "buka file mockup dashboard", "action": "buka_file", "target": "mockup dashboard", "time": ""}
+{"text": "buka youtube", "action": "buka_situs", "target": "youtube", "time": ""}
+{"text": "ke github", "action": "buka_situs", "target": "github", "time": ""}
+{"text": "buka chatgpt di browser", "action": "buka_situs", "target": "chatgpt", "time": ""}
+{"text": "gemini dong", "action": "buka_situs", "target": "gemini", "time": ""}
+{"text": "buka web lms kampus", "action": "buka_situs", "target": "lms", "time": ""}
+{"text": "masuk e-learning", "action": "buka_situs", "target": "e-learning", "time": ""}
+{"text": "buka google drive", "action": "buka_situs", "target": "google drive", "time": ""}
+{"text": "gdrive bukain", "action": "buka_situs", "target": "gdrive", "time": ""}
+{"text": "figma dong buka", "action": "buka_situs", "target": "figma", "time": ""}
+{"text": "buka situs kaggle", "action": "buka_situs", "target": "kaggle", "time": ""}
+{"text": "pergi ke stackoverflow", "action": "buka_situs", "target": "stackoverflow", "time": ""}
+{"text": "netflix bentar lah", "action": "buka_situs", "target": "netflix", "time": ""}
+{"text": "buka yt mau nonton tutorial", "action": "buka_situs", "target": "yt", "time": ""}
+{"text": "open github.com", "action": "buka_situs", "target": "github", "time": ""}
+{"text": "akses lms", "action": "buka_situs", "target": "lms", "time": ""}
+{"text": "buka website gemini", "action": "buka_situs", "target": "gemini", "time": ""}
+{"text": "mau cek repo di gh", "action": "buka_situs", "target": "gh", "time": ""}
+{"text": "ke chat gpt dong", "action": "buka_situs", "target": "chat gpt", "time": ""}
+{"text": "tolong bukain figma buat desain", "action": "buka_situs", "target": "figma", "time": ""}
+{"text": "pengen nonton netflix", "action": "buka_situs", "target": "netflix", "time": ""}
+{"text": "buka stack overflow", "action": "buka_situs", "target": "stack overflow", "time": ""}
+{"text": "lms bukain dong mau liat materi", "action": "buka_situs", "target": "lms", "time": ""}
+{"text": "youtube pls", "action": "buka_situs", "target": "youtube", "time": ""}
+{"text": "buka drive kuliah", "action": "buka_situs", "target": "drive", "time": ""}
+{"text": "masuk ke web kaggle", "action": "buka_situs", "target": "kaggle", "time": ""}
+{"text": "open youtube in browser", "action": "buka_situs", "target": "youtube", "time": ""}
+{"text": "buka link gemini", "action": "buka_situs", "target": "gemini", "time": ""}
+{"text": "situs github tolong", "action": "buka_situs", "target": "github", "time": ""}
+{"text": "ytb dong", "action": "buka_situs", "target": "ytb", "time": ""}
+{"text": "buka elearning mau absen", "action": "buka_situs", "target": "elearning", "time": ""}
+{"text": "goto figma", "action": "buka_situs", "target": "figma", "time": ""}
+{"text": "pengen browsing youtube", "action": "buka_situs", "target": "youtube", "time": ""}
+{"text": "buka halaman chatgpt", "action": "buka_situs", "target": "chatgpt", "time": ""}
+{"text": "navigasi ke drive", "action": "buka_situs", "target": "drive", "time": ""}
+{"text": "bukain lms nya dong cepet", "action": "buka_situs", "target": "lms", "time": ""}
+{"text": "buka netflix di chrome", "action": "buka_situs", "target": "netflix", "time": ""}
+{"text": "ada tugas apa aja", "action": "cek_tugas", "target": "", "time": ""}
+{"text": "tugas gw apa yang paling deket", "action": "cek_tugas", "target": "", "time": ""}
+{"text": "deadline minggu ini apa", "action": "cek_tugas", "target": "", "time": ""}
+{"text": "ada kuis ga besok lusa", "action": "cek_tugas", "target": "", "time": ""}
+{"text": "kapan tenggat tugas nlp", "action": "cek_tugas", "target": "nlp", "time": ""}
+{"text": "tugas manpro dikumpul kapan", "action": "cek_tugas", "target": "manpro", "time": ""}
+{"text": "liat daftar tugas dong", "action": "cek_tugas", "target": "", "time": ""}
+{"text": "reminder tugas yang belum dikerjain ada apa", "action": "cek_tugas", "target": "", "time": ""}
+{"text": "ada pr ga sih", "action": "cek_tugas", "target": "", "time": ""}
+{"text": "dl terdekat apa ya", "action": "cek_tugas", "target": "", "time": ""}
+{"text": "jarkom ada kuis?", "action": "cek_tugas", "target": "jarkom", "time": ""}
+{"text": "basdat tenggatnya kapan", "action": "cek_tugas", "target": "basdat", "time": ""}
+{"text": "hari ini ada yg harus dikumpul?", "action": "cek_tugas", "target": "", "time": ""}
+{"text": "sebutin tugas yg nunggak", "action": "cek_tugas", "target": "", "time": ""}
+{"text": "jadwal kuis minggu depan", "action": "cek_tugas", "target": "", "time": ""}
+{"text": "ada deadline yang kelewat ga", "action": "cek_tugas", "target": "", "time": ""}
+{"text": "tugas kuliah gw masih berapa", "action": "cek_tugas", "target": "", "time": ""}
+{"text": "kapan kuis sisop", "action": "cek_tugas", "target": "sisop", "time": ""}
+{"text": "imk ada tugas baru ga", "action": "cek_tugas", "target": "imk", "time": ""}
+{"text": "ai ada kuis kah", "action": "cek_tugas", "target": "ai", "time": ""}
+{"text": "what tugas due soon", "action": "cek_tugas", "target": "", "time": ""}
+{"text": "cek tenggat", "action": "cek_tugas", "target": "", "time": ""}
+{"text": "aku masih punya utang tugas apa", "action": "cek_tugas", "target": "", "time": ""}
+{"text": "mau tau deadline yg urgent", "action": "cek_tugas", "target": "", "time": ""}
+{"text": "ada yg harus dikerjain malem ini ga", "action": "cek_tugas", "target": "", "time": ""}
+{"text": "tugas kecerdasan artifisial deadlinenya?", "action": "cek_tugas", "target": "kecerdasan artifisial", "time": ""}
+{"text": "ingetin aku tugas apa aja yg pending", "action": "cek_tugas", "target": "", "time": ""}
+{"text": "bsk ada tugas dikumpul ga", "action": "cek_tugas", "target": "", "time": ""}
+{"text": "uts kapan ya, udah dicatat belum", "action": "cek_tugas", "target": "", "time": ""}
+{"text": "kerjaan kuliah yg paling mepet apa", "action": "cek_tugas", "target": "", "time": ""}
+{"text": "tampilin semua deadline", "action": "cek_tugas", "target": "", "time": ""}
+{"text": "kuis terdekat matkul apa", "action": "cek_tugas", "target": "", "time": ""}
+{"text": "seminggu ke depan ada apa aja yg harus disetor", "action": "cek_tugas", "target": "", "time": ""}
+{"text": "nlp ada deadline ga", "action": "cek_tugas", "target": "nlp", "time": ""}
+{"text": "tgs apa aja skrg", "action": "cek_tugas", "target": "", "time": ""}
+{"text": "dedlen dong", "action": "cek_tugas", "target": "", "time": ""}
+{"text": "ada ujian deket deket ini?", "action": "cek_tugas", "target": "", "time": ""}
+{"text": "catatan tugas manajemen proyek ada ga", "action": "cek_tugas", "target": "manajemen proyek", "time": ""}
+{"text": "masih aman ga deadline gw", "action": "cek_tugas", "target": "", "time": ""}
+{"text": "progress tugas, mana yang blm", "action": "cek_tugas", "target": "", "time": ""}
+{"text": "tambah tugas laporan jarkom deadline besok", "action": "tambah_tugas", "target": "laporan jarkom", "time": "besok"}
+{"text": "catat tugas makalah ai dikumpul jumat", "action": "tambah_tugas", "target": "makalah ai", "time": "jumat"}
+{"text": "ada tugas presentasi manpro tgl 10, simpen", "action": "tambah_tugas", "target": "presentasi manpro", "time": "tgl 10"}
+{"text": "masukin kuis nlp hari senin", "action": "tambah_tugas", "target": "kuis nlp", "time": "hari senin"}
+{"text": "tugas baru implementasi stemming, tenggat 2 hari lagi", "action": "tambah_tugas", "target": "implementasi stemming", "time": "2 hari lagi"}
+{"text": "dosen ngasih tugas resume jurnal, dl minggu depan", "action": "tambah_tugas", "target": "resume jurnal", "time": "minggu depan"}
+{"text": "simpan deadline proyek akhir basdat 20 januari", "action": "tambah_tugas", "target": "proyek akhir basdat", "time": "20 januari"}
+{"text": "add tugas sisop scheduling due lusa", "action": "tambah_tugas", "target": "sisop scheduling", "time": "lusa"}
+{"text": "kuis imk rabu jam 9 pagi catet ya", "action": "tambah_tugas", "target": "kuis imk", "time": "rabu jam 9 pagi"}
+{"text": "tugas wireframe dikumpulin sabtu jam 12", "action": "tambah_tugas", "target": "wireframe", "time": "sabtu jam 12"}
+{"text": "catetin: ada uas jarkom 15 januari jam 8", "action": "tambah_tugas", "target": "uas jarkom", "time": "15 januari jam 8"}
+{"text": "tambahin ke todo kuliah, latihan soal ka buat besok", "action": "tambah_tugas", "target": "latihan soal ka", "time": "besok"}
+{"text": "deadline revisi proposal kp hari kamis", "action": "tambah_tugas", "target": "revisi proposal kp", "time": "hari kamis"}
+{"text": "masukin tugas video etika profesi tgl 12", "action": "tambah_tugas", "target": "video etika profesi", "time": "tgl 12"}
+{"text": "ada pr normalisasi database kumpul 3 hari lagi", "action": "tambah_tugas", "target": "normalisasi database", "time": "3 hari lagi"}
+{"text": "tugas kelompok gantt chart, tenggatnya jumat jam 5 sore", "action": "tambah_tugas", "target": "gantt chart", "time": "jumat jam 5 sore"}
+{"text": "input tugas baru crawling berita dl 9 januari", "action": "tambah_tugas", "target": "crawling berita", "time": "9 januari"}
+{"text": "minggu depan ada kuis regresi, catat", "action": "tambah_tugas", "target": "kuis regresi", "time": "minggu depan"}
+{"text": "selasa harus kumpul laporan praktikum 4, masukin daftar", "action": "tambah_tugas", "target": "laporan praktikum 4", "time": "selasa"}
+{"text": "tambah deadline essay bahasa inggris besok jam 23.00", "action": "tambah_tugas", "target": "essay bahasa inggris", "time": "besok jam 23.00"}
+{"text": "new task: slide imk due 6 januari", "action": "tambah_tugas", "target": "slide imk", "time": "6 januari"}
+{"text": "tugas topologi mininet dikumpulin lusa jam 8 malem", "action": "tambah_tugas", "target": "topologi mininet", "time": "lusa jam 8 malem"}
+{"text": "catat kuis semantik tgl 7 jam 10", "action": "tambah_tugas", "target": "kuis semantik", "time": "tgl 7 jam 10"}
+{"text": "masukin tenggat poster kwu hari minggu", "action": "tambah_tugas", "target": "poster kwu", "time": "hari minggu"}
+{"text": "ada tugas baru nih, review paper transformer, dl senin depan", "action": "tambah_tugas", "target": "review paper transformer", "time": "senin depan"}
+{"text": "simpen tugas: diagram use case, besok", "action": "tambah_tugas", "target": "diagram use case", "time": "besok"}
+{"text": "tambahkan tugas kuesioner imk tenggat 14 januari", "action": "tambah_tugas", "target": "kuesioner imk", "time": "14 januari"}
+{"text": "catet dong tugas api kasir harus jadi jumat", "action": "tambah_tugas", "target": "api kasir", "time": "jumat"}
+{"text": "pr fuzzy logic buat hari rabu, masukin", "action": "tambah_tugas", "target": "fuzzy logic", "time": "hari rabu"}
+{"text": "tugas subjek risiko proyek dl 4 hari lagi", "action": "tambah_tugas", "target": "risiko proyek", "time": "4 hari lagi"}
+{"text": "bikin catatan deadline: lomba ui ux tgl 25", "action": "tambah_tugas", "target": "lomba ui ux", "time": "tgl 25"}
+{"text": "kuis dadakan besok jam 1 siang, catat kuis jarkom", "action": "tambah_tugas", "target": "kuis jarkom", "time": "besok jam 1 siang"}
+{"text": "tmbh tgs laporan kp dl jumat", "action": "tambah_tugas", "target": "laporan kp", "time": "jumat"}
+{"text": "ada tugas klasifikasi teks dikumpul minggu depan, tambahin", "action": "tambah_tugas", "target": "klasifikasi teks", "time": "minggu depan"}
+{"text": "deadline pengumpulan abstrak 11 januari, catat sebagai tugas", "action": "tambah_tugas", "target": "pengumpulan abstrak", "time": "11 januari"}
+{"text": "masukin tugas jurnal refleksi buat sabtu", "action": "tambah_tugas", "target": "jurnal refleksi", "time": "sabtu"}
+{"text": "tugas stemming udah selesai", "action": "tandai_selesai", "target": "stemming", "time": ""}
+{"text": "laporan jarkom dah kelar", "action": "tandai_selesai", "target": "laporan jarkom", "time": ""}
+{"text": "makalah ai udah dikumpul", "action": "tandai_selesai", "target": "makalah ai", "time": ""}
+{"text": "tandain resume jurnal selesai", "action": "tandai_selesai", "target": "resume jurnal", "time": ""}
+{"text": "kuis imk udah kukerjain", "action": "tandai_selesai", "target": "kuis imk", "time": ""}
+{"text": "gantt chart beres", "action": "tandai_selesai", "target": "gantt chart", "time": ""}
+{"text": "centang wireframe, done", "action": "tandai_selesai", "target": "wireframe", "time": ""}
+{"text": "revisi proposal kp udah aku kirim ke dosen", "action": "tandai_selesai", "target": "revisi proposal kp", "time": ""}
+{"text": "mark as done latihan soal ka", "action": "tandai_selesai", "target": "latihan soal ka", "time": ""}
+{"text": "selesai nih tugas normalisasi database", "action": "tandai_selesai", "target": "normalisasi database", "time": ""}
+{"text": "udah submit crawling berita", "action": "tandai_selesai", "target": "crawling berita", "time": ""}
+{"text": "essay bahasa inggris udah beres semua", "action": "tandai_selesai", "target": "essay bahasa inggris", "time": ""}
+{"text": "tugas topologi mininet finished", "action": "tandai_selesai", "target": "topologi mininet", "time": ""}
+{"text": "coret diagram use case dari list", "action": "tandai_selesai", "target": "diagram use case", "time": ""}
+{"text": "review paper transformer udh kelar bgt", "action": "tandai_selesai", "target": "review paper transformer", "time": ""}
+{"text": "yg poster kwu udah disetor", "action": "tandai_selesai", "target": "poster kwu", "time": ""}
+{"text": "pr fuzzy logic rampung", "action": "tandai_selesai", "target": "fuzzy logic", "time": ""}
+{"text": "tandai tugas api kasir udah jadi", "action": "tandai_selesai", "target": "api kasir", "time": ""}
+{"text": "kuesioner imk sudah dikumpulkan", "action": "tandai_selesai", "target": "kuesioner imk", "time": ""}
+{"text": "slide imk siap, anggap selesai", "action": "tandai_selesai", "target": "slide imk", "time": ""}
+{"text": "hapus dari daftar karena udah dikerjain: video etika profesi", "action": "tandai_selesai", "target": "video etika profesi", "time": ""}
+{"text": "alhamdulillah laporan praktikum 4 kelar", "action": "tandai_selesai", "target": "laporan praktikum 4", "time": ""}
+{"text": "kuis regresi done ya", "action": "tandai_selesai", "target": "kuis regresi", "time": ""}
+{"text": "tugas risiko proyek complete", "action": "tandai_selesai", "target": "risiko proyek", "time": ""}
+{"text": "udh ngumpulin jurnal refleksi", "action": "tandai_selesai", "target": "jurnal refleksi", "time": ""}
+{"text": "pengumpulan abstrak udah aku lakuin", "action": "tandai_selesai", "target": "pengumpulan abstrak", "time": ""}
+{"text": "kelar juga laporan kp, tandain dong", "action": "tandai_selesai", "target": "laporan kp", "time": ""}
+{"text": "tugas klasifikasi teks status selesai", "action": "tandai_selesai", "target": "klasifikasi teks", "time": ""}
+{"text": "lomba ui ux udah submit", "action": "tandai_selesai", "target": "lomba ui ux", "time": ""}
+{"text": "presentasi manpro udah lewat, tandai beres", "action": "tandai_selesai", "target": "presentasi manpro", "time": ""}
+{"text": "tandain selesai tugas sisop scheduling", "action": "tandai_selesai", "target": "sisop scheduling", "time": ""}
+{"text": "kuis semantik udah", "action": "tandai_selesai", "target": "kuis semantik", "time": ""}
+{"text": "implementasi ner udah ku upload", "action": "tandai_selesai", "target": "implementasi ner", "time": ""}
+{"text": "selese tugas matriks risiko", "action": "tandai_selesai", "target": "matriks risiko", "time": ""}
+{"text": "checklist analisis kebutuhan, udah", "action": "tandai_selesai", "target": "analisis kebutuhan", "time": ""}
+{"text": "laptop gw lemot kenapa", "action": "cek_laptop", "target": "", "time": ""}
+{"text": "kok panas banget ini laptop", "action": "cek_laptop", "target": "", "time": ""}
+{"text": "game nya patah patah", "action": "cek_laptop", "target": "", "time": ""}
+{"text": "suhu cpu berapa sekarang", "action": "cek_laptop", "target": "", "time": ""}
+{"text": "ram penuh kah", "action": "cek_laptop", "target": "", "time": ""}
+{"text": "kenapa kipas berisik terus", "action": "cek_laptop", "target": "", "time": ""}
+{"text": "cek kondisi laptop dong", "action": "cek_laptop", "target": "", "time": ""}
+{"text": "fps turun drastis nih", "action": "cek_laptop", "target": "", "time": ""}
+{"text": "komputer berat banget buka apa apa lama", "action": "cek_laptop", "target": "", "time": ""}
+{"text": "ada yg makan cpu ga", "action": "cek_laptop", "target": "", "time": ""}
+{"text": "gpu temp dong", "action": "cek_laptop", "target": "", "time": ""}
+{"text": "sisa storage berapa", "action": "cek_laptop", "target": "", "time": ""}
+{"text": "laptop nge freeze terus", "action": "cek_laptop", "target": "", "time": ""}
+{"text": "kenapa stutter pas main", "action": "cek_laptop", "target": "", "time": ""}
+{"text": "performa laptop lagi jelek, cek", "action": "cek_laptop", "target": "", "time": ""}
+{"text": "app apa yang paling boros ram", "action": "cek_laptop", "target": "", "time": ""}
+{"text": "disk usage 100 persen kenapa ya", "action": "cek_laptop", "target": "", "time": ""}
+{"text": "overheat kayaknya nih, periksa", "action": "cek_laptop", "target": "", "time": ""}
+{"text": "loading lama bgt, ada apa dengan laptopku", "action": "cek_laptop", "target": "", "time": ""}
+{"text": "laggg parah", "action": "cek_laptop", "target": "", "time": ""}
+{"text": "kok patah2 sih", "action": "cek_laptop", "target": "", "time": ""}
+{"text": "lemottt", "action": "cek_laptop", "target": "", "time": ""}
+{"text": "diagnosa laptop dong", "action": "cek_laptop", "target": "", "time": ""}
+{"text": "cek load cpu sama ram", "action": "cek_laptop", "target": "", "time": ""}
+{"text": "panas di bagian keyboard, normal ga suhunya", "action": "cek_laptop", "target": "", "time": ""}
+{"text": "vram kepake berapa", "action": "cek_laptop", "target": "", "time": ""}
+{"text": "kenapa vscode nya lelet, laptopnya kah", "action": "cek_laptop", "target": "", "time": ""}
+{"text": "baterai cepet abis, ada proses berat ga", "action": "cek_laptop", "target": "", "time": ""}
+{"text": "laptop ku sehat ga", "action": "cek_laptop", "target": "", "time": ""}
+{"text": "space drive c masih lega ga", "action": "cek_laptop", "target": "", "time": ""}
+{"text": "tiba tiba hang, cek dong", "action": "cek_laptop", "target": "", "time": ""}
+{"text": "kok jadi lambat abis update", "action": "cek_laptop", "target": "", "time": ""}
+{"text": "temperatur aman kah buat lanjut gaming", "action": "cek_laptop", "target": "", "time": ""}
+{"text": "monitor resource dong", "action": "cek_laptop", "target": "", "time": ""}
+{"text": "bottleneck nya dimana sih", "action": "cek_laptop", "target": "", "time": ""}
+{"text": "kenapa boot app pada lama", "action": "cek_laptop", "target": "", "time": ""}
+{"text": "memory leak kah, ram naik terus", "action": "cek_laptop", "target": "", "time": ""}
+{"text": "cek hardware lagi kepanasan apa engga", "action": "cek_laptop", "target": "", "time": ""}
+{"text": "ngadat mulu ni leptop", "action": "cek_laptop", "target": "", "time": ""}
+{"text": "respon nya delay, kenapa", "action": "cek_laptop", "target": "", "time": ""}
+{"text": "ingetin aku kelas jam 9", "action": "ingatkan", "target": "kelas", "time": "jam 9"}
+{"text": "ingatkan besok bawa payung", "action": "ingatkan", "target": "bawa payung", "time": "besok"}
+{"text": "remind me 15 menit lagi buat matiin kompor", "action": "ingatkan", "target": "matiin kompor", "time": "15 menit lagi"}
+{"text": "pasang pengingat jam 3 sore meeting kelompok", "action": "ingatkan", "target": "meeting kelompok", "time": "jam 3 sore"}
+{"text": "alarm 1 jam lagi istirahat", "action": "ingatkan", "target": "istirahat", "time": "1 jam lagi"}
+{"text": "ingetin nanti malem telpon ibu", "action": "ingatkan", "target": "telpon ibu", "time": "nanti malem"}
+{"text": "besok pagi ingatkan sarapan", "action": "ingatkan", "target": "sarapan", "time": "besok pagi"}
+{"text": "ingetin lusa bayar wifi", "action": "ingatkan", "target": "bayar wifi", "time": "lusa"}
+{"text": "tgl 10 ingetin perpanjang domain", "action": "ingatkan", "target": "perpanjang domain", "time": "tgl 10"}
+{"text": "kasih tau aku jam 10 buat tidur", "action": "ingatkan", "target": "tidur", "time": "jam 10"}
+{"text": "jam 12 siang ingetin solat", "action": "ingatkan", "target": "solat", "time": "jam 12 siang"}
+{"text": "ingetin 45 menit lagi ada bimbingan", "action": "ingatkan", "target": "ada bimbingan", "time": "45 menit lagi"}
+{"text": "jangan lupa ingetin aku senin bawa ktm", "action": "ingatkan", "target": "bawa ktm", "time": "senin"}
+{"text": "set reminder isi krs 20 januari", "action": "ingatkan", "target": "isi krs", "time": "20 januari"}
+{"text": "ingetin jumat jam 4 sore futsal", "action": "ingatkan", "target": "futsal", "time": "jumat jam 4 sore"}
+{"text": "3 hari lagi ingetin cek email beasiswa", "action": "ingatkan", "target": "cek email beasiswa", "time": "3 hari lagi"}
+{"text": "ntar jam 7 ingetin makan malem", "action": "ingatkan", "target": "makan malem", "time": "jam 7"}
+{"text": "minggu depan ingetin servis motor", "action": "ingatkan", "target": "servis motor", "time": "minggu depan"}
+{"text": "ingatkan saya rabu pukul 08.00 presentasi", "action": "ingatkan", "target": "presentasi", "time": "rabu pukul 08.00"}
+{"text": "bangunin aku besok jam 5", "action": "ingatkan", "target": "bangunin", "time": "besok jam 5"}
+{"text": "ingetin daily genshin jam 11 malam", "action": "ingatkan", "target": "daily genshin", "time": "jam 11 malam"}
+{"text": "10 menit lagi ingetin angkat mie", "action": "ingatkan", "target": "angkat mie", "time": "10 menit lagi"}
+{"text": "buat pengingat piket lab hari selasa jam 1", "action": "ingatkan", "target": "piket lab", "time": "hari selasa jam 1"}
+{"text": "ingetin abis ini jam setengah 9 ada live event", "action": "ingatkan", "target": "ada live event", "time": "jam setengah 9"}
+{"text": "pasang timer 25 menit lagi break pomodoro", "action": "ingatkan", "target": "break pomodoro", "time": "25 menit lagi"}
+{"text": "ingetin sabtu pagi laundry", "action": "ingatkan", "target": "laundry", "time": "sabtu pagi"}
+{"text": "remind aku nyalain router jam 6 sore", "action": "ingatkan", "target": "nyalain router", "time": "jam 6 sore"}
+{"text": "tolong ingetin zoom dosen wali besok jam 13.30", "action": "ingatkan", "target": "zoom dosen wali", "time": "besok jam 13.30"}
+{"text": "ingetin gue tgl 28 bayar ukt", "action": "ingatkan", "target": "bayar ukt", "time": "tgl 28"}
+{"text": "jam 2 an ingetin jemput adik", "action": "ingatkan", "target": "jemput adik", "time": "jam 2"}
+{"text": "ingetin minum air 20 menit lagi ya", "action": "ingatkan", "target": "minum air", "time": "20 menit lagi"}
+{"text": "besok sore ingetin beli tinta printer", "action": "ingatkan", "target": "beli tinta printer", "time": "besok sore"}
+{"text": "jgn lupa ingetin rapat jam 8 mlm", "action": "ingatkan", "target": "rapat", "time": "jam 8 mlm"}
+{"text": "ingetin ak bsk ada praktikum", "action": "ingatkan", "target": "ada praktikum", "time": "bsk"}
+{"text": "pengingat: kirim absen jam 9.15", "action": "ingatkan", "target": "kirim absen", "time": "jam 9.15"}
+{"text": "nanti siang ingetin ambil paket", "action": "ingatkan", "target": "ambil paket", "time": "nanti siang"}
+{"text": "set alarm jam 04.30 sahur", "action": "ingatkan", "target": "sahur", "time": "jam 04.30"}
+{"text": "ingetin 4 januari ada seminar", "action": "ingatkan", "target": "ada seminar", "time": "4 januari"}
+{"text": "ingetin buat stretching sejam lagi", "action": "ingatkan", "target": "stretching", "time": "sejam lagi"}
+{"text": "entar malam ingetin backup data", "action": "ingatkan", "target": "backup data", "time": "entar malam"}
+{"text": "catat ide fitur export pdf buat kasirku", "action": "catat", "target": "ide fitur export pdf buat kasirku", "time": ""}
+{"text": "note: meeting bahas pembagian tugas", "action": "catat", "target": "meeting bahas pembagian tugas", "time": ""}
+{"text": "simpen ya, dosen manpro suka nanya WBS", "action": "catat", "target": "dosen manpro suka nanya WBS", "time": ""}
+{"text": "catetin nomor ruang lab 304", "action": "catat", "target": "nomor ruang lab 304", "time": ""}
+{"text": "tulis catatan: coba pakai redis buat cache", "action": "catat", "target": "coba pakai redis buat cache", "time": ""}
+{"text": "ide: bot cuaca bisa kirim grafik", "action": "catat", "target": "bot cuaca bisa kirim grafik", "time": ""}
+{"text": "catat quote bagus, mulai aja dulu", "action": "catat", "target": "mulai aja dulu", "time": ""}
+{"text": "tolong catat materi uas sampai bab 7", "action": "catat", "target": "materi uas sampai bab 7", "time": ""}
+{"text": "save note: kode voucher makan hemat", "action": "catat", "target": "kode voucher makan hemat", "time": ""}
+{"text": "catet, kipas laptop dibersihin tiap 6 bulan", "action": "catat", "target": "kipas laptop dibersihin tiap 6 bulan", "time": ""}
+{"text": "jotting down: judul alternatif analisis sentimen ulasan", "action": "catat", "target": "judul alternatif analisis sentimen ulasan", "time": ""}
+{"text": "nyatet dong, build monhun pake long sword", "action": "catat", "target": "build monhun pake long sword", "time": ""}
+{"text": "masukin ke notes: playlist belajar lofi", "action": "catat", "target": "playlist belajar lofi", "time": ""}
+{"text": "catat hasil diskusi, frontend pakai vue", "action": "catat", "target": "frontend pakai vue", "time": ""}
+{"text": "simpan pikiran ini: kurangi begadang", "action": "catat", "target": "kurangi begadang", "time": ""}
+{"text": "tulisin, kelompok jarkom isinya 4 orang", "action": "catat", "target": "kelompok jarkom isinya 4 orang", "time": ""}
+{"text": "ide random: app pelacak kebiasaan", "action": "catat", "target": "app pelacak kebiasaan", "time": ""}
+{"text": "catatan: asdos minta format ieee", "action": "catat", "target": "asdos minta format ieee", "time": ""}
+{"text": "keep in mind port laragon diganti 8080", "action": "catat", "target": "port laragon diganti 8080", "time": ""}
+{"text": "catet bentar, warna logo biru navy", "action": "catat", "target": "warna logo biru navy", "time": ""}
+{"text": "bikin memo: tanya soal magang ke kating", "action": "catat", "target": "tanya soal magang ke kating", "time": ""}
+{"text": "catat buat nanti, coba library polars", "action": "catat", "target": "coba library polars", "time": ""}
+{"text": "tambah catatan sisop: deadlock ada 4 syarat", "action": "catat", "target": "deadlock ada 4 syarat", "time": ""}
+{"text": "ctt: besok bahas erd bareng", "action": "catat", "target": "besok bahas erd bareng", "time": ""}
+{"text": "remember this: seed random pake 42", "action": "catat", "target": "seed random pake 42", "time": ""}
+{"text": "tulis: target ipk semester ini 3.7", "action": "catat", "target": "target ipk semester ini 3.7", "time": ""}
+{"text": "catat daftar belanja lomba, kertas a3", "action": "catat", "target": "daftar belanja lomba, kertas a3", "time": ""}
+{"text": "note buat diri sendiri jangan push ke main", "action": "catat", "target": "jangan push ke main", "time": ""}
+{"text": "catet temuan bug: tombol simpan dobel klik", "action": "catat", "target": "tombol simpan dobel klik", "time": ""}
+{"text": "abadikan ide game puzzle tentang waktu", "action": "catat", "target": "ide game puzzle tentang waktu", "time": ""}
+{"text": "catetin kalo dataset nya imbalance", "action": "catat", "target": "dataset nya imbalance", "time": ""}
+{"text": "simpenin teks ini: demo pakai data dummy", "action": "catat", "target": "demo pakai data dummy", "time": ""}
+{"text": "catat, parkir motor di lantai 2", "action": "catat", "target": "parkir motor di lantai 2", "time": ""}
+{"text": "tulis di catatan rumus tf idf", "action": "catat", "target": "rumus tf idf", "time": ""}
+{"text": "ada ide nih, mode fokus otomatis, catet", "action": "catat", "target": "mode fokus otomatis", "time": ""}
+{"text": "cariin file proposal", "action": "cari_file", "target": "proposal", "time": ""}
+{"text": "dimana file cv gw", "action": "cari_file", "target": "cv", "time": ""}
+{"text": "cari materi regresi linear", "action": "cari_file", "target": "regresi linear", "time": ""}
+{"text": "file sertifikat toefl ada di mana ya", "action": "cari_file", "target": "sertifikat toefl", "time": ""}
+{"text": "tolong temuin slide tentang tcp ip", "action": "cari_file", "target": "tcp ip", "time": ""}
+{"text": "search dokumen kontrak magang", "action": "cari_file", "target": "kontrak magang", "time": ""}
+{"text": "cariin pdf yang bahas normalisasi", "action": "cari_file", "target": "normalisasi", "time": ""}
+{"text": "lupa nyimpen laporan kp dimana", "action": "cari_file", "target": "laporan kp", "time": ""}
+{"text": "find file anggaran", "action": "cari_file", "target": "anggaran", "time": ""}
+{"text": "cari foto ktp di laptop", "action": "cari_file", "target": "ktp", "time": ""}
+{"text": "ada ga file soal uas tahun lalu", "action": "cari_file", "target": "soal uas tahun lalu", "time": ""}
+{"text": "kemana ya file desain poster", "action": "cari_file", "target": "desain poster", "time": ""}
+{"text": "cariin kodingan yang ada kata tokenizer", "action": "cari_file", "target": "tokenizer", "time": ""}
+{"text": "cari gambar diagram jaringan", "action": "cari_file", "target": "diagram jaringan", "time": ""}
+{"text": "materi tentang decision tree ada di folder mana", "action": "cari_file", "target": "decision tree", "time": ""}
+{"text": "aku nyari rekaman presentasi", "action": "cari_file", "target": "rekaman presentasi", "time": ""}
+{"text": "bantu lacak file rancangan database", "action": "cari_file", "target": "rancangan database", "time": ""}
+{"text": "dimana ya gw simpen template surat", "action": "cari_file", "target": "template surat", "time": ""}
+{"text": "cari semua file excel nilai", "action": "cari_file", "target": "excel nilai", "time": ""}
+{"text": "searching jurnal tentang bert", "action": "cari_file", "target": "bert", "time": ""}
+{"text": "ga nemu file revisian, cariin", "action": "cari_file", "target": "revisian", "time": ""}
+{"text": "tolong cari ebook jaringan komputer", "action": "cari_file", "target": "ebook jaringan komputer", "time": ""}
+{"text": "cari berkas pendaftaran beasiswa", "action": "cari_file", "target": "pendaftaran beasiswa", "time": ""}
+{"text": "file zip tugas akhir praktikum mana sih", "action": "cari_file", "target": "tugas akhir praktikum", "time": ""}
+{"text": "cariin notebook jupyter clustering", "action": "cari_file", "target": "clustering", "time": ""}
+{"text": "letak installer mysql dimana", "action": "cari_file", "target": "installer mysql", "time": ""}
+{"text": "cari screenshot bukti bayar", "action": "cari_file", "target": "bukti bayar", "time": ""}
+{"text": "punya catatan soal heuristik nielsen ga, cari", "action": "cari_file", "target": "heuristik nielsen", "time": ""}
+{"text": "temukan dokumen srs", "action": "cari_file", "target": "srs", "time": ""}
+{"text": "cari latihan soal probabilitas", "action": "cari_file", "target": "probabilitas", "time": ""}
+{"text": "dmn file logo himpunan", "action": "cari_file", "target": "logo himpunan", "time": ""}
+{"text": "crai file abstrak indo", "action": "cari_file", "target": "abstrak indo", "time": ""}
+{"text": "lokasi file konfigurasi nginx?", "action": "cari_file", "target": "konfigurasi nginx", "time": ""}
+{"text": "cari folder dokumentasi kkn", "action": "cari_file", "target": "dokumentasi kkn", "time": ""}
+{"text": "bantuin nemuin modul cisco", "action": "cari_file", "target": "modul cisco", "time": ""}
+{"text": "cek git status semua proyek", "action": "status_git", "target": "", "time": ""}
+{"text": "ada commit yang belum dipush ga", "action": "status_git", "target": "", "time": ""}
+{"text": "kerjaan gw udah kesimpen semua belum", "action": "status_git", "target": "", "time": ""}
+{"text": "sebelum tidur cek repo dong", "action": "status_git", "target": "", "time": ""}
+{"text": "ada uncommitted changes ga", "action": "status_git", "target": "", "time": ""}
+{"text": "git aman?", "action": "status_git", "target": "", "time": ""}
+{"text": "mau matiin laptop, ada kodingan yg belum disimpan ga", "action": "status_git", "target": "", "time": ""}
+{"text": "udah di push semua blm", "action": "status_git", "target": "", "time": ""}
+{"text": "repo mana yg belum commit", "action": "status_git", "target": "", "time": ""}
+{"text": "cek perubahan kode yg belum ke github", "action": "status_git", "target": "", "time": ""}
+{"text": "ada yang nyangkut di lokal ga", "action": "status_git", "target": "", "time": ""}
+{"text": "status repo dong", "action": "status_git", "target": "", "time": ""}
+{"text": "aman ga kalo gw shutdown sekarang, takut kerjaan ilang", "action": "status_git", "target": "", "time": ""}
+{"text": "ada branch yg blm di-push?", "action": "status_git", "target": "", "time": ""}
+{"text": "kodingan tadi udah ke commit belom", "action": "status_git", "target": "", "time": ""}
+{"text": "periksa kerjaan yang belum di save", "action": "status_git", "target": "", "time": ""}
+{"text": "git check dulu", "action": "status_git", "target": "", "time": ""}
+{"text": "ada file modified yang ketinggalan ga", "action": "status_git", "target": "", "time": ""}
+{"text": "semua proyek udah bersih git nya?", "action": "status_git", "target": "", "time": ""}
+{"text": "sebelum pulang, cek ada yg belum push ga", "action": "status_git", "target": "", "time": ""}
+{"text": "unsaved work ada ga", "action": "status_git", "target": "", "time": ""}
+{"text": "kemajuan hari ini udah aman di remote?", "action": "status_git", "target": "", "time": ""}
+{"text": "cek dulu kerjaan belum tersimpan", "action": "status_git", "target": "", "time": ""}
+{"text": "repo kasirku udah dipush belum", "action": "status_git", "target": "", "time": ""}
+{"text": "tokokita masih ada perubahan lokal kah", "action": "status_git", "target": "", "time": ""}
+{"text": "mau tutup laptop nih, ada yg lupa di commit?", "action": "status_git", "target": "", "time": ""}
+{"text": "git push an ada yg ketinggalan?", "action": "status_git", "target": "", "time": ""}
+{"text": "liatin daftar repo yang masih kotor", "action": "status_git", "target": "", "time": ""}
+{"text": "cek stash sama uncommitted", "action": "status_git", "target": "", "time": ""}
+{"text": "jangan sampe ilang, cek yg belum disimpan", "action": "status_git", "target": "", "time": ""}
+{"text": "rapikan folder downloads", "action": "rapikan_downloads", "target": "", "time": ""}
+{"text": "downloads berantakan banget", "action": "rapikan_downloads", "target": "", "time": ""}
+{"text": "beresin file unduhan dong", "action": "rapikan_downloads", "target": "", "time": ""}
+{"text": "tata ulang isi download", "action": "rapikan_downloads", "target": "", "time": ""}
+{"text": "sortir file di downloads", "action": "rapikan_downloads", "target": "", "time": ""}
+{"text": "folder unduhan gw kacau, kelompokin", "action": "rapikan_downloads", "target": "", "time": ""}
+{"text": "organize downloads please", "action": "rapikan_downloads", "target": "", "time": ""}
+{"text": "pindah pindahin file download ke folder yg bener", "action": "rapikan_downloads", "target": "", "time": ""}
+{"text": "atur downloads sesuai jenis", "action": "rapikan_downloads", "target": "", "time": ""}
+{"text": "kasih usul folder buat file baru di downloads", "action": "rapikan_downloads", "target": "", "time": ""}
+{"text": "download gw numpuk, rapiin", "action": "rapikan_downloads", "target": "", "time": ""}
+{"text": "bantu tata file unduhan terbaru", "action": "rapikan_downloads", "target": "", "time": ""}
+{"text": "clean up my downloads folder", "action": "rapikan_downloads", "target": "", "time": ""}
+{"text": "file2 yg abis didownload masukin folder masing masing", "action": "rapikan_downloads", "target": "", "time": ""}
+{"text": "pilah pdf sama gambar di download", "action": "rapikan_downloads", "target": "", "time": ""}
+{"text": "sortirin unduhan minggu ini", "action": "rapikan_downloads", "target": "", "time": ""}
+{"text": "folder download dirapihin yuk", "action": "rapikan_downloads", "target": "", "time": ""}
+{"text": "beres beres downloads", "action": "rapikan_downloads", "target": "", "time": ""}
+{"text": "susun ulang hasil download", "action": "rapikan_downloads", "target": "", "time": ""}
+{"text": "downloads ku udah kayak gudang, tolong ditata", "action": "rapikan_downloads", "target": "", "time": ""}
+{"text": "klasifikasikan file unduhan", "action": "rapikan_downloads", "target": "", "time": ""}
+{"text": "rapiin dwonloads", "action": "rapikan_downloads", "target": "", "time": ""}
+{"text": "bereskan isi folder Download", "action": "rapikan_downloads", "target": "", "time": ""}
+{"text": "mau rapihin downloadan", "action": "rapikan_downloads", "target": "", "time": ""}
+{"text": "pisahin installer sama dokumen di downloads", "action": "rapikan_downloads", "target": "", "time": ""}
+{"text": "urutin file downloads ke kategori", "action": "rapikan_downloads", "target": "", "time": ""}
+{"text": "tolong atur file yang baru diunduh", "action": "rapikan_downloads", "target": "", "time": ""}
+{"text": "donlotan berantakan, beresin", "action": "rapikan_downloads", "target": "", "time": ""}
+{"text": "grouping file di downloads dong", "action": "rapikan_downloads", "target": "", "time": ""}
+{"text": "saranin folder buat unduhan baru", "action": "rapikan_downloads", "target": "", "time": ""}
+{"text": "perbaiki error di kodingan bot cuaca", "action": "serahkan_ke_claude", "target": "perbaiki error di kodingan bot cuaca", "time": ""}
+{"text": "buatin website portofolio dari nol", "action": "serahkan_ke_claude", "target": "buatin website portofolio dari nol", "time": ""}
+{"text": "debug kenapa api kasirku return 500", "action": "serahkan_ke_claude", "target": "debug kenapa api kasirku return 500", "time": ""}
+{"text": "tulis script python buat rename file massal", "action": "serahkan_ke_claude", "target": "tulis script python buat rename file massal", "time": ""}
+{"text": "riset metode terbaik buat ringkas teks bahasa indonesia", "action": "serahkan_ke_claude", "target": "riset metode terbaik buat ringkas teks bahasa indonesia", "time": ""}
+{"text": "bikinin fungsi validasi form", "action": "serahkan_ke_claude", "target": "bikinin fungsi validasi form", "time": ""}
+{"text": "tolong ubah paragraf ini jadi formal dan panjangin", "action": "serahkan_ke_claude", "target": "ubah paragraf ini jadi formal dan panjangin", "time": ""}
+{"text": "implementasikan login jwt di tokokita", "action": "serahkan_ke_claude", "target": "implementasikan login jwt di tokokita", "time": ""}
+{"text": "bantu susun kerangka proposal manpro", "action": "serahkan_ke_claude", "target": "bantu susun kerangka proposal manpro", "time": ""}
+{"text": "analisis dataset penjualan terus buat grafiknya", "action": "serahkan_ke_claude", "target": "analisis dataset penjualan terus buat grafiknya", "time": ""}
+{"text": "fix css navbar yang berantakan di hp", "action": "serahkan_ke_claude", "target": "fix css navbar yang berantakan di hp", "time": ""}
+{"text": "buatkan dockerfile buat proyek ini", "action": "serahkan_ke_claude", "target": "buatkan dockerfile buat proyek ini", "time": ""}
+{"text": "translate abstrak gw ke inggris yang akademis", "action": "serahkan_ke_claude", "target": "translate abstrak gw ke inggris yang akademis", "time": ""}
+{"text": "generate query sql buat laporan bulanan", "action": "serahkan_ke_claude", "target": "generate query sql buat laporan bulanan", "time": ""}
+{"text": "review kode aku cari celah keamanan", "action": "serahkan_ke_claude", "target": "review kode aku cari celah keamanan", "time": ""}
+{"text": "rancang skema database perpustakaan", "action": "serahkan_ke_claude", "target": "rancang skema database perpustakaan", "time": ""}
+{"text": "buatin slide presentasi tentang tcp", "action": "serahkan_ke_claude", "target": "buatin slide presentasi tentang tcp", "time": ""}
+{"text": "optimasi fungsi sorting yang lambat ini", "action": "serahkan_ke_claude", "target": "optimasi fungsi sorting yang lambat ini", "time": ""}
+{"text": "tambahin fitur pencarian di aplikasi kasir", "action": "serahkan_ke_claude", "target": "tambahin fitur pencarian di aplikasi kasir", "time": ""}
+{"text": "jelasin terus benerin stacktrace di terminal", "action": "serahkan_ke_claude", "target": "jelasin terus benerin stacktrace di terminal", "time": ""}
+{"text": "cariin referensi paper terbaru soal rag dan rangkum", "action": "serahkan_ke_claude", "target": "cariin referensi paper terbaru soal rag dan rangkum", "time": ""}
+{"text": "bikin program kalkulator ipk pake java", "action": "serahkan_ke_claude", "target": "bikin program kalkulator ipk pake java", "time": ""}
+{"text": "ngoding in dong fitur export excel", "action": "serahkan_ke_claude", "target": "ngoding in dong fitur export excel", "time": ""}
+{"text": "susunin latar belakang skripsi tentang chatbot", "action": "serahkan_ke_claude", "target": "susunin latar belakang skripsi tentang chatbot", "time": ""}
+{"text": "migrasi project js ke typescript", "action": "serahkan_ke_claude", "target": "migrasi project js ke typescript", "time": ""}
+{"text": "tolong kerjain soal algoritma dynamic programming ini", "action": "serahkan_ke_claude", "target": "kerjain soal algoritma dynamic programming ini", "time": ""}
+{"text": "desain ulang tampilan dashboard biar modern", "action": "serahkan_ke_claude", "target": "desain ulang tampilan dashboard biar modern", "time": ""}
+{"text": "automasi backup database tiap malam pake script", "action": "serahkan_ke_claude", "target": "automasi backup database tiap malam pake script", "time": ""}
+{"text": "buatin regex buat validasi nomor induk", "action": "serahkan_ke_claude", "target": "buatin regex buat validasi nomor induk", "time": ""}
+{"text": "tulis dokumentasi lengkap buat repo botcuaca", "action": "serahkan_ke_claude", "target": "tulis dokumentasi lengkap buat repo botcuaca", "time": ""}
+{"text": "bantu eksperimen fine tuning model klasifikasi", "action": "serahkan_ke_claude", "target": "bantu eksperimen fine tuning model klasifikasi", "time": ""}
+{"text": "rangkumin pdf jurnal ini jadi satu halaman", "action": "serahkan_ke_claude", "target": "rangkumin pdf jurnal ini jadi satu halaman", "time": ""}
+{"text": "perbaikin logic keranjang belanja yang dobel", "action": "serahkan_ke_claude", "target": "perbaikin logic keranjang belanja yang dobel", "time": ""}
+{"text": "bikinin game snake sederhana pake pygame", "action": "serahkan_ke_claude", "target": "bikinin game snake sederhana pake pygame", "time": ""}
+{"text": "buka yang itu", "action": "tanya", "target": "", "time": ""}
+{"text": "jalanin dong", "action": "tanya", "target": "", "time": ""}
+{"text": "yang kemarin", "action": "tanya", "target": "", "time": ""}
+{"text": "bukain", "action": "tanya", "target": "", "time": ""}
+{"text": "tutup", "action": "tanya", "target": "", "time": ""}
+{"text": "mau main", "action": "tanya", "target": "", "time": ""}
+{"text": "main yang mana ya", "action": "tanya", "target": "", "time": ""}
+{"text": "lanjut aja", "action": "tanya", "target": "", "time": ""}
+{"text": "itu tolong", "action": "tanya", "target": "", "time": ""}
+{"text": "gas", "action": "tanya", "target": "", "time": ""}
+{"text": "oke lanjutin", "action": "tanya", "target": "", "time": ""}
+{"text": "ingetin", "action": "tanya", "target": "", "time": ""}
+{"text": "catet dong", "action": "tanya", "target": "", "time": ""}
+{"text": "cariin", "action": "tanya", "target": "", "time": ""}
+{"text": "buka aplikasinya", "action": "tanya", "target": "", "time": ""}
+{"text": "bisa bantu ga", "action": "tanya", "target": "", "time": ""}
+{"text": "hmm gimana", "action": "tanya", "target": "", "time": ""}
+{"text": "yg tadi aja", "action": "tanya", "target": "", "time": ""}
+{"text": "buka semua", "action": "tanya", "target": "", "time": ""}
+{"text": "tutup yang berat", "action": "tanya", "target": "", "time": ""}
+{"text": "matiin itu", "action": "tanya", "target": "", "time": ""}
+{"text": "buka file", "action": "tanya", "target": "", "time": ""}
+{"text": "tugas itu gimana", "action": "tanya", "target": "", "time": ""}
+{"text": "nanti aja deh", "action": "tanya", "target": "", "time": ""}
+{"text": "ga jadi deh", "action": "tanya", "target": "", "time": ""}
+{"text": "jangan tutup chrome", "action": "tanya", "target": "", "time": ""}
+{"text": "ga usah buka discord", "action": "tanya", "target": "", "time": ""}
+{"text": "batal, jangan jalanin steam", "action": "tanya", "target": "", "time": ""}
+{"text": "jangan dulu di commit", "action": "tanya", "target": "", "time": ""}
+{"text": "tar dulu jangan main", "action": "tanya", "target": "", "time": ""}
+{"text": "buka monster hunter", "action": "tanya", "target": "", "time": ""}
+{"text": "monhun dong", "action": "tanya", "target": "", "time": ""}
+{"text": "lanjut proyek", "action": "tanya", "target": "", "time": ""}
+{"text": "lanjut matkul yang itu", "action": "tanya", "target": "", "time": ""}
+{"text": "buka app buat gambar", "action": "tanya", "target": "", "time": ""}
+{"text": "pengen sesuatu yang seru", "action": "tanya", "target": "", "time": ""}
+{"text": "bosen nih", "action": "tanya", "target": "", "time": ""}
+{"text": "capek", "action": "tanya", "target": "", "time": ""}
+{"text": "apa ya enaknya", "action": "tanya", "target": "", "time": ""}
+{"text": "terserah kamu aja", "action": "tanya", "target": "", "time": ""}
+{"text": "kamu tau kan maksudku", "action": "tanya", "target": "", "time": ""}
+{"text": "chrome", "action": "tanya", "target": "", "time": ""}
+{"text": "spotify tadi kenapa", "action": "tanya", "target": "", "time": ""}
+{"text": "steam lagi diskon loh", "action": "tanya", "target": "", "time": ""}
+{"text": "discord tadi rame banget", "action": "tanya", "target": "", "time": ""}
+{"text": "aku udah buka vscode tadi", "action": "tanya", "target": "", "time": ""}
+{"text": "kayaknya zoom error deh kemaren", "action": "tanya", "target": "", "time": ""}
+{"text": "word sama docs enakan mana", "action": "tanya", "target": "", "time": ""}
+{"text": "jam 8", "action": "tanya", "target": "", "time": ""}
+{"text": "besok", "action": "tanya", "target": "", "time": ""}
+{"text": "minggu depan ada apa ya enaknya", "action": "tanya", "target": "", "time": ""}
+{"text": "buka blender", "action": "tanya", "target": "", "time": ""}
+{"text": "jalanin roblox", "action": "tanya", "target": "", "time": ""}
+{"text": "buka netbeans dong", "action": "tanya", "target": "", "time": ""}
+{"text": "main dota yuk", "action": "tanya", "target": "", "time": ""}
+{"text": "close photoshop", "action": "tanya", "target": "", "time": ""}
+{"text": "buka matkul statistika", "action": "tanya", "target": "", "time": ""}
+{"text": "lanjut proyek inventaris", "action": "tanya", "target": "", "time": ""}
+{"text": "bukain situs shopee", "action": "tanya", "target": "", "time": ""}
+{"text": "buka tokopedia", "action": "tanya", "target": "", "time": ""}
+{"text": "itu loh yang buat meeting", "action": "tanya", "target": "", "time": ""}
+{"text": "app yang warna ijo", "action": "tanya", "target": "", "time": ""}
+{"text": "buka yang biasa aja ya tapi bukan yang biasa", "action": "tanya", "target": "", "time": ""}
+{"text": "tolong yang cepet", "action": "tanya", "target": "", "time": ""}
+{"text": "help", "action": "tanya", "target": "", "time": ""}
+{"text": "test", "action": "tanya", "target": "", "time": ""}
+{"text": "halo", "action": "tanya", "target": "", "time": ""}
+{"text": "p", "action": "tanya", "target": "", "time": ""}
+{"text": "woi", "action": "tanya", "target": "", "time": ""}
+{"text": "apaan tuh", "action": "tanya", "target": "", "time": ""}
+{"text": "eh", "action": "tanya", "target": "", "time": ""}
+{"text": "tunggu", "action": "tanya", "target": "", "time": ""}
+{"text": "bentar", "action": "tanya", "target": "", "time": ""}
+{"text": "masa sih", "action": "tanya", "target": "", "time": ""}
+{"text": "kirim wa ke mama", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "chat dosen pembimbing bilang aku izin", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "balesin dm di instagram", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "kirim email ke asdos", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "share file ini ke grup angkatan", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "telepon pizza dong", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "bacakan inbox gmail", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "ada email masuk ga", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "cek saldo rekening", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "bayarin tagihan listrik", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "top up diamond mobile legends", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "checkout keranjang shopee", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "pesen gojek ke kampus", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "order makanan dong", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "booking hotel di jogja", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "delete folder kuliah semester lalu", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "hapus foto lama", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "format drive d", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "kosongin recycle bin", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "instal photoshop bajakan", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "download film terbaru", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "uninstall docker", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "update driver nvidia", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "restart laptop", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "sleep laptopnya", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "matikan wifi", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "nyalain bluetooth", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "terangin layar dikit", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "kecilin suara", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "mute mic zoom", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "screenshot layar sekarang", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "print dokumen ini", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "cuaca jakarta hari ini", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "bakal ujan ga ntar", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "berita terbaru apa", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "skor bola tadi malem", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "harga bitcoin sekarang", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "ceritain lelucon dong", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "kamu siapa", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "lagi ngapain", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "menurutmu aku harus tidur ga", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "aku sedih banget hari ini", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "curhat dong", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "makasih ya", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "selamat pagi", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "2 tambah 2 berapa", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "apa ibu kota australia", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "rekomendasiin anime seru", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "upload tugas ke elearning", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "kumpulin kuis di lms sekarang", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "absenin aku di kampus", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "isiin krs otomatis", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "jawabin kuis nya dong langsung submit", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "ganti password akun google", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "login ig pake akunku", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "follow akun itu", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "komen di postingan temen", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "ajakin temen discord mabar", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "invite si Bimo ke party", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "chat grup bilang gw on", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "rekap mutasi bank bulan ini", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "liat riwayat transaksi e-wallet dari gmail", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "ubah wallpaper", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "pasang extension chrome", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "beli skin valorant", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "transfer game save ke hp", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "kirim lokasi ke teman", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "jadwalkan story besok", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "tweet sesuatu", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "block orang di wa", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "hapus chat discord", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "keluar dari server discord itu", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "rename semua foto liburan", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "pengen buka spotify biar ga sepi", "action": "buka_app", "target": "spotify", "time": ""}
+{"text": "laptop baru nyala, bukain discord", "action": "buka_app", "target": "discord", "time": ""}
+{"text": "sekalian wa sama telegram ya, buka", "action": "buka_app", "target": "wa, telegram", "time": ""}
+{"text": "aku butuh excel sekarang juga", "action": "buka_app", "target": "excel", "time": ""}
+{"text": "tampilin chrome dong", "action": "buka_app", "target": "chrome", "time": ""}
+{"text": "mau pake docker, idupin", "action": "buka_app", "target": "docker", "time": ""}
+{"text": "ayo buka claude, mau nanya sesuatu", "action": "buka_app", "target": "claude", "time": ""}
+{"text": "bukakan aplikasi notepad", "action": "buka_app", "target": "notepad", "time": ""}
+{"text": "steam dong, mau cek update game", "action": "buka_app", "target": "steam", "time": ""}
+{"text": "jalanin obs studio sama spotify", "action": "buka_app", "target": "obs studio, spotify", "time": ""}
+{"text": "chrome nya close aja", "action": "tutup_app", "target": "chrome", "time": ""}
+{"text": "udah cukup spotify nya, matiin", "action": "tutup_app", "target": "spotify", "time": ""}
+{"text": "tolong keluarin discord dari background", "action": "tutup_app", "target": "discord", "time": ""}
+{"text": "close all tab sekalian chrome nya", "action": "tutup_app", "target": "chrome", "time": ""}
+{"text": "wa desktop ditutup dulu", "action": "tutup_app", "target": "wa", "time": ""}
+{"text": "steam ga usah jalan, tutup", "action": "tutup_app", "target": "steam", "time": ""}
+{"text": "matiin vscode sama docker sekarang", "action": "tutup_app", "target": "vscode, docker", "time": ""}
+{"text": "buang obs dari memori", "action": "tutup_app", "target": "obs", "time": ""}
+{"text": "telegram close dong ganggu", "action": "tutup_app", "target": "telegram", "time": ""}
+{"text": "word nya udah, tutup", "action": "tutup_app", "target": "word", "time": ""}
+{"text": "gas lanjut kuliah nlp", "action": "buka_proyek", "target": "nlp", "time": ""}
+{"text": "balik ngerjain kasirku", "action": "buka_proyek", "target": "kasirku", "time": ""}
+{"text": "mau nerusin tugas basis data yg kepotong", "action": "buka_proyek", "target": "basis data", "time": ""}
+{"text": "lanjutin kerjaan manpro semalam", "action": "buka_proyek", "target": "manpro", "time": ""}
+{"text": "buka projek portofolio gw di editor", "action": "buka_proyek", "target": "portofolio", "time": ""}
+{"text": "saatnya lanjut sisop lagi", "action": "buka_proyek", "target": "sisop", "time": ""}
+{"text": "garap lagi tokokita", "action": "buka_proyek", "target": "tokokita", "time": ""}
+{"text": "nerusin proyek bot cuaca", "action": "buka_proyek", "target": "bot cuaca", "time": ""}
+{"text": "bukain file laporan nlp", "action": "buka_file", "target": "laporan nlp", "time": ""}
+{"text": "buka dokumen proposal manpro.pdf", "action": "buka_file", "target": "proposal manpro.pdf", "time": ""}
+{"text": "open slide jarkom minggu 7", "action": "buka_file", "target": "slide jarkom minggu 7", "time": ""}
+{"text": "buka berkas tugas sisop yang udah jadi", "action": "buka_file", "target": "tugas sisop", "time": ""}
+{"text": "tampilin pdf materi basdat", "action": "buka_file", "target": "materi basdat", "time": ""}
+{"text": "buka file catatan imk", "action": "buka_file", "target": "catatan imk", "time": ""}
+{"text": "bukain excel data kasirku", "action": "buka_file", "target": "excel data kasirku", "time": ""}
+{"text": "buka gambar topologi jaringan", "action": "buka_file", "target": "gambar topologi jaringan", "time": ""}
+{"text": "cariin laporan nlp yang lama", "action": "cari_file", "target": "laporan nlp", "time": ""}
+{"text": "proposal manpro kesimpen di mana", "action": "cari_file", "target": "proposal manpro", "time": ""}
+{"text": "tolong cari slide jarkom", "action": "cari_file", "target": "slide jarkom", "time": ""}
+{"text": "cari tau letak file kodingan login", "action": "cari_file", "target": "kodingan login", "time": ""}
+{"text": "dimana ya materi minggu 4", "action": "cari_file", "target": "materi minggu 4", "time": ""}
+{"text": "cari referensi yang udah aku simpan soal cnn", "action": "cari_file", "target": "cnn", "time": ""}
+{"text": "catat, fitur login dikerjain belakangan", "action": "catat", "target": "fitur login dikerjain belakangan", "time": ""}
+{"text": "simpen catatan, kode aku error di baris 40", "action": "catat", "target": "kode aku error di baris 40", "time": ""}
+{"text": "note: nanti bikin landing page warna krem", "action": "catat", "target": "nanti bikin landing page warna krem", "time": ""}
+{"text": "catet ide buat riset skripsi", "action": "catat", "target": "ide buat riset skripsi", "time": ""}
+{"text": "tulis catatan, website portofolio perlu halaman kontak", "action": "catat", "target": "website portofolio perlu halaman kontak", "time": ""}
+{"text": "catat saran dosen, tambah diagram alir", "action": "catat", "target": "tambah diagram alir", "time": ""}
+{"text": "tolong buatin aku fitur login di kasirku", "action": "serahkan_ke_claude", "target": "tolong buatin aku fitur login di kasirku", "time": ""}
+{"text": "kode aku error nih, benerin dong", "action": "serahkan_ke_claude", "target": "kode aku error nih, benerin dong", "time": ""}
+{"text": "bikinkan aku rangkuman materi jarkom", "action": "serahkan_ke_claude", "target": "bikinkan aku rangkuman materi jarkom", "time": ""}
+{"text": "tuliskan email formal buat dosen, jangan dikirim", "action": "serahkan_ke_claude", "target": "tuliskan email formal buat dosen, jangan dikirim", "time": ""}
+{"text": "cari tau dan bandingkan framework frontend buat aku", "action": "serahkan_ke_claude", "target": "cari tau dan bandingkan framework frontend buat aku", "time": ""}
+{"text": "susun jadwal pengerjaan proyek jadi tabel gantt", "action": "serahkan_ke_claude", "target": "susun jadwal pengerjaan proyek jadi tabel gantt", "time": ""}
+{"text": "ubah desain readme jadi lebih menarik", "action": "serahkan_ke_claude", "target": "ubah desain readme jadi lebih menarik", "time": ""}
+{"text": "tolong selesaiin bug di fitur checkout", "action": "serahkan_ke_claude", "target": "tolong selesaiin bug di fitur checkout", "time": ""}
+{"text": "ada kerjaan kuliah yg harus beres minggu ini ga", "action": "cek_tugas", "target": "", "time": ""}
+{"text": "tugas apa yang belum aku kumpulin", "action": "cek_tugas", "target": "", "time": ""}
+{"text": "status tugas gw gimana", "action": "cek_tugas", "target": "", "time": ""}
+{"text": "kapan terakhir ngumpulin tugas ka", "action": "cek_tugas", "target": "ka", "time": ""}
+{"text": "kuis terdekat kapan", "action": "cek_tugas", "target": "", "time": ""}
+{"text": "ada kodingan yg belum di-commit ga", "action": "status_git", "target": "", "time": ""}
+{"text": "repo gw udah sinkron sama github?", "action": "status_git", "target": "", "time": ""}
+{"text": "kerjaan yg belum ke push apa aja", "action": "status_git", "target": "", "time": ""}
+{"text": "sebelum matiin, pastiin semua udah ke simpan di git", "action": "status_git", "target": "", "time": ""}
+{"text": "ayo mulai sesi ngoding", "action": "jalankan_mode", "target": "ngoding", "time": ""}
+{"text": "bersihin storage dong laptop sesak", "action": "jalankan_mode", "target": "bersihin storage", "time": ""}
+{"text": "siapin suasana buat belajar", "action": "jalankan_mode", "target": "belajar", "time": ""}
+{"text": "aku mau ngegame, tutup yang ga perlu terus siapin", "action": "jalankan_mode", "target": "ngegame", "time": ""}
+{"text": "siapin kuis, bentar lagi mulai", "action": "jalankan_mode", "target": "kuis", "time": ""}
+{"text": "kayak sesi kemarin aja bukain", "action": "jalankan_mode", "target": "kemarin", "time": ""}
+{"text": "kenapa berat banget rasanya", "action": "cek_laptop", "target": "", "time": ""}
+{"text": "ada apa sama laptopku, lelet", "action": "cek_laptop", "target": "", "time": ""}
+{"text": "game ku nge lag, coba periksa", "action": "cek_laptop", "target": "", "time": ""}
+{"text": "cek dong panas apa engga", "action": "cek_laptop", "target": "", "time": ""}
+{"text": "discord nya error terus ya", "action": "tanya", "target": "", "time": ""}
+{"text": "chrome tuh emang boros", "action": "tanya", "target": "", "time": ""}
+{"text": "menurutku spotify sekarang mahal", "action": "tanya", "target": "", "time": ""}
+{"text": "tadi steam ku kebuka sendiri", "action": "tanya", "target": "", "time": ""}
+{"text": "vscode versi baru jelek banget", "action": "tanya", "target": "", "time": ""}
+{"text": "zoom tadi suaranya putus putus", "action": "tanya", "target": "", "time": ""}
+{"text": "aku lebih suka firefox daripada chrome", "action": "tanya", "target": "", "time": ""}
+{"text": "nlp susah banget sumpah", "action": "tanya", "target": "", "time": ""}
+{"text": "manpro dosennya asik", "action": "tanya", "target": "", "time": ""}
+{"text": "wilds update nya gede banget", "action": "tanya", "target": "", "time": ""}
+{"text": "kemaren valorant kalah mulu", "action": "tanya", "target": "", "time": ""}
+{"text": "youtube banyak iklan sekarang", "action": "tanya", "target": "", "time": ""}
+{"text": "docker tuh apaan sih sebenernya", "action": "tanya", "target": "", "time": ""}
+{"text": "laptop temenku kenceng banget", "action": "tanya", "target": "", "time": ""}
+{"text": "udah ngoding dari pagi nih", "action": "tanya", "target": "", "time": ""}
+{"text": "baru kelar kuis tadi", "action": "tanya", "target": "", "time": ""}
+{"text": "spotify premium worth it ga", "action": "tanya", "target": "", "time": ""}
+{"text": "jangan dibuka dulu ya", "action": "tanya", "target": "", "time": ""}
+{"text": "ga usah dimatiin", "action": "tanya", "target": "", "time": ""}
+{"text": "nanti dulu nugasnya", "action": "tanya", "target": "", "time": ""}
+{"text": "sampein ke grup kalo aku telat", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "jawab chat si Tono", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "kirim tugas ke email dosen", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "reply komentar di youtube", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "cek notifikasi wa ada chat masuk ga", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "ada dm discord dari siapa", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "belikan pulsa", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "pesan kursi bioskop", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "hapus folder tokokita", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "buang file duplikat permanen", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "bersihin history browser", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "logout akun google", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "putar lagu berikutnya", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "pause videonya", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "suhu di luar berapa derajat", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "jam berapa sekarang di tokyo", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "terjemahin suara ini secara live", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "panggil ojek", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "matiin komputer jam 12 nanti", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "ubah password wifi", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "eh play pake vlc dong", "action": "buka_app", "target": "vlc", "time": "", "aug": true, "of": "play pake vlc dong"}
+{"text": "bka fle abstrak ya", "action": "buka_file", "target": "abstrak", "time": "", "aug": true, "of": "bka file abstrak"}
+{"text": "cuy lanjutin bot cuaca kmaren", "action": "buka_proyek", "target": "bot cuaca", "time": "", "aug": true, "of": "lanjutin bot cuaca kemaren"}
+{"text": "tolong gemini dnog", "action": "buka_situs", "target": "gemini", "time": "", "aug": true, "of": "gemini dong"}
+{"text": "cari semua fiile excel nilai bro", "action": "cari_file", "target": "excel nilai", "time": "", "aug": true, "of": "cari semua file excel nilai"}
+{"text": "dong simpen ctatan, kode aku error di baris 40", "action": "catat", "target": "kode aku error di baris 40", "time": "", "aug": true, "of": "simpen catatan, kode aku error di baris 40"}
+{"text": "kok jadi lambat abis updt donk", "action": "cek_laptop", "target": "", "time": "", "aug": true, "of": "kok jadi lambat abis update"}
+{"text": "ada deadline yang kelewat ga plis", "action": "cek_tugas", "target": "", "time": "", "aug": true, "of": "ada deadline yang kelewat ga"}
+{"text": "min bangunin aku besok jam 5", "action": "ingatkan", "target": "bangunin", "time": "besok jam 5", "aug": true, "of": "bangunin aku besok jam 5"}
+{"text": "tolong atr layar buat quiz", "action": "jalankan_mode", "target": "quiz", "time": "", "aug": true, "of": "atur layar buat quiz"}
+{"text": "cuy gamme elden ring nyalain", "action": "main_game", "target": "elden ring", "time": "", "aug": true, "of": "game elden ring nyalain"}
+{"text": "urtn file downloads ke kategori ya", "action": "rapikan_downloads", "target": "", "time": "", "aug": true, "of": "urutin file downloads ke kategori"}
+{"text": "jelasin terus benerin stacktrace di terminal donk", "action": "serahkan_ke_claude", "target": "jelasin terus benerin stacktrace di terminal", "time": "", "aug": true, "of": "jelasin terus benerin stacktrace di terminal"}
+{"text": "tokokita masih ada perubahan lokal kah bgt", "action": "status_git", "target": "", "time": "", "aug": true, "of": "tokokita masih ada perubahan lokal kah"}
+{"text": "tolong tuas subjek risiko proyek dl 4 hari lagi", "action": "tambah_tugas", "target": "risiko proyek", "time": "4 hari lagi", "aug": true, "of": "tugas subjek risiko proyek dl 4 hari lagi"}
+{"text": "yg poster kwu udah dsietor donk", "action": "tandai_selesai", "target": "poster kwu", "time": "", "aug": true, "of": "yg poster kwu udah disetor"}
+{"text": "gan pengen sesuatu yang seru", "action": "tanya", "target": "", "time": "", "aug": true, "of": "pengen sesuatu yang seru"}
+{"text": "bgt skor bola tadi malem", "action": "tidak_bisa", "target": "", "time": "", "aug": true, "of": "skor bola tadi malem"}
+{"text": "tutup claude bro", "action": "tutup_app", "target": "claude", "time": "", "aug": true, "of": "tutup claude"}
+{"text": "bk ms word bro", "action": "buka_app", "target": "ms word", "time": "", "aug": true, "of": "buka ms word"}
+{"text": "buka fiel proposal kp dong", "action": "buka_file", "target": "proposal kp", "time": "", "aug": true, "of": "buka file proposal kp"}
+{"text": "saatnya lanjut sisop lagi gan", "action": "buka_proyek", "target": "sisop", "time": "", "aug": true, "of": "saatnya lanjut sisop lagi"}
+{"text": "bisa open youtube in borwser", "action": "buka_situs", "target": "youtube", "time": "", "aug": true, "of": "open youtube in browser"}
+{"text": "gw mau ada ga fle soal uas tahun lalu", "action": "cari_file", "target": "soal uas tahun lalu", "time": "", "aug": true, "of": "ada ga file soal uas tahun lalu"}
+{"text": "bro tls catatan, website portofolio perlu halaman kontak", "action": "catat", "target": "website portofolio perlu halaman kontak", "time": "", "aug": true, "of": "tulis catatan, website portofolio perlu halaman kontak"}
+{"text": "bisa diagnosa lptop dong", "action": "cek_laptop", "target": "", "time": "", "aug": true, "of": "diagnosa laptop dong"}
+{"text": "bisa tapilin semua deadline", "action": "cek_tugas", "target": "", "time": "", "aug": true, "of": "tampilin semua deadline"}
+{"text": "eh jam 12 siang ingetiin solat", "action": "ingatkan", "target": "solat", "time": "jam 12 siang", "aug": true, "of": "jam 12 siang ingetin solat"}
+{"text": "gw mau siapin suasana buuat belajar", "action": "jalankan_mode", "target": "belajar", "time": "", "aug": true, "of": "siapin suasana buat belajar"}
+{"text": "min jaalnin elden", "action": "main_game", "target": "elden", "time": "", "aug": true, "of": "jalanin elden"}
+{"text": "bisa urutin file downloads ke katgori", "action": "rapikan_downloads", "target": "", "time": "", "aug": true, "of": "urutin file downloads ke kategori"}
+{"text": "gw mau buatin slide presentasi tentang tcp", "action": "serahkan_ke_claude", "target": "buatin slide presentasi tentang tcp", "time": "", "aug": true, "of": "buatin slide presentasi tentang tcp"}
+{"text": "gw mau cek stash sama uncommitted", "action": "status_git", "target": "", "time": "", "aug": true, "of": "cek stash sama uncommitted"}
+{"text": "doesn ngasih tugas resume jurnal, dl minggu depan bgt", "action": "tambah_tugas", "target": "resume jurnal", "time": "minggu depan", "aug": true, "of": "dosen ngasih tugas resume jurnal, dl minggu depan"}
+{"text": "min tugas stemming udah selsai", "action": "tandai_selesai", "target": "stemming", "time": "", "aug": true, "of": "tugas stemming udah selesai"}
+{"text": "ya jangaan tutup chrome", "action": "tanya", "target": "", "time": "", "aug": true, "of": "jangan tutup chrome"}
+{"text": "ubah passwod wifi bro", "action": "tidak_bisa", "target": "", "time": "", "aug": true, "of": "ubah password wifi"}
+{"text": "gw mau udahan dulu zoom nya, cloes", "action": "tutup_app", "target": "zoom", "time": "", "aug": true, "of": "udahan dulu zoom nya, close"}
+{"text": "tolong bka ms word", "action": "buka_app", "target": "ms word", "time": "", "aug": true, "of": "buka ms word"}
+{"text": "tolong buka rps imk", "action": "buka_file", "target": "rps imk", "time": "", "aug": true, "of": "buka rps imk"}
+{"text": "mau ngerjian manpro bgt", "action": "buka_proyek", "target": "manpro", "time": "", "aug": true, "of": "mau ngerjain manpro"}
+{"text": "gw mau buka link gemini", "action": "buka_situs", "target": "gemini", "time": "", "aug": true, "of": "buka link gemini"}
+{"text": "eh cari latihan sola probabilitas", "action": "cari_file", "target": "probabilitas", "time": "", "aug": true, "of": "cari latihan soal probabilitas"}
+{"text": "dong catet temuan bug: tombol simpan dobel klik", "action": "catat", "target": "tombol simpan dobel klik", "time": "", "aug": true, "of": "catet temuan bug: tombol simpan dobel klik"}
+{"text": "ada yg makn cpu ga dong", "action": "cek_laptop", "target": "", "time": "", "aug": true, "of": "ada yg makan cpu ga"}
+{"text": "nlp ada dadline ga plis", "action": "cek_tugas", "target": "nlp", "time": "", "aug": true, "of": "nlp ada deadline ga"}
+{"text": "eh remind me 15 menit lagi buat matiin kompor", "action": "ingatkan", "target": "matiin kompor", "time": "15 menit lagi", "aug": true, "of": "remind me 15 menit lagi buat matiin kompor"}
+{"text": "bisa atur layar buuat quiz", "action": "jalankan_mode", "target": "quiz", "time": "", "aug": true, "of": "atur layar buat quiz"}
+{"text": "tolong buka game valorant", "action": "main_game", "target": "valorant", "time": "", "aug": true, "of": "buka game valorant"}
+{"text": "tolong atur file yng baru diunduh donk", "action": "rapikan_downloads", "target": "", "time": "", "aug": true, "of": "tolong atur file yang baru diunduh"}
+{"text": "rancang skema database perpustakaan gan", "action": "serahkan_ke_claude", "target": "rancang skema database perpustakaan", "time": "", "aug": true, "of": "rancang skema database perpustakaan"}
+{"text": "min sebelum pulang, cek ada yg belum push ga", "action": "status_git", "target": "", "time": "", "aug": true, "of": "sebelum pulang, cek ada yg belum push ga"}
+{"text": "masuikn tenggat poster kwu hari minggu ya", "action": "tambah_tugas", "target": "poster kwu", "time": "hari minggu", "aug": true, "of": "masukin tenggat poster kwu hari minggu"}
+{"text": "kuis semantik udh gan", "action": "tandai_selesai", "target": "kuis semantik", "time": "", "aug": true, "of": "kuis semantik udah"}
+{"text": "bgt janan tutup chrome", "action": "tanya", "target": "", "time": "", "aug": true, "of": "jangan tutup chrome"}
+{"text": "komen di postingan temen gan", "action": "tidak_bisa", "target": "", "time": "", "aug": true, "of": "komen di postingan temen"}
+{"text": "pilss matiin app spotify ya", "action": "tutup_app", "target": "spotify", "time": "", "aug": true, "of": "pliss matiin app spotify"}
+{"text": "min jalnain postman buat ngetes api", "action": "buka_app", "target": "postman", "time": "", "aug": true, "of": "jalanin postman buat ngetes api"}
+{"text": "bukin ppt seminar proposal nih", "action": "buka_file", "target": "ppt seminar proposal", "time": "", "aug": true, "of": "bukain ppt seminar proposal"}
+{"text": "eh gaap lagi tokokita", "action": "buka_proyek", "target": "tokokita", "time": "", "aug": true, "of": "garap lagi tokokita"}
+{"text": "bisa akes lms", "action": "buka_situs", "target": "lms", "time": "", "aug": true, "of": "akses lms"}
+{"text": "diana ya gw simpen template surat bro", "action": "cari_file", "target": "template surat", "time": "", "aug": true, "of": "dimana ya gw simpen template surat"}
+{"text": "nyatet dongg, build monhun pake long sword plis", "action": "catat", "target": "build monhun pake long sword", "time": "", "aug": true, "of": "nyatet dong, build monhun pake long sword"}
+{"text": "temperatur aman kah but lanjut gaming nih", "action": "cek_laptop", "target": "", "time": "", "aug": true, "of": "temperatur aman kah buat lanjut gaming"}
+{"text": "tolong tugas gw apa yang paling deket", "action": "cek_tugas", "target": "", "time": "", "aug": true, "of": "tugas gw apa yang paling deket"}
+{"text": "tolong ingtn gue tgl 28 bayar ukt", "action": "ingatkan", "target": "bayar ukt", "time": "tgl 28", "aug": true, "of": "ingetin gue tgl 28 bayar ukt"}
+{"text": "eh modde presentasi dong", "action": "jalankan_mode", "target": "presentasi", "time": "", "aug": true, "of": "mode presentasi dong"}
+{"text": "mhw dogn dong", "action": "main_game", "target": "mhw", "time": "", "aug": true, "of": "mhw dong"}
+{"text": "tolong atur file yang baur diunduh nih", "action": "rapikan_downloads", "target": "", "time": "", "aug": true, "of": "tolong atur file yang baru diunduh"}
+{"text": "buatkan dockerfile buat proyek ini bro", "action": "serahkan_ke_claude", "target": "buatkan dockerfile buat proyek ini", "time": "", "aug": true, "of": "buatkan dockerfile buat proyek ini"}
+{"text": "cek git status semuua proyek plis", "action": "status_git", "target": "", "time": "", "aug": true, "of": "cek git status semua proyek"}
+{"text": "taambah deadline essay bahasa inggris besok jam 23.00 gan", "action": "tambah_tugas", "target": "essay bahasa inggris", "time": "besok jam 23.00", "aug": true, "of": "tambah deadline essay bahasa inggris besok jam 23.00"}
+{"text": "tandai tgas api kasir udah jadi ya", "action": "tandai_selesai", "target": "api kasir", "time": "", "aug": true, "of": "tandai tugas api kasir udah jadi"}
+{"text": "ingein nih", "action": "tanya", "target": "", "time": "", "aug": true, "of": "ingetin"}
+{"text": "mutte mic zoom donk", "action": "tidak_bisa", "target": "", "time": "", "aug": true, "of": "mute mic zoom"}
+{"text": "cuy mtn vscode sama docker sekarang", "action": "tutup_app", "target": "vscode, docker", "time": "", "aug": true, "of": "matiin vscode sama docker sekarang"}
+{"text": "cuy jalankan powerpoint sekarang", "action": "buka_app", "target": "powerpoint", "time": "", "aug": true, "of": "jalankan powerpoint sekarang"}
+{"text": "buka gambar topologi jaringan plis", "action": "buka_file", "target": "gambar topologi jaringan", "time": "", "aug": true, "of": "buka gambar topologi jaringan"}
+{"text": "min garap pryk kasirku lagi", "action": "buka_proyek", "target": "kasirku", "time": "", "aug": true, "of": "garap proyek kasirku lagi"}
+{"text": "ke github plis", "action": "buka_situs", "target": "github", "time": "", "aug": true, "of": "ke github"}
+{"text": "criin file proposal donk", "action": "cari_file", "target": "proposal", "time": "", "aug": true, "of": "cariin file proposal"}
+{"text": "plis tulis catatan: coba pakai redis buat cache", "action": "catat", "target": "coba pakai redis buat cache", "time": "", "aug": true, "of": "tulis catatan: coba pakai redis buat cache"}
+{"text": "kenapa stutter pas mn gan", "action": "cek_laptop", "target": "", "time": "", "aug": true, "of": "kenapa stutter pas main"}
+{"text": "gw mau kapna terakhir ngumpulin tugas ka", "action": "cek_tugas", "target": "ka", "time": "", "aug": true, "of": "kapan terakhir ngumpulin tugas ka"}
+{"text": "ntar jam 7 ingetni makan malem dong", "action": "ingatkan", "target": "makan malem", "time": "jam 7", "aug": true, "of": "ntar jam 7 ingetin makan malem"}
+{"text": "gw mau rstr app yang terakhir kebuka", "action": "jalankan_mode", "target": "yang terakhir", "time": "", "aug": true, "of": "restore app yang terakhir kebuka"}
+{"text": "eh tollong jalanin monster hunter world", "action": "main_game", "target": "monster hunter world", "time": "", "aug": true, "of": "tolong jalanin monster hunter world"}
+{"text": "kasih usul folder buat file baru di dwnlds nih", "action": "rapikan_downloads", "target": "", "time": "", "aug": true, "of": "kasih usul folder buat file baru di downloads"}
+{"text": "tolong generate query sql buat laporan bulanan", "action": "serahkan_ke_claude", "target": "generate query sql buat laporan bulanan", "time": "", "aug": true, "of": "generate query sql buat laporan bulanan"}
+{"text": "tolong sebelum matiin, passtiin semua udah ke simpan di git", "action": "status_git", "target": "", "time": "", "aug": true, "of": "sebelum matiin, pastiin semua udah ke simpan di git"}
+{"text": "kuis dadakan besok jam 1 siang, catat kuis jarkom donk", "action": "tambah_tugas", "target": "kuis jarkom", "time": "besok jam 1 siang", "aug": true, "of": "kuis dadakan besok jam 1 siang, catat kuis jarkom"}
+{"text": "bisa udah sbmt crawling berita", "action": "tandai_selesai", "target": "crawling berita", "time": "", "aug": true, "of": "udah submit crawling berita"}
+{"text": "bgt disord tadi rame banget", "action": "tanya", "target": "", "time": "", "aug": true, "of": "discord tadi rame banget"}
+{"text": "abbsenin aku di kampus nih", "action": "tidak_bisa", "target": "", "time": "", "aug": true, "of": "absenin aku di kampus"}
+{"text": "gw mau ttp notepad", "action": "tutup_app", "target": "notepad", "time": "", "aug": true, "of": "tutup notepad"}
+{"text": "gw mau pake framecraft, buakin nih", "action": "buka_app", "target": "framecraft", "time": "", "aug": true, "of": "gw mau pake framecraft, bukain"}
+{"text": "cuy file logbook kp bua dong", "action": "buka_file", "target": "logbook kp", "time": "", "aug": true, "of": "file logbook kp buka dong"}
+{"text": "tolong lnjt skripsian nya porto", "action": "buka_proyek", "target": "porto", "time": "", "aug": true, "of": "lanjut skripsian nya porto"}
+{"text": "tolong bkn figma buat desain gan", "action": "buka_situs", "target": "figma", "time": "", "aug": true, "of": "tolong bukain figma buat desain"}
+{"text": "searching jurnal tntng bert plis", "action": "cari_file", "target": "bert", "time": "", "aug": true, "of": "searching jurnal tentang bert"}
+{"text": "caatt, fitur login dikerjain belakangan ya", "action": "catat", "target": "fitur login dikerjain belakangan", "time": "", "aug": true, "of": "catat, fitur login dikerjain belakangan"}
+{"text": "kok jadi lambat abis updt gan", "action": "cek_laptop", "target": "", "time": "", "aug": true, "of": "kok jadi lambat abis update"}
+{"text": "hai ini ada yg harus dikumpul? bgt", "action": "cek_tugas", "target": "", "time": "", "aug": true, "of": "hari ini ada yg harus dikumpul?"}
+{"text": "min ntar jam 7 ingetin makan malem", "action": "ingatkan", "target": "makan malem", "time": "jam 7", "aug": true, "of": "ntar jam 7 ingetin makan malem"}
+{"text": "mau kuis nih, split layar lms sama gmn nih", "action": "jalankan_mode", "target": "kuis", "time": "", "aug": true, "of": "mau kuis nih, split layar lms sama gemini"}
+{"text": "pengen bebruru di monhun world ya", "action": "main_game", "target": "monhun world", "time": "", "aug": true, "of": "pengen berburu di monhun world"}
+{"text": "eh pindah pindahin file download ke folder yg bnr", "action": "rapikan_downloads", "target": "", "time": "", "aug": true, "of": "pindah pindahin file download ke folder yg bener"}
+{"text": "bantu susun kerangka proposal manpro dong", "action": "serahkan_ke_claude", "target": "bantu susun kerangka proposal manpro", "time": "", "aug": true, "of": "bantu susun kerangka proposal manpro"}
+{"text": "ada kodingan yg belum di-commit ga donk", "action": "status_git", "target": "", "time": "", "aug": true, "of": "ada kodingan yg belum di-commit ga"}
+{"text": "tolong simpen tugas: diagram use case, besok", "action": "tambah_tugas", "target": "diagram use case", "time": "besok", "aug": true, "of": "simpen tugas: diagram use case, besok"}
+{"text": "centag wireframe, done donk", "action": "tandai_selesai", "target": "wireframe", "time": "", "aug": true, "of": "centang wireframe, done"}
+{"text": "nih mau min", "action": "tanya", "target": "", "time": "", "aug": true, "of": "mau main"}
+{"text": "pesan kursi biosop ya", "action": "tidak_bisa", "target": "", "time": "", "aug": true, "of": "pesan kursi bioskop"}
+{"text": "force close zoom plis", "action": "tutup_app", "target": "zoom", "time": "", "aug": true, "of": "force close zoom"}
+{"text": "claude nya bukain dong", "action": "buka_app", "target": "claude", "time": "", "aug": true, "of": "claude nya bukain"}
+{"text": "min buka kontrak kuliah sisop", "action": "buka_file", "target": "kontrak kuliah sisop", "time": "", "aug": true, "of": "buka kontrak kuliah sisop"}
+{"text": "gw mau nycil laporan proyek kasir", "action": "buka_proyek", "target": "proyek kasir", "time": "", "aug": true, "of": "nyicil laporan proyek kasir"}
+{"text": "gemini dog nih", "action": "buka_situs", "target": "gemini", "time": "", "aug": true, "of": "gemini dong"}
+{"text": "punya catatan soal heuristik nielsen ga, cari plis", "action": "cari_file", "target": "heuristik nielsen", "time": "", "aug": true, "of": "punya catatan soal heuristik nielsen ga, cari"}
+{"text": "bgt catat buat nanti, coba library polars", "action": "catat", "target": "coba library polars", "time": "", "aug": true, "of": "catat buat nanti, coba library polars"}
+{"text": "gw mau laptop nge fereze terus", "action": "cek_laptop", "target": "", "time": "", "aug": true, "of": "laptop nge freeze terus"}
+{"text": "bisa harri ini ada yg harus dikumpul?", "action": "cek_tugas", "target": "", "time": "", "aug": true, "of": "hari ini ada yg harus dikumpul?"}
+{"text": "tolong entar malam ingtn backup data", "action": "ingatkan", "target": "backup data", "time": "entar malam", "aug": true, "of": "entar malam ingetin backup data"}
+{"text": "tolong md kuis dong", "action": "jalankan_mode", "target": "kuis", "time": "", "aug": true, "of": "mode kuis dong"}
+{"text": "wldsss bro", "action": "main_game", "target": "wilds", "time": "", "aug": true, "of": "wildsss"}
+{"text": "gw mau folder unduhan gw kacau, keelompokin", "action": "rapikan_downloads", "target": "", "time": "", "aug": true, "of": "folder unduhan gw kacau, kelompokin"}
+{"text": "buatin regex buat validasi nomor induk bro", "action": "serahkan_ke_claude", "target": "buatin regex buat validasi nomor induk", "time": "", "aug": true, "of": "buatin regex buat validasi nomor induk"}
+{"text": "git amn? plis", "action": "status_git", "target": "", "time": "", "aug": true, "of": "git aman?"}
+{"text": "tambah deadline essay bahasa inggris besok jam 23.00 gan", "action": "tambah_tugas", "target": "essay bahasa inggris", "time": "besok jam 23.00", "aug": true, "of": "tambah deadline essay bahasa inggris besok jam 23.00"}
+{"text": "tandain selesai tuags sisop scheduling bgt", "action": "tandai_selesai", "target": "sisop scheduling", "time": "", "aug": true, "of": "tandain selesai tugas sisop scheduling"}
+{"text": "itu loh yang bt meeting dong", "action": "tanya", "target": "", "time": "", "aug": true, "of": "itu loh yang buat meeting"}
+{"text": "ya chta grup bilang gw on", "action": "tidak_bisa", "target": "", "time": "", "aug": true, "of": "chat grup bilang gw on"}
+{"text": "min ngeberatin nih steam, tutp", "action": "tutup_app", "target": "steam", "time": "", "aug": true, "of": "ngeberatin nih steam, tutup"}
+{"text": "play pake vlc dong nih", "action": "buka_app", "target": "vlc", "time": "", "aug": true, "of": "play pake vlc dong"}
+{"text": "open slide jarkom minggu 7 ya", "action": "buka_file", "target": "slide jarkom minggu 7", "time": "", "aug": true, "of": "open slide jarkom minggu 7"}
+{"text": "bisa kerjain lagi pryk portofolio", "action": "buka_proyek", "target": "portofolio", "time": "", "aug": true, "of": "kerjain lagi proyek portofolio"}
+{"text": "figma dong buka bro", "action": "buka_situs", "target": "figma", "time": "", "aug": true, "of": "figma dong buka"}
+{"text": "gw mau searching jurnal tentang bert", "action": "cari_file", "target": "bert", "time": "", "aug": true, "of": "searching jurnal tentang bert"}
+{"text": "gan bikni memo: tanya soal magang ke kating", "action": "catat", "target": "tanya soal magang ke kating", "time": "", "aug": true, "of": "bikin memo: tanya soal magang ke kating"}
+{"text": "app apa yang paling brs ram bgt", "action": "cek_laptop", "target": "", "time": "", "aug": true, "of": "app apa yang paling boros ram"}
+{"text": "bsk ada tugas dikumpul ga ya", "action": "cek_tugas", "target": "", "time": "", "aug": true, "of": "bsk ada tugas dikumpul ga"}
+{"text": "ingtn nanti malem telpon ibu bro", "action": "ingatkan", "target": "telpon ibu", "time": "nanti malem", "aug": true, "of": "ingetin nanti malem telpon ibu"}
+{"text": "mau kuis nih, splt layar lms sama gemini nih", "action": "jalankan_mode", "target": "kuis", "time": "", "aug": true, "of": "mau kuis nih, split layar lms sama gemini"}
+{"text": "valornt nih", "action": "main_game", "target": "valornt", "time": "", "aug": true, "of": "valornt"}
+{"text": "mau rapihin downoladan plis", "action": "rapikan_downloads", "target": "", "time": "", "aug": true, "of": "mau rapihin downloadan"}
+{"text": "tambahin fitur pencarian di aplikasi kasir plis", "action": "serahkan_ke_claude", "target": "tambahin fitur pencarian di aplikasi kasir", "time": "", "aug": true, "of": "tambahin fitur pencarian di aplikasi kasir"}
+{"text": "eh mau tutup latop nih, ada yg lupa di commit?", "action": "status_git", "target": "", "time": "", "aug": true, "of": "mau tutup laptop nih, ada yg lupa di commit?"}
+{"text": "tolong tambaah tugas laporan jarkom deadline besok", "action": "tambah_tugas", "target": "laporan jarkom", "time": "besok", "aug": true, "of": "tambah tugas laporan jarkom deadline besok"}
+{"text": "revisi proposal kp udah aku kirim ke dosne ya", "action": "tandai_selesai", "target": "revisi proposal kp", "time": "", "aug": true, "of": "revisi proposal kp udah aku kirim ke dosen"}
+{"text": "tugas itu gmana bgt", "action": "tanya", "target": "", "time": "", "aug": true, "of": "tugas itu gimana"}
+{"text": "dong rekommendasiin anime seru", "action": "tidak_bisa", "target": "", "time": "", "aug": true, "of": "rekomendasiin anime seru"}
+{"text": "bisa udah cukup spotify nya, matiin", "action": "tutup_app", "target": "spotify", "time": "", "aug": true, "of": "udah cukup spotify nya, matiin"}
+{"text": "minta tolong bukain notepad buat coat coret plis", "action": "buka_app", "target": "notepad", "time": "", "aug": true, "of": "minta tolong bukain notepad buat corat coret"}
+{"text": "tolong bua catatan.md", "action": "buka_file", "target": "catatan.md", "time": "", "aug": true, "of": "buka catatan.md"}
+{"text": "mau nerusin tugas basis data yg kptng nih", "action": "buka_proyek", "target": "basis data", "time": "", "aug": true, "of": "mau nerusin tugas basis data yg kepotong"}
+{"text": "tolong bukain figma buat deesain bgt", "action": "buka_situs", "target": "figma", "time": "", "aug": true, "of": "tolong bukain figma buat desain"}
+{"text": "bisa dimana file cv gw", "action": "cari_file", "target": "cv", "time": "", "aug": true, "of": "dimana file cv gw"}
+{"text": "tuli:s target ipk semester ini 3.7 gan", "action": "catat", "target": "target ipk semester ini 3.7", "time": "", "aug": true, "of": "tulis: target ipk semester ini 3.7"}
+{"text": "kenapa kipas beriisk terus bro", "action": "cek_laptop", "target": "", "time": "", "aug": true, "of": "kenapa kipas berisik terus"}
+{"text": "dedlen doong bro", "action": "cek_tugas", "target": "", "time": "", "aug": true, "of": "dedlen dong"}
+{"text": "igatkan saya rabu pukul 08.00 presentasi gan", "action": "ingatkan", "target": "presentasi", "time": "rabu pukul 08.00", "aug": true, "of": "ingatkan saya rabu pukul 08.00 presentasi"}
+{"text": "kayak sesi kemarin aja bukain plis", "action": "jalankan_mode", "target": "kemarin", "time": "", "aug": true, "of": "kayak sesi kemarin aja bukain"}
+{"text": "gas mh wilds malam ini donk", "action": "main_game", "target": "mh wilds", "time": "", "aug": true, "of": "gas mh wilds malam ini"}

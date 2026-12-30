@@ -1,0 +1,120 @@
+"""Waktu bahasa Indonesia santai -> datetime."""
+from __future__ import annotations
+
+import re
+from datetime import datetime, timedelta
+
+HARI = {"senin": 0, "selasa": 1, "rabu": 2, "kamis": 3, "jumat": 4, "jum'at": 4, "sabtu": 5, "ahad": 6, "minggu": 6}
+BULAN = {b: i for i, b in enumerate(
+    "januari februari maret april mei juni juli agustus september oktober november desember".split(), 1)}
+PERIODE = {"subuh": 5, "pagi": 7, "siang": 12, "sore": 16, "malam": 20, "malem": 20, "mlm": 20}
+_P = "(?:%s)" % "|".join(PERIODE)
+_B = "(?:%s)" % "|".join(BULAN)
+
+# Urutan penting: pola yang lebih panjang lebih dulu, potongan yang sudah terpakai tidak dicocokkan lagi.
+POLA = [(k, re.compile(r"(?<!\w)(?:%s)(?!\w)" % p, re.I)) for k, p in [
+    ("lagi", r"(\d{1,4}|se|setengah)\s*(menit|mnt|jam|hari|minggu)\s+(?:lagi|lg)"),
+    ("jam", rf"(?:jam|pukul|pkl)\s*(setengah\s+)?(\d{{1,2}})(?:[.:](\d\d))?(?:\s*an)?(?:\s+({_P}))?"),
+    ("tgl", rf"(?:tgl|tanggal)\s*(\d{{1,2}})(?:\s+({_B}))?"),
+    ("bulan", rf"(\d{{1,2}})\s+({_B})"),
+    ("depan", r"(?:minggu|pekan)\s+depan"),
+    ("bukan", r"(?:minggu|pekan)\s+(?:ini|lalu|kemarin)"),
+    ("relatif", r"besok|bsk|besuk|lusa|hari\s+ini"),
+    ("hari", r"(?:hari\s+)?(senin|selasa|rabu|kamis|jum'?at|sabtu|ahad|minggu)(?:\s+depan)?"),
+    ("periode", rf"(?:(?:nanti|ntar|entar)\s+)?({_P})(?:\s+ini)?"),
+]]
+
+
+def find(text: str) -> list[tuple[int, int, str, re.Match]]:
+    """Potongan waktu di dalam kalimat, urut posisi: (awal, akhir, jenis, match)."""
+    hasil: list[tuple[int, int, str, re.Match]] = []
+    for jenis, pola in POLA:
+        for m in pola.finditer(text):
+            if not any(m.start() < e and s < m.end() for s, e, *_ in hasil):
+                hasil.append((m.start(), m.end(), jenis, m))
+    return sorted(hasil, key=lambda h: h[0])
+
+
+def has_clock(text: str) -> bool:
+    """True bila user menyebut jam atau bagian hari, bukan hanya tanggalnya."""
+    return any(j in ("jam", "periode") or (j == "lagi" and m[2].lower() in ("menit", "mnt", "jam"))
+               for _, _, j, m in find(text))
+
+
+def parse(text: str, now: datetime) -> datetime | None:
+    try:
+        return _parse(text, now.replace(second=0, microsecond=0))
+    except (ValueError, OverflowError):  # tanggal mustahil atau angka raksasa
+        return None
+
+
+def _parse(text: str, now: datetime) -> datetime | None:
+    hari = jam = None
+    menit = 0
+    periode = None
+    for _, _, jenis, m in find(text):
+        if jenis == "lagi":
+            n = {"se": 1, "setengah": 0.5}.get(m[1].lower()) or int(m[1])
+            satuan = m[2].lower()
+            if satuan in ("menit", "mnt"):
+                return now + timedelta(minutes=n)
+            if satuan == "jam":
+                return now + timedelta(hours=n)
+            hari = now.date() + timedelta(days=int(n * (7 if satuan == "minggu" else 1)))
+        elif jenis == "jam" and jam is None:
+            jam, menit = int(m[2]), int(m[3] or 0)
+            if m[1]:  # "setengah 9" = 8.30
+                jam, menit = (jam - 1) or 12, 30
+            periode = (m[4] or "").lower() or periode
+            if jam > 23 or menit > 59:
+                return None
+        elif jenis in ("tgl", "bulan") and hari is None:
+            tanggal = int(m[1])
+            if m[2]:
+                hari = now.date().replace(month=BULAN[m[2].lower()], day=tanggal)
+                if hari < now.date():
+                    hari = hari.replace(year=hari.year + 1)
+            else:
+                hari = now.date().replace(day=tanggal)
+                if hari < now.date():
+                    bulan = now.month % 12 + 1
+                    hari = hari.replace(year=now.year + (bulan == 1), month=bulan)
+        elif jenis == "depan" and hari is None:
+            hari = now.date() + timedelta(days=7)
+        elif jenis == "relatif" and hari is None:
+            kata = m[0].lower()
+            hari = now.date() + timedelta(days=2 if kata == "lusa" else 0 if "ini" in kata else 1)
+        elif jenis == "hari" and hari is None:
+            selisih = (HARI[m[1].lower()] - now.weekday()) % 7
+            hari = now.date() + timedelta(days=selisih or 7)
+        elif jenis == "periode":
+            periode = periode or m[1].lower()
+
+    if jam is None and periode is None:
+        if hari is None:
+            return None
+        dt = datetime.combine(hari, datetime.min.time()).replace(hour=9)
+        return dt if dt > now else dt.replace(hour=23, minute=59)
+
+    dasar = datetime.combine(hari or now.date(), datetime.min.time())
+    if jam is None:
+        dt = dasar.replace(hour=PERIODE[periode])
+    elif periode or jam == 0 or jam > 12:
+        if periode in ("pagi", "subuh"):
+            jam %= 12
+        elif periode == "siang" and jam < 6:
+            jam += 12
+        elif periode in ("sore", "malam", "malem", "mlm") and jam < 12:
+            jam += 12
+        dt = dasar.replace(hour=jam, minute=menit)
+    else:
+        if hari is None or hari == now.date():
+            for h in (jam, jam + 12):
+                if h < 24 and (calon := dasar.replace(hour=h, minute=menit)) > now:
+                    return calon
+            dasar += timedelta(days=1)
+        # di hari lain "jam 1" s.d. "jam 4" berarti siang
+        dt = dasar.replace(hour=jam + 12 if jam <= 4 else jam, minute=menit)
+    if hari is None and dt <= now:
+        dt += timedelta(days=1)
+    return dt

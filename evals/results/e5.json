@@ -1,0 +1,222 @@
+{
+ "aksi_mentah_tanpa_ambang": 0.8867,
+ "n": 150,
+ "aksi_benar": 0.7733,
+ "aksi_isi_benar": 0.7733,
+ "salah_eksekusi": 0.0133,
+ "ragu": 0.4133,
+ "p50_ms": 5.1,
+ "p95_ms": 8.0,
+ "kesalahan": [
+  {
+   "text": "kok ngelag ya",
+   "harapan": "cek_laptop",
+   "jenis": "ragu",
+   "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+  },
+  {
+   "text": "tutup chrome berat bgt",
+   "harapan": "tutup_app",
+   "jenis": "ragu",
+   "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+  },
+  {
+   "text": "buka diskpulse dong aku mau bersihin storage",
+   "harapan": "buka_app",
+   "jenis": "ragu",
+   "dapat": "Aku belum yakin. Maksudmu ini?"
+  },
+  {
+   "text": "nyalain docker bentar",
+   "harapan": "buka_app",
+   "jenis": "ragu",
+   "dapat": "Aku belum yakin. Maksudmu ini?"
+  },
+  {
+   "text": "bka telegramnya",
+   "harapan": "buka_app",
+   "jenis": "ragu",
+   "dapat": "Itu belum bisa kulakukan."
+  },
+  {
+   "text": "dockernya matiin dulu makan ram",
+   "harapan": "tutup_app",
+   "jenis": "salah_eksekusi",
+   "dapat": "cek_laptop",
+   "items": [],
+   "isi": "",
+   "when": null
+  },
+  {
+   "text": "exit zoom, udah kelar kelasnya",
+   "harapan": "tutup_app",
+   "jenis": "ragu",
+   "dapat": "Aku belum yakin. Maksudmu ini?"
+  },
+  {
+   "text": "pengen ngegame nih",
+   "harapan": "jalankan_mode",
+   "jenis": "ragu",
+   "dapat": "Aku belum yakin. Maksudmu ini?"
+  },
+  {
+   "text": "balikin app yg tadi kebuka kayak kemarin",
+   "harapan": "jalankan_mode",
+   "jenis": "ragu",
+   "dapat": "Aku belum yakin. Maksudmu ini?"
+  },
+  {
+   "text": "yuk mabar",
+   "harapan": "jalankan_mode",
+   "jenis": "ragu",
+   "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+  },
+  {
+   "text": "buka minecraft dong pengen santai",
+   "harapan": "main_game",
+   "jenis": "ragu",
+   "dapat": "Mau mode apa?"
+  },
+  {
+   "text": "genshin dulu bentar buat daily",
+   "harapan": "main_game",
+   "jenis": "ragu",
+   "dapat": "Aku belum yakin. Maksudmu ini?"
+  },
+  {
+   "text": "buka project bot cuaca dong",
+   "harapan": "buka_proyek",
+   "jenis": "ragu",
+   "dapat": "Aku belum yakin. Maksudmu ini?"
+  },
+  {
+   "text": "gas nugas jarkom",
+   "harapan": "buka_proyek",
+   "jenis": "ragu",
+   "dapat": "Aku belum yakin. Maksudmu ini?"
+  },
+  {
+   "text": "ayo garap toko online yg itu",
+   "harapan": "buka_proyek",
+   "jenis": "ragu",
+   "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+  },
+  {
+   "text": "waktunya ngerjain sisop",
+   "harapan": "buka_proyek",
+   "jenis": "ragu",
+   "dapat": "Aku belum yakin. Maksudmu ini?"
+  },
+  {
+   "text": "tolong buka file cv terbaru",
+   "harapan": "buka_file",
+   "jenis": "ragu",
+   "dapat": "Aku belum yakin. Maksudmu ini?"
+  },
+  {
+   "text": "bukain ppt kelompok 4 yg kemarin",
+   "harapan": "buka_file",
+   "jenis": "ragu",
+   "dapat": "Aku belum yakin. Maksudmu ini?"
+  },
+  {
+   "text": "bukain drive aku",
+   "harapan": "buka_situs",
+   "jenis": "ragu",
+   "dapat": "Aku belum yakin. Maksudmu ini?"
+  },
+  {
+   "text": "list tugas yg belom kelar dong",
+   "harapan": "cek_tugas",
+   "jenis": "ragu",
+   "dapat": "Aku belum yakin. Maksudmu ini?"
+  },
+  {
+   "text": "masukin ke daftar tugas: makalah imk tgl 8",
+   "harapan": "tambah_tugas",
+   "jenis": "ragu",
+   "dapat": "Aku belum yakin. Maksudmu ini?"
+  },
+  {
+   "text": "proposal manpro dah disubmit",
+   "harapan": "tandai_selesai",
+   "jenis": "ragu",
+   "dapat": "Aku belum yakin. Maksudmu ini?"
+  },
+  {
+   "text": "makalah imk done",
+   "harapan": "tandai_selesai",
+   "jenis": "ragu",
+   "dapat": "Aku belum yakin. Maksudmu ini?"
+  },
+  {
+   "text": "kipasnya kenceng bgt, ada apa",
+   "harapan": "cek_laptop",
+   "jenis": "ragu",
+   "dapat": "Aku belum yakin. Maksudmu ini?"
+  },
+  {
+   "text": "pasang alarm nanti malem buat cuci baju",
+   "harapan": "ingatkan",
+   "jenis": "ragu",
+   "dapat": "Aku belum yakin. Maksudmu ini?"
+  },
+  {
+   "text": "note dong, dosen bilang UTS open book",
+   "harapan": "catat",
+   "jenis": "ragu",
+   "dapat": "Aku belum yakin. Maksudmu ini?"
+  },
+  {
+   "text": "tulis ide skripsi ttg deteksi hoaks",
+   "harapan": "catat",
+   "jenis": "salah_eksekusi",
+   "dapat": "serahkan_ke_claude",
+   "items": [],
+   "isi": "tulis ide skripsi ttg deteksi hoaks",
+   "when": null
+  },
+  {
+   "text": "cariin materi backpropagation",
+   "harapan": "cari_file",
+   "jenis": "ragu",
+   "dapat": "Aku belum yakin. Maksudmu ini?"
+  },
+  {
+   "text": "lupa naro slide pertemuan 5, cariin dong",
+   "harapan": "cari_file",
+   "jenis": "ragu",
+   "dapat": "Kapan? Sebut jam atau tanggalnya."
+  },
+  {
+   "text": "cari dataset sentimen yg pernah aku download",
+   "harapan": "cari_file",
+   "jenis": "ragu",
+   "dapat": "Aku belum yakin. Maksudmu ini?"
+  },
+  {
+   "text": "repo ku ada yg kotor ga",
+   "harapan": "status_git",
+   "jenis": "ragu",
+   "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+  },
+  {
+   "text": "rapihin unduhan",
+   "harapan": "rapikan_downloads",
+   "jenis": "ragu",
+   "dapat": "Aku belum yakin. Maksudmu ini?"
+  },
+  {
+   "text": "buatin unit test buat fungsi hitung diskon",
+   "harapan": "serahkan_ke_claude",
+   "jenis": "ragu",
+   "dapat": "Aku belum yakin. Maksudmu ini?"
+  },
+  {
+   "text": "tulis ulang bab 2 laporan biar ga kaku",
+   "harapan": "serahkan_ke_claude",
+   "jenis": "ragu",
+   "dapat": "Aku belum yakin. Maksudmu ini?"
+  }
+ ]
+}

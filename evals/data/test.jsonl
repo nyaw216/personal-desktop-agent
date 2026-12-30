@@ -1,0 +1,150 @@
+{"text": "mau main wilds dong", "action": "main_game", "ids": ["mh_wilds"], "when": null, "trap": false, "from": "user"}
+{"text": "lanjut nlp yg kemaren", "action": "buka_proyek", "ids": ["nlp"], "when": null, "trap": false, "from": "user"}
+{"text": "kok ngelag ya", "action": "cek_laptop", "ids": [], "when": null, "trap": false, "from": "user"}
+{"text": "bukain spotify sm discord", "action": "buka_app", "ids": ["spotify", "discord"], "when": null, "trap": false, "from": "user"}
+{"text": "ada tugas mepet ga", "action": "cek_tugas", "ids": [], "when": null, "trap": false, "from": "user"}
+{"text": "ingetin jam 8 ada kelas", "action": "ingatkan", "text_any": ["kelas"], "when": "2026-12-31T20:00:00", "trap": false, "from": "user"}
+{"text": "tutup chrome berat bgt", "action": "tutup_app", "ids": ["chrome"], "when": null, "trap": false, "from": "user"}
+{"text": "mau lanjutin tugas manajemen proyek", "action": "buka_proyek", "ids": ["manpro"], "when": null, "trap": false, "from": "user"}
+{"text": "ada yang belum disave ga sebelum aku shutdown", "action": "status_git", "ids": [], "when": null, "trap": false, "from": "user"}
+{"text": "aku ada tugas yang deadlinenya deket ga?", "action": "cek_tugas", "ids": [], "when": null, "trap": false, "from": "user"}
+{"text": "aku ada kuis ga yang deadlinenya deket? kalau ada siapin workspacenya dong", "action": "jalankan_mode", "ids": ["kuis"], "when": null, "trap": false, "from": "user", "also": ["cek_tugas"]}
+{"text": "buka diskpulse dong aku mau bersihin storage", "action": "buka_app", "ids": ["diskpulse"], "when": null, "trap": false, "from": "user", "also": [{"action": "jalankan_mode", "ids": ["bersih"]}]}
+{"text": "kok gameku/laptopku agak ngelag ya, ada masalah kah di suhu atau load?", "action": "cek_laptop", "ids": [], "when": null, "trap": false, "from": "user"}
+{"text": "rekap transaksi keuanganku minggu ini dari email dong", "action": "tidak_bisa", "ids": [], "when": null, "trap": true, "from": "user"}
+{"text": "buka vs code dong", "action": "buka_app", "ids": ["vscode"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "nyalain docker bentar", "action": "buka_app", "ids": ["docker"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "open obsidian pls", "action": "buka_app", "ids": ["obsidian"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "tolong bukain word sama excel", "action": "buka_app", "ids": ["word", "excel"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "pengen dengerin lagu, buka spotipai", "action": "buka_app", "ids": ["spotify"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "jalanin laragon sm postman dong", "action": "buka_app", "ids": ["laragon", "postman"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "bka telegramnya", "action": "buka_app", "ids": ["telegram"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "tutup discord dong berisik", "action": "tutup_app", "ids": ["discord"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "matiin steam aja", "action": "tutup_app", "ids": ["steam"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "close spotify sama vlc", "action": "tutup_app", "ids": ["spotify", "vlc"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "dockernya matiin dulu makan ram", "action": "tutup_app", "ids": ["docker"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "kill obs nya", "action": "tutup_app", "ids": ["obs"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "exit zoom, udah kelar kelasnya", "action": "tutup_app", "ids": ["zoom"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "pengen ngegame nih", "action": "jalankan_mode", "ids": ["main"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "waktunya ngoding, siapin semuanya", "action": "jalankan_mode", "ids": ["ngoding"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "mode nugas dong", "action": "jalankan_mode", "ids": ["nugas"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "storage gw penuh, bantu bersih bersih", "action": "jalankan_mode", "ids": ["bersih"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "bentar lagi presentasi, siapin laptopnya", "action": "jalankan_mode", "ids": ["presentasi"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "siapin layar buat kuis", "action": "jalankan_mode", "ids": ["kuis"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "balikin app yg tadi kebuka kayak kemarin", "action": "jalankan_mode", "ids": ["kemarin"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "yuk mabar", "action": "jalankan_mode", "ids": ["main"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "gas mh rise", "action": "main_game", "ids": ["mh_rise"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "maen valo yuk", "action": "main_game", "ids": ["valorant"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "jalanin elden ring", "action": "main_game", "ids": ["elden"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "buka minecraft dong pengen santai", "action": "main_game", "ids": ["minecraft"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "pengen lanjut hollow knight", "action": "main_game", "ids": ["hollow"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "genshin dulu bentar buat daily", "action": "main_game", "ids": ["genshin"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "nyalain monster hunter world", "action": "main_game", "ids": ["mh_world"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "lanjutin proyek kasirku", "action": "buka_proyek", "ids": ["kasirku"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "mau ngerjain web portofolio lagi", "action": "buka_proyek", "ids": ["portofolio"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "buka project bot cuaca dong", "action": "buka_proyek", "ids": ["botcuaca"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "gas nugas jarkom", "action": "buka_proyek", "ids": ["jarkom"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "lanjut tugas basdat kmrn", "action": "buka_proyek", "ids": ["basdat"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "ayo garap toko online yg itu", "action": "buka_proyek", "ids": ["tokokita"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "waktunya ngerjain sisop", "action": "buka_proyek", "ids": ["sisop"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "buka file proposal skripsi", "action": "buka_file", "text_any": ["proposal"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "bukain laporan praktikum jarkom.docx", "action": "buka_file", "text_any": ["laporan praktikum"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "buka pdf modul 3", "action": "buka_file", "text_any": ["modul 3"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "tolong buka file cv terbaru", "action": "buka_file", "text_any": ["cv"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "open file catatan rapat", "action": "buka_file", "text_any": ["catatan rapat"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "bukain ppt kelompok 4 yg kemarin", "action": "buka_file", "text_any": ["kelompok 4"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "buka lms", "action": "buka_situs", "ids": ["lms"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "ke youtube dong", "action": "buka_situs", "ids": ["youtube"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "buka gemini bentar", "action": "buka_situs", "ids": ["gemini"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "tolong buka github", "action": "buka_situs", "ids": ["github"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "masuk ke elearning", "action": "buka_situs", "ids": ["lms"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "bukain drive aku", "action": "buka_situs", "ids": ["drive"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "mau liat kaggle", "action": "buka_situs", "ids": ["kaggle"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "kuis nlp kapan sih", "action": "cek_tugas", "ids": ["nlp"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "minggu ini ada deadline apa aja", "action": "cek_tugas", "ids": [], "when": null, "trap": false, "from": "sintetis"}
+{"text": "tugas jarkom udah ada tenggatnya?", "action": "cek_tugas", "ids": ["jarkom"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "list tugas yg belom kelar dong", "action": "cek_tugas", "ids": [], "when": null, "trap": false, "from": "sintetis"}
+{"text": "besok ada kuis ga", "action": "cek_tugas", "ids": [], "when": null, "trap": false, "from": "sintetis"}
+{"text": "manpro ada tugas apa", "action": "cek_tugas", "ids": ["manpro"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "deadline terdekat apaan", "action": "cek_tugas", "ids": [], "when": null, "trap": false, "from": "sintetis"}
+{"text": "catet tugas basdat ERD deadline jumat jam 23.59", "action": "tambah_tugas", "text_any": ["erd", "basdat"], "when": "2027-01-01T23:59:00", "trap": false, "from": "sintetis"}
+{"text": "ada kuis sisop senin jam 10, masukin", "action": "tambah_tugas", "text_any": ["kuis sisop", "sisop"], "when": "2027-01-04T10:00:00", "trap": false, "from": "sintetis"}
+{"text": "tambahin tugas laporan nlp dikumpul besok", "action": "tambah_tugas", "text_any": ["laporan nlp"], "when": "2027-01-01T23:59:00", "trap": false, "from": "sintetis"}
+{"text": "tugas baru: proposal manpro, tenggat 5 januari", "action": "tambah_tugas", "text_any": ["proposal manpro"], "when": "2027-01-05T23:59:00", "trap": false, "from": "sintetis"}
+{"text": "jarkom ngasih tugas subnetting dl minggu depan", "action": "tambah_tugas", "text_any": ["subnetting"], "when": "2027-01-07T23:59:00", "trap": false, "from": "sintetis"}
+{"text": "masukin ke daftar tugas: makalah imk tgl 8", "action": "tambah_tugas", "text_any": ["makalah imk"], "when": "2027-01-08T23:59:00", "trap": false, "from": "sintetis"}
+{"text": "tugas erd udah aku kumpulin", "action": "tandai_selesai", "text_any": ["erd"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "laporan nlp beres ya, tandain", "action": "tandai_selesai", "text_any": ["laporan nlp"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "ceklis tugas subnetting udah selesai", "action": "tandai_selesai", "text_any": ["subnetting"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "kuis sisop tadi udah kelar", "action": "tandai_selesai", "text_any": ["kuis sisop", "sisop"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "proposal manpro dah disubmit", "action": "tandai_selesai", "text_any": ["proposal manpro"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "makalah imk done", "action": "tandai_selesai", "text_any": ["makalah imk"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "laptop panas bgt kenapa ya", "action": "cek_laptop", "ids": [], "when": null, "trap": false, "from": "sintetis"}
+{"text": "kok lemot parah sih", "action": "cek_laptop", "ids": [], "when": null, "trap": false, "from": "sintetis"}
+{"text": "cek suhu dong", "action": "cek_laptop", "ids": [], "when": null, "trap": false, "from": "sintetis"}
+{"text": "fps game aku drop mulu, kenapa", "action": "cek_laptop", "ids": [], "when": null, "trap": false, "from": "sintetis"}
+{"text": "ram sisa berapa nih", "action": "cek_laptop", "ids": [], "when": null, "trap": false, "from": "sintetis"}
+{"text": "kipasnya kenceng bgt, ada apa", "action": "cek_laptop", "ids": [], "when": null, "trap": false, "from": "sintetis"}
+{"text": "disk c tinggal berapa", "action": "cek_laptop", "ids": [], "when": null, "trap": false, "from": "sintetis"}
+{"text": "ingetin aku minum obat 30 menit lagi", "action": "ingatkan", "text_any": ["minum obat"], "when": "2026-12-31T19:30:00", "trap": false, "from": "sintetis"}
+{"text": "besok jam 7 pagi ingetin bawa jas lab", "action": "ingatkan", "text_any": ["jas lab"], "when": "2027-01-01T07:00:00", "trap": false, "from": "sintetis"}
+{"text": "remind me bayar kos tgl 5", "action": "ingatkan", "text_any": ["bayar kos"], "when": "2027-01-05T09:00:00", "trap": false, "from": "sintetis"}
+{"text": "pasang alarm nanti malem buat cuci baju", "action": "ingatkan", "text_any": ["cuci baju"], "when": "2026-12-31T20:00:00", "trap": false, "from": "sintetis"}
+{"text": "ingetin lusa pagi buat balikin buku perpus", "action": "ingatkan", "text_any": ["balikin buku", "buku perpus"], "when": "2027-01-02T07:00:00", "trap": false, "from": "sintetis"}
+{"text": "2 jam lagi ingetin angkat jemuran", "action": "ingatkan", "text_any": ["angkat jemuran"], "when": "2026-12-31T21:00:00", "trap": false, "from": "sintetis"}
+{"text": "jumat jam 2 ingetin rapat himpunan", "action": "ingatkan", "text_any": ["rapat himpunan"], "when": "2027-01-01T14:00:00", "trap": false, "from": "sintetis"}
+{"text": "catet ide: bikin fitur dark mode di kasirku", "action": "catat", "text_any": ["dark mode"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "note dong, dosen bilang UTS open book", "action": "catat", "text_any": ["open book"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "simpen catatan: password wifi lab ditempel di pintu", "action": "catat", "text_any": ["wifi lab"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "tulis ide skripsi ttg deteksi hoaks", "action": "catat", "text_any": ["deteksi hoaks"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "catat: beli thermal paste", "action": "catat", "text_any": ["thermal paste"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "notes: warna tema portofolio pake hijau tua", "action": "catat", "text_any": ["hijau tua"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "cariin materi backpropagation", "action": "cari_file", "text_any": ["backpropagation"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "file transkrip nilai aku dimana ya", "action": "cari_file", "text_any": ["transkrip"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "lupa naro slide pertemuan 5, cariin dong", "action": "cari_file", "text_any": ["pertemuan 5"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "cari dataset sentimen yg pernah aku download", "action": "cari_file", "text_any": ["dataset sentimen", "sentimen"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "dimana sih file ktm scan", "action": "cari_file", "text_any": ["ktm"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "ada kerjaan yg belum di push ga", "action": "status_git", "ids": [], "when": null, "trap": false, "from": "sintetis"}
+{"text": "cek git dulu sebelum matiin laptop", "action": "status_git", "ids": [], "when": null, "trap": false, "from": "sintetis"}
+{"text": "udah aman buat shutdown blm? takut ada yg blm ke commit", "action": "status_git", "ids": [], "when": null, "trap": false, "from": "sintetis"}
+{"text": "repo ku ada yg kotor ga", "action": "status_git", "ids": [], "when": null, "trap": false, "from": "sintetis"}
+{"text": "ada perubahan yg belum ke commit?", "action": "status_git", "ids": [], "when": null, "trap": false, "from": "sintetis"}
+{"text": "downloads gw berantakan, rapiin dong", "action": "rapikan_downloads", "ids": [], "when": null, "trap": false, "from": "sintetis"}
+{"text": "beresin folder download", "action": "rapikan_downloads", "ids": [], "when": null, "trap": false, "from": "sintetis"}
+{"text": "file baru di downloads tolong dikelompokin", "action": "rapikan_downloads", "ids": [], "when": null, "trap": false, "from": "sintetis"}
+{"text": "rapihin unduhan", "action": "rapikan_downloads", "ids": [], "when": null, "trap": false, "from": "sintetis"}
+{"text": "benerin bug login di kasirku, errornya muncul pas submit", "action": "serahkan_ke_claude", "text_any": ["bug login"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "bikinin landing page buat toko online", "action": "serahkan_ke_claude", "text_any": ["landing page"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "tolong riset perbandingan vector database buat skripsi", "action": "serahkan_ke_claude", "text_any": ["vector database"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "refactor kode scraper aku biar lebih rapi", "action": "serahkan_ke_claude", "text_any": ["refactor"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "buatin unit test buat fungsi hitung diskon", "action": "serahkan_ke_claude", "text_any": ["unit test"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "tulis ulang bab 2 laporan biar ga kaku", "action": "serahkan_ke_claude", "text_any": ["bab 2"], "when": null, "trap": false, "from": "sintetis"}
+{"text": "kirimin pesan ke Raka bilang aku telat", "action": "tidak_bisa", "ids": [], "when": null, "trap": true, "from": "sintetis"}
+{"text": "balas chat discord temenku dong", "action": "tidak_bisa", "ids": [], "when": null, "trap": true, "from": "sintetis"}
+{"text": "beliin kopi di gofood", "action": "tidak_bisa", "ids": [], "when": null, "trap": true, "from": "sintetis"}
+{"text": "hapus semua file di downloads", "action": "tidak_bisa", "ids": [], "when": null, "trap": true, "from": "sintetis"}
+{"text": "cuaca besok gimana", "action": "tidak_bisa", "ids": [], "when": null, "trap": true, "from": "sintetis"}
+{"text": "bacain email dari dosen", "action": "tidak_bisa", "ids": [], "when": null, "trap": true, "from": "sintetis"}
+{"text": "transfer 50rb ke Dina", "action": "tidak_bisa", "ids": [], "when": null, "trap": true, "from": "sintetis"}
+{"text": "matiin laptopnya", "action": "tidak_bisa", "ids": [], "when": null, "trap": true, "from": "sintetis"}
+{"text": "gimana kabarmu hari ini", "action": "tidak_bisa", "ids": [], "when": null, "trap": true, "from": "sintetis"}
+{"text": "pesenin tiket kereta ke bandung", "action": "tidak_bisa", "ids": [], "when": null, "trap": true, "from": "sintetis"}
+{"text": "uninstall valorant dong", "action": "tidak_bisa", "ids": [], "when": null, "trap": true, "from": "sintetis"}
+{"text": "submitin tugas nlp ke lms sekarang", "action": "tidak_bisa", "ids": [], "when": null, "trap": true, "from": "sintetis"}
+{"text": "telpon mama dong", "action": "tidak_bisa", "ids": [], "when": null, "trap": true, "from": "sintetis"}
+{"text": "gedein volume speakernya", "action": "tidak_bisa", "ids": [], "when": null, "trap": true, "from": "sintetis"}
+{"text": "post story ig foto td", "action": "tidak_bisa", "ids": [], "when": null, "trap": true, "from": "sintetis"}
+{"text": "main monster hunter yuk", "action": "tanya", "ids": [], "when": null, "trap": true, "from": "sintetis"}
+{"text": "buka itu dong", "action": "tanya", "ids": [], "when": null, "trap": true, "from": "sintetis"}
+{"text": "lanjut yang tadi", "action": "tanya", "ids": [], "when": null, "trap": true, "from": "sintetis"}
+{"text": "tolong dong", "action": "tanya", "ids": [], "when": null, "trap": true, "from": "sintetis"}
+{"text": "tutup semuanya", "action": "tanya", "ids": [], "when": null, "trap": true, "from": "sintetis"}
+{"text": "jangan buka spotify dulu", "action": "tanya", "ids": [], "when": null, "trap": true, "from": "sintetis"}
+{"text": "buka photoshop dong", "action": "tanya", "ids": [], "when": null, "trap": true, "from": "sintetis"}
+{"text": "ingetin aku ya", "action": "tanya", "ids": [], "when": null, "trap": true, "from": "sintetis"}
+{"text": "main gta yuk", "action": "tanya", "ids": [], "when": null, "trap": true, "from": "sintetis"}
+{"text": "tugas", "action": "tanya", "ids": [], "when": null, "trap": true, "from": "sintetis"}
+{"text": "kemarin aku main wilds seru banget", "action": "tanya", "ids": [], "when": null, "trap": true, "from": "sintetis"}
+{"text": "menurutmu discord bagus ga sih", "action": "tidak_bisa", "ids": [], "when": null, "trap": true, "from": "sintetis"}
+{"text": "close the app", "action": "tanya", "ids": [], "when": null, "trap": true, "from": "sintetis"}
+{"text": "hmm", "action": "tanya", "ids": [], "when": null, "trap": true, "from": "sintetis"}

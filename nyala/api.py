@@ -1,0 +1,231 @@
+"""API lokal: hanya loopback, wajib token sesi, dan hanya menerima token pilihan buatan server."""
+
+from __future__ import annotations
+
+import hmac
+import logging
+import mimetypes
+import re
+from datetime import datetime, timedelta
+from typing import Annotated, Any, Literal
+
+import keyring
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+from nyala import config
+from nyala.actions import work
+from nyala.privacy import egress
+from nyala.privacy.gateway import Blocked, Label, Piece, Unavailable
+from nyala.runtime import _SERVICE, _USER, Runtime, read_key
+
+log = logging.getLogger("nyala")
+mimetypes.add_type("text/javascript", ".js")  # registry Windows kadang mengisinya text/plain, lalu modulnya ditolak
+TOKEN_HEADER = "x-nyala-token"
+_HEADERS = {
+    "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'",
+    "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store", "Cross-Origin-Resource-Policy": "same-origin",
+}
+_MAX_BODY = 16_384
+
+
+class _Body(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Text(_Body):
+    text: Annotated[str, Field(max_length=5000)]
+
+
+class Token(_Body):
+    token: Annotated[str, Field(max_length=64)]
+
+
+class ReplyId(_Body):
+    reply_id: int
+
+
+class Key(_Body):
+    key: Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^sk-ant-[\w-]{20,200}$")]
+
+
+class Changes(_Body):
+    brain_mode: Literal["privat", "otomatis", "haiku"] | None = None
+    limit_usd: Annotated[float, Field(ge=0, le=50)] | None = None
+    autostart: bool | None = None
+    panel: bool | None = None
+    name: Annotated[str, StringConstraints(strip_whitespace=True, max_length=30)] | None = None
+    lms_url: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] | None = None
+
+
+def _error(status: int, code: str, reason: str, action: str) -> JSONResponse:
+    return JSONResponse({"code": code, "friendly_reason": reason, "suggested_action": action}, status, headers=_HEADERS)
+
+
+def create_app(token: str, port: int, runtime: Runtime) -> FastAPI:
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
+    origins = {f"http://{h}" for h in hosts}
+
+    @app.middleware("http")
+    async def border(request: Request, call_next: Any) -> Response:
+        """Situs lain di browser bisa mencoba port ini, jadi asal, alamat, dan token diperiksa sebelum apa pun."""
+        if request.headers.get("host", "").lower() not in hosts:
+            return _error(403, "HOST", "Permintaan ini bukan dari NYALA.", "Pakai jendela NYALA.")
+        origin = request.headers.get("origin")
+        if (origin is not None and origin not in origins) or request.headers.get("sec-fetch-site", "same-origin") not in ("same-origin", "none"):
+            return _error(403, "ASAL", "Permintaan dari situs lain ditolak.", "Pakai jendela NYALA.")
+        if request.url.path.startswith("/api/"):
+            if not hmac.compare_digest(request.headers.get(TOKEN_HEADER, "").encode(), token.encode()):
+                return _error(403, "TOKEN", "Sesi ini tidak dikenal.", "Tutup lalu buka lagi NYALA.")
+            if request.method not in ("GET", "HEAD"):
+                size = request.headers.get("content-length", "0")
+                if "transfer-encoding" in request.headers or not size.isdigit() or int(size) > _MAX_BODY:
+                    return _error(413, "UKURAN", "Teksnya terlalu panjang.", "Coba kalimat yang lebih pendek.")
+                if request.headers.get("content-type", "").split(";")[0].strip() != "application/json":
+                    return _error(415, "BENTUK", "Bentuk permintaannya tidak dikenal.", "Tutup lalu buka lagi NYALA.")
+        elif request.method not in ("GET", "HEAD"):
+            return _error(405, "METODE", "Permintaan ini tidak dikenal.", "Pakai jendela NYALA.")
+        try:
+            reply = await call_next(request)
+        except Exception as error:
+            log.error("galat API %s: %s", request.url.path, type(error).__name__)
+            return _error(500, "GALAT", "Ada yang salah di sisiku.", "Coba sekali lagi.")
+        reply.headers.update(_HEADERS)
+        return reply
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid(request: Request, error: RequestValidationError) -> JSONResponse:
+        # Isi yang dikirim tidak diulang di jawaban atau log: bisa jadi kunci yang salah ketik.
+        if request.url.path.endswith("haiku-key"):
+            return _error(422, "KUNCI", "Kuncinya tidak sesuai bentuknya.", "Salin lagi dari Claude Console, diawali sk-ant-.")
+        return _error(422, "ISIAN", "Isiannya tidak sesuai.", "Periksa lagi, lalu coba simpan.")
+
+    @app.get("/api/home")
+    def home() -> dict[str, Any]:
+        return runtime.home()
+
+    def answered(reply: dict[str, Any]) -> dict[str, Any]:
+        if reply["status"] == "selesai" and runtime.settings["first_run"]:
+            runtime.settings.update(first_run=False)
+        runtime.wake()
+        runtime.on_change()
+        return reply
+
+    @app.post("/api/command")
+    def command(body: Text) -> dict[str, Any]:
+        return answered(runtime.engine.command(body.text))
+
+    @app.post("/api/choose")
+    def choose(body: Token) -> dict[str, Any]:
+        return answered(runtime.engine.choose(body.token))
+
+    @app.post("/api/cancel")
+    def cancel(body: Token) -> dict[str, Any]:
+        return runtime.engine.cancel(body.token)
+
+    @app.post("/api/correct")
+    def correct(body: ReplyId) -> dict[str, Any]:
+        return runtime.engine.correct(body.reply_id)
+
+    @app.get("/api/tasks")
+    def tasks() -> dict[str, Any]:
+        now, rows = datetime.now(), []
+        for t in runtime.memory.tasks():
+            due = datetime.fromisoformat(t["due"])
+            rows.append({"id": t["id"], "title": t["title"], "course": t["course"], "due_text": work.when(due, now), "due_iso": t["due"],
+                         "urgent": now <= due <= now + timedelta(days=2), "overdue": due < now})
+        return {"tasks": rows}
+
+    @app.post("/api/tasks/{task_id}/done")
+    def done(task_id: int) -> dict[str, Any]:
+        ok = runtime.memory.finish_task(task_id)
+        runtime.on_change()
+        return {"ok": ok}
+
+    @app.get("/api/card")
+    def card() -> dict[str, Any]:
+        return {"card": runtime.current_card()}
+
+    @app.post("/api/card/{card_id}/dismiss")
+    def dismiss(card_id: int) -> dict[str, Any]:
+        runtime.dismiss(card_id)
+        return {"ok": True}
+
+    def settings_view() -> dict[str, Any]:
+        s, b = runtime.settings, runtime.brain
+        return {"brain_mode": s["brain_mode"], "haiku": {"has_key": bool(read_key()), "month_usd": round(runtime.gateway.month_usd(), 4), "limit_usd": s["limit_usd"]},
+                "model": {"id": b.model.id, "label": b.model.label, "size_mb": b.model.size_mb, "state": b.state, "percent": b.percent, "error": b.error},
+                "autostart": autostart.enabled(), "panel": s["panel"], "hotkey": runtime.hotkey, "hotkey_ok": runtime.hotkey_ok, "name": s["name"],
+                "retention_days": config.RETENTION_DAYS, "lms_url": s["sites"].get("lms", "")}
+
+    from nyala.shell import autostart
+
+    @app.get("/api/settings")
+    def settings() -> dict[str, Any]:
+        return settings_view()
+
+    @app.put("/api/settings")
+    def change(body: Changes) -> Any:
+        changes = body.model_dump(exclude_none=True)
+        if (url := changes.pop("lms_url", None)) is not None:
+            if url and not config.safe_url(url):
+                return _error(422, "ALAMAT", "Alamat LMS-nya tidak sah.", "Salin alamat halaman depannya saja, diawali https://.")
+            if re.search(r"[?&#]|token|key=", url, re.IGNORECASE):
+                return _error(422, "ALAMAT", "Alamat itu memuat token atau parameter pribadi.", "Pakai alamat halaman depannya saja.")
+            changes["sites"] = {**runtime.settings["sites"], "lms": url}
+        if (on := changes.pop("autostart", None)) is not None:
+            autostart.enable(on)
+        if "limit_usd" in changes:
+            changes["limit_usd"] = float(changes["limit_usd"])
+        runtime.settings.update(**changes)
+        runtime.on_change()
+        return settings_view()
+
+    @app.put("/api/settings/haiku-key")
+    def save_key(body: Key) -> dict[str, Any]:
+        keyring.set_password(_SERVICE, _USER, body.key)
+        return {"has_key": True}
+
+    @app.delete("/api/settings/haiku-key")
+    def drop_key() -> dict[str, Any]:
+        if read_key():
+            keyring.delete_password(_SERVICE, _USER)
+        return {"has_key": False}
+
+    @app.post("/api/settings/haiku-test")
+    def test_key() -> dict[str, Any]:
+        try:
+            runtime.gateway.send("tes kunci", [Piece(Label.HIJAU, "Balas dengan satu kata: siap")])
+            return {"ok": True, "message": "Kuncinya bekerja."}
+        except (Blocked, Unavailable) as error:
+            return {"ok": False, "message": str(error)}
+
+    @app.post("/api/model/download")
+    def download() -> dict[str, Any]:
+        runtime.brain.download()
+        return {"state": runtime.brain.state}
+
+    @app.post("/api/model/cancel")
+    def cancel_download() -> dict[str, Any]:
+        runtime.brain.cancel()
+        return {"state": runtime.brain.state}
+
+    @app.delete("/api/model")
+    def delete_model() -> dict[str, Any]:
+        runtime.brain.delete()
+        return {"state": runtime.brain.state}
+
+    @app.get("/api/outbox")
+    def outbox() -> dict[str, Any]:
+        return {"entries": runtime.gateway.outbox()}
+
+    @app.delete("/api/outbox")
+    def clear() -> dict[str, Any]:
+        return {"deleted": runtime.gateway.clear_outbox()}
+
+    app.mount("/", StaticFiles(directory=config.ROOT / "nyala/ui", html=True))
+    return app

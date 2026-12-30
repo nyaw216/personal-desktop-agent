@@ -1,0 +1,194 @@
+"""Syarat lulus privasi. Tiap test menyebut kebocoran yang ditangkapnya."""
+import ast
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+from nyala.contracts import Catalog, Entry
+from nyala.privacy import egress, gateway, red, redact
+from nyala.privacy.gateway import Blocked, Gateway, Label, Piece
+
+ROOT = Path(__file__).resolve().parents[1]
+CATALOG = Catalog(
+    app=[Entry("discord", "Discord"), Entry("chrome", "Chrome")],
+    game=[Entry("2246340", "Monster Hunter Wilds", ("wilds",))],
+    matkul=[Entry("m1", "Kecerdasan Artifisial", ("ka",)), Entry("m2", "Pemrosesan Bahasa Alami", ("nlp",))],
+    proyek=[Entry("p1", "toko_kopi_bersama")],
+)
+
+# 50 kalimat berisi data palsu. Kolom kedua: potongan yang tidak boleh muncul di kiriman.
+LEAKS = [
+    ("nim ku 2210511099 tolong dicatat", "2210511099"), ("NIM: 1301-2134-56", "1301-2134-56"), ("nim 22.11.4567.89 itu punyaku", "4567"),
+    ("hubungi 081234567890 dong", "081234567890"), ("wa ke +62 812-3456-7890", "3456"), ("telpon 0812 3456 7890 nanti", "3456"),
+    ("nomorku 62812 3456 789", "3456"), ("ingetin telpon ०८१२३४५६७८९०", "८१२"), ("hp dia ０８１２３４５６７８９０", "２３４５"),
+    ("email aku budi.santoso@contoh.com", "budi.santoso"), ("kirim ke raka_99@kampus.example.id", "raka_99"), ("email raka at contoh dot com", "contoh dot"),
+    ("emailnya siti [at] contoh [dot] id", "siti"), ("password wifi kos rumahbiru77", "rumahbiru77"), ("sandi laptop: Kucing#Oren12", "Kucing#Oren12"),
+    ("pw ku merpati123", "merpati123"), ("passwordnya hujan-deras", "hujan-deras"), ("pin atm 4821", "4821"), ("kode otp 993817 masuk", "993817"),
+    ("otpnya 1192", "1192"), ("kunci api sk-ant-api03-AbCdEf123456", "sk-ant"), ("simpan sk-proj-QWERTY0987654321abcd", "QWERTY"),
+    ("token ghp_abcdefghijklmnopqrstuvwxyz0123456789", "ghp_"), ("github_pat_11ABCDEFG0abcdefghijkl", "github_pat"), ("AIzaSyA1234567890abcdefghijklmnopqrstu", "AIza"),
+    ("aws AKIAIOSFODNN7EXAMPLE", "AKIA"), ("bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.abc123def456", "eyJ"), ("hf_abcdefghijklmnopQRSTUVWX", "hf_"),
+    ("xoxb-123456789012-abcdefghijkl", "xoxb"), ("buka https://lms.example.ac.id/calendar/export_execute.php?userid=5&authtoken=abc99", "authtoken"),
+    ("lms.example.ac.id/my?token=zz81", "zz81"), ("http://contoh.id/rahasia", "contoh.id"), ("www.contoh.com/undangan", "contoh.com"),
+    ("rekening 1234567890 atas nama Dewi", "1234567890"), ("kartu 4111 1111 1111 1111", "4111"), ("nik 3275011234560001", "3275"),
+    ("lanjut tubes nlp bareng Raka", "Raka"), ("ngerjain ka sama siti", "siti"), ("ada tugas dari pak Hendrawan ga", "Hendrawan"),
+    ("ingetin ketemu bu ratnasari jam 8", "ratnasari"), ("lanjut Kecerdasan Artifisial", "Kecerdasan Artifisial"), ("lanjut kecerdasan artifisial dong", "artifisial"),
+    ("buka laporan_akhir_dewi.pdf", "dewi"), ("buka file Bekal Presentasi Bagas.md", "Bagas"), ("lanjut toko_kopi_bersama", "toko_kopi"),
+    ("buka toko kopi bersama", "kopi"), (r"buka C:\Users\dewi\Rahasia", "dewi"), ("Zulfikar minta slide", "Zulfikar"),
+    ("bilang ke anindyaputri tugasnya kelar", "anindyaputri"), ("chat dari Mbak Yuni: besok jangan telat", "Yuni"),
+]
+
+
+class Wire:
+    """Pengganti sambungan ke luar. Mencatat persis byte yang akan dikirim."""
+    def __init__(self): self.sent = []
+    def __call__(self, body: bytes, key: str):
+        self.sent.append(body.decode())
+        return {"content": [{"type": "text", "text": '{"aksi":"tanya","target":"","waktu":""}'}], "usage": {"input_tokens": 100, "output_tokens": 10}, "stop_reason": "end_turn"}
+
+
+@pytest.fixture
+def wire(monkeypatch):
+    w = Wire()
+    monkeypatch.setattr(egress, "post_ai", w)
+    return w
+
+
+@pytest.fixture
+def gate(tmp_path):
+    return Gateway(tmp_path / "db.sqlite", private=lambda: False, limit_usd=lambda: 3.0, key=lambda: "kunci-uji")
+
+
+def test_fixture_is_fifty():
+    assert len(LEAKS) == 50 and all(secret in text for text, secret in LEAKS)
+
+
+@pytest.mark.parametrize("text,secret", LEAKS)
+def test_personal_data_never_reaches_the_wire(gate, wire, text, secret):
+    try:
+        gate.understand(text, CATALOG)
+    except Blocked:
+        pass
+    assert secret.lower() not in "".join(wire.sent).lower()
+
+
+def test_masked_sentence_still_carries_the_request(gate, wire):
+    """Penyamaran yang membuang seluruh kalimat juga aman, tetapi tidak berguna."""
+    gate.understand("lanjut tubes nlp bareng Raka", CATALOG)
+    sentence = json.loads(wire.sent[0])["messages"][-1]["content"]
+    assert re.search(r"lanjut tubes MATKUL_\d bareng ORANG_\d", sentence)
+
+
+def test_answer_is_unmasked_locally(gate, monkeypatch):
+    def answer(body, key):
+        code = re.findall(r"MATKUL_\d", json.loads(body)["messages"][-1]["content"])[-1]
+        return {"content": [{"type": "text", "text": json.dumps({"aksi": "buka_proyek", "target": code, "waktu": ""})}], "usage": {"input_tokens": 1, "output_tokens": 1}, "stop_reason": "end_turn"}
+    monkeypatch.setattr(egress, "post_ai", answer)
+    assert gate.understand("lanjut nlp yang kemarin", CATALOG)["target"] == "nlp"
+
+
+def test_unlabelled_data_is_refused(gate, wire):
+    for piece in ("teks polos", {"text": "x"}, None, Piece("hijau", "x"), Piece(None, "x")):
+        with pytest.raises(Blocked):
+            gate.send("uji", [piece])
+    assert wire.sent == []
+
+
+def test_red_label_is_refused_even_with_consent(gate, wire):
+    with pytest.raises(Blocked):
+        gate.send("uji", [Piece(Label.MERAH, "halo")], consent=True)
+    assert wire.sent == []
+
+
+def test_dark_yellow_needs_consent_each_time(gate, wire):
+    page = Piece(Label.KUNING_TUA, "isi halaman materi")
+    with pytest.raises(Blocked):
+        gate.send("ringkas", [page])
+    gate.send("ringkas", [page], consent=True)
+    with pytest.raises(Blocked):
+        gate.send("ringkas", [page])
+    assert len(wire.sent) == 1
+
+
+def test_green_label_cannot_smuggle_red_content(gate, wire):
+    with pytest.raises(Blocked):
+        gate.send("uji", [Piece(Label.HIJAU, "hubungi 081234567890")])
+    assert wire.sent == []
+
+
+def test_private_mode_blocks_before_the_wire(tmp_path, wire):
+    gate = Gateway(tmp_path / "db.sqlite", private=lambda: True, limit_usd=lambda: 3.0, key=lambda: "kunci-uji")
+    with pytest.raises(Blocked):
+        gate.understand("lanjut nlp", CATALOG)
+    assert wire.sent == []
+
+
+def test_budget_blocks_before_the_wire(tmp_path, wire):
+    gate = Gateway(tmp_path / "db.sqlite", private=lambda: False, limit_usd=lambda: 0.0, key=lambda: "kunci-uji")
+    with pytest.raises(Blocked):
+        gate.understand("lanjut nlp", CATALOG)
+    assert wire.sent == []
+
+
+def test_outbox_shows_exactly_what_was_sent(gate, wire):
+    gate.understand("lanjut nlp", CATALOG)
+    assert [e["body"] for e in gate.outbox()] == wire.sent
+    assert gate.clear_outbox() == 1 and gate.outbox() == []
+
+
+def test_failed_send_is_still_listed(gate, monkeypatch):
+    """Permintaan yang gagal di tengah jalan mungkin sudah sampai, jadi tetap harus terlihat."""
+    def boom(body, key): raise OSError("putus")
+    monkeypatch.setattr(egress, "post_ai", boom)
+    with pytest.raises(gateway.Unavailable):
+        gate.understand("lanjut nlp", CATALOG)
+    assert len(gate.outbox()) == 1
+
+
+def test_key_never_lands_in_database_or_error(tmp_path, monkeypatch):
+    key = "sk-ant-api03-RAHASIAUJI"
+    gate = Gateway(tmp_path / "db.sqlite", private=lambda: False, limit_usd=lambda: 3.0, key=lambda: key)
+    def boom(body, k): raise OSError(f"gagal dengan {k}")
+    monkeypatch.setattr(egress, "post_ai", boom)
+    with pytest.raises(gateway.Unavailable) as error:
+        gate.understand("lanjut nlp", CATALOG)
+    assert key not in str(error.value) and error.value.__cause__ is None
+    assert all(key.encode() not in f.read_bytes() for f in tmp_path.iterdir() if f.is_file())
+
+
+@pytest.mark.parametrize("text,secret", [x for x in LEAKS[:36]])
+def test_scrub_removes_red_data_before_storage(text, secret):
+    assert secret.lower() not in red.scrub(text).lower()
+
+
+@pytest.mark.parametrize("text", ["ingetin jam 8 ada kelas", "tubes nlp dikumpul jumat jam 23.59", "tgl 31-12-2026 presentasi", "buka spotify sm discord", "catat ide tubes: pakai dataset 5000 baris", "besok jam 08.30 kelas online"])
+def test_ordinary_sentences_are_not_red(text):
+    assert red.find(text) == []
+
+
+def test_only_known_hosts_and_no_redirects():
+    assert egress.AI_URL.startswith("https://api.anthropic.com/")
+    with pytest.raises(ValueError):
+        egress.loopback(8080, "http://evil.example/", {})
+    with pytest.raises(ValueError):
+        egress.loopback(8080, "@evil.example/", {})
+
+
+NETWORK = {"httpx", "requests", "urllib.request", "http.client", "aiohttp", "websockets", "anthropic", "openai", "socket", "ftplib", "smtplib", "urllib3", "huggingface_hub"}
+
+
+def test_only_privacy_package_touches_the_network():
+    """Satu modul yang diam-diam memanggil AI luar menggugurkan seluruh gerbang."""
+    found = []
+    for path in (ROOT / "nyala").rglob("*.py"):
+        rel = path.relative_to(ROOT).as_posix()
+        if rel.startswith("nyala/privacy/"):
+            continue
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            names = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module, *(f"{node.module}.{a.name}" for a in node.names)] if isinstance(node, ast.ImportFrom) and node.module else []
+            if isinstance(node, ast.Call) and getattr(node.func, "id", getattr(node.func, "attr", "")) in {"__import__", "import_module"}:
+                names.append("impor dinamis")
+            found += [(rel, n) for n in names if n in NETWORK or n.split(".")[0] in NETWORK or n == "impor dinamis"]
+    # Soket pendengar loopback milik server lokal; bukan sambungan keluar.
+    assert [f for f in found if f != ("nyala/shell/app.py", "socket")] == []

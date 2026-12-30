@@ -1,0 +1,65 @@
+{
+ "app": [
+  {"id": "chrome", "label": "Google Chrome", "aliases": ["chrome", "google chrome", "browser", "krom"]},
+  {"id": "edge", "label": "Microsoft Edge", "aliases": ["edge", "microsoft edge"]},
+  {"id": "discord", "label": "Discord", "aliases": ["discord", "dc"]},
+  {"id": "spotify", "label": "Spotify", "aliases": ["spotify", "spotipai"]},
+  {"id": "steam", "label": "Steam", "aliases": ["steam"]},
+  {"id": "antigravity", "label": "Antigravity", "aliases": ["antigravity", "anti gravity"]},
+  {"id": "vscode", "label": "Visual Studio Code", "aliases": ["vscode", "vs code", "visual studio code"]},
+  {"id": "diskpulse", "label": "DiskPulse", "aliases": ["diskpulse", "disk pulse"]},
+  {"id": "framecraft", "label": "FrameCraft", "aliases": ["framecraft", "frame craft"]},
+  {"id": "zoom", "label": "Zoom", "aliases": ["zoom"]},
+  {"id": "whatsapp", "label": "WhatsApp", "aliases": ["whatsapp", "wa"]},
+  {"id": "word", "label": "Microsoft Word", "aliases": ["word", "ms word"]},
+  {"id": "powerpoint", "label": "Microsoft PowerPoint", "aliases": ["powerpoint", "power point", "ppt"]},
+  {"id": "excel", "label": "Microsoft Excel", "aliases": ["excel", "ms excel"]},
+  {"id": "docker", "label": "Docker Desktop", "aliases": ["docker", "docker desktop"]},
+  {"id": "notepad", "label": "Notepad", "aliases": ["notepad"]},
+  {"id": "claude", "label": "Claude", "aliases": ["claude"]},
+  {"id": "telegram", "label": "Telegram", "aliases": ["telegram", "tele"]},
+  {"id": "obsidian", "label": "Obsidian", "aliases": ["obsidian"]},
+  {"id": "postman", "label": "Postman", "aliases": ["postman"]},
+  {"id": "laragon", "label": "Laragon", "aliases": ["laragon"]},
+  {"id": "obs", "label": "OBS Studio", "aliases": ["obs", "obs studio"]},
+  {"id": "vlc", "label": "VLC media player", "aliases": ["vlc"]},
+  {"id": "calc", "label": "Kalkulator", "aliases": ["kalkulator", "calculator", "kalku"]}
+ ],
+ "game": [
+  {"id": "mh_wilds", "label": "Monster Hunter Wilds", "aliases": ["monster hunter wilds", "mh wilds", "wilds", "monhun wilds"]},
+  {"id": "mh_world", "label": "Monster Hunter: World", "aliases": ["monster hunter world", "mh world", "mhw", "monhun world"]},
+  {"id": "mh_rise", "label": "Monster Hunter Rise", "aliases": ["monster hunter rise", "mh rise", "mhr", "monhun rise"]},
+  {"id": "elden", "label": "Elden Ring", "aliases": ["elden ring", "elden"]},
+  {"id": "valorant", "label": "VALORANT", "aliases": ["valorant", "valo"]},
+  {"id": "minecraft", "label": "Minecraft", "aliases": ["minecraft", "maenkrap"]},
+  {"id": "hollow", "label": "Hollow Knight", "aliases": ["hollow knight", "hk"]},
+  {"id": "genshin", "label": "Genshin Impact", "aliases": ["genshin", "genshin impact"]}
+ ],
+ "matkul": [
+  {"id": "nlp", "label": "Pemrosesan Bahasa Alami", "aliases": ["nlp", "pemrosesan bahasa alami", "natural language processing"]},
+  {"id": "manpro", "label": "Manajemen Proyek", "aliases": ["manajemen proyek", "manpro", "mpro"]},
+  {"id": "ka", "label": "Kecerdasan Artifisial", "aliases": ["kecerdasan artifisial", "kecerdasan buatan", "ai", "ka"]},
+  {"id": "jarkom", "label": "Jaringan Komputer", "aliases": ["jaringan komputer", "jarkom"]},
+  {"id": "basdat", "label": "Basis Data", "aliases": ["basis data", "basdat"]},
+  {"id": "sisop", "label": "Sistem Operasi", "aliases": ["sistem operasi", "sisop"]},
+  {"id": "imk", "label": "Interaksi Manusia dan Komputer", "aliases": ["interaksi manusia dan komputer", "imk"]}
+ ],
+ "proyek": [
+  {"id": "kasirku", "label": "kasirku", "aliases": ["kasirku", "aplikasi kasir", "proyek kasir"]},
+  {"id": "tokokita", "label": "tokokita", "aliases": ["tokokita", "toko kita", "web toko", "toko online"]},
+  {"id": "botcuaca", "label": "bot-cuaca", "aliases": ["bot cuaca", "botcuaca"]},
+  {"id": "portofolio", "label": "web-portofolio", "aliases": ["portofolio", "web portofolio", "porto"]}
+ ],
+ "situs": [
+  {"id": "lms", "label": "LMS", "aliases": ["lms", "elearning", "e-learning"]},
+  {"id": "gemini", "label": "Gemini", "aliases": ["gemini"]},
+  {"id": "youtube", "label": "YouTube", "aliases": ["youtube", "yt"]},
+  {"id": "github", "label": "GitHub", "aliases": ["github", "gh"]},
+  {"id": "chatgpt", "label": "ChatGPT", "aliases": ["chatgpt", "chat gpt"]},
+  {"id": "drive", "label": "Google Drive", "aliases": ["google drive", "gdrive", "drive"]},
+  {"id": "figma", "label": "Figma", "aliases": ["figma"]},
+  {"id": "kaggle", "label": "Kaggle", "aliases": ["kaggle"]},
+  {"id": "stackoverflow", "label": "Stack Overflow", "aliases": ["stackoverflow", "stack overflow"]},
+  {"id": "netflix", "label": "Netflix", "aliases": ["netflix"]}
+ ]
+}

@@ -1,0 +1,271 @@
+"""Jendela NYALA: panel di desktop, bar cepat, kartu melayang, dan setelan. Semuanya satu proses."""
+
+from __future__ import annotations
+
+import logging
+import logging.handlers
+import os
+import secrets
+import socket
+import sys
+import threading
+import time
+import webbrowser
+from typing import Any
+
+import uvicorn
+import webview
+
+from nyala import config
+from nyala.api import create_app
+from nyala.privacy.red import scrub
+from nyala.runtime import Runtime
+from nyala.shell import native
+
+SIZES = {"panel": (460, 420), "bar": (640, 64), "card": (360, 112), "settings": (720, 640)}
+_LINKS = {"claude_console": "https://platform.claude.com/settings/keys", "model_license": "https://huggingface.co/Qwen"}
+_BACK = "#171412"
+log = logging.getLogger("nyala")
+
+
+class Bridge:
+    """Jembatan JS ke Python. Hanya halaman NYALA sendiri yang dijawab."""
+
+    def __init__(self, shell: Shell, view: str) -> None:
+        self._shell, self._view = shell, view
+
+    def _ours(self) -> None:
+        window = self._shell.windows.get(self._view)
+        if not window or not str(window.get_current_url() or "").startswith(self._shell.base + "/"):
+            raise PermissionError("Halaman ini tidak dikenal.")
+
+    def get_session_config(self) -> dict[str, str]:
+        self._ours()
+        return {"token": self._shell.token, "version": config.VERSION}
+
+    def hide(self) -> None:
+        self._ours()
+        if self._view == "settings":
+            self._shell.close_settings()
+        elif self._view in ("bar", "card"):
+            self._shell.hide(self._view)
+
+    def resize(self, height: float) -> None:
+        self._ours()
+        if self._view == "bar":
+            self._shell.resize_bar(max(64, min(560, int(height))))
+
+    def open_view(self, name: str) -> None:
+        self._ours()
+        if name == "settings":
+            self._shell.open_settings()
+
+    def open_link(self, name: str) -> None:
+        self._ours()
+        if name in _LINKS:
+            webbrowser.open(_LINKS[name])
+
+
+class Shell:
+    def __init__(self, runtime: Runtime, base: str, token: str) -> None:
+        self.runtime, self.base, self.token = runtime, base, token
+        self.windows: dict[str, Any] = {}
+        self._lock = threading.RLock()
+        self.closing = False
+
+    def create(self, view: str, **options: Any) -> Any:
+        width, height = SIZES[view]
+        window = webview.create_window(f"NYALA {view}" if view != "settings" else "Setelan NYALA", url=f"{self.base}/?view={view}", js_api=Bridge(self, view),
+                                       width=width, height=height, background_color=_BACK, **{"min_size": (width, height), **options})
+        self.windows[view] = window
+
+        def stay_home() -> None:
+            if not str(window.get_current_url() or self.base).startswith(self.base):
+                window.load_url(f"{self.base}/?view={view}")
+
+        window.events.loaded += stay_home
+        return window
+
+    def handle(self, view: str) -> int:
+        window = self.windows.get(view)
+        return int(window.native.Handle.ToInt64()) if window and window.native else 0
+
+    def _tell(self, view: str, call: str) -> None:
+        window = self.windows.get(view)
+        if window and window.events.loaded.is_set():
+            try:
+                window.evaluate_js(f"window.nyala && window.nyala.{call}()")
+            except Exception as error:  # jendela bisa sedang ditutup
+                log.info("jendela %s tidak menjawab: %s", view, type(error).__name__)
+
+    def refresh(self) -> None:
+        def work() -> None:
+            for view in ("panel", "settings"):
+                self._tell(view, "refresh")
+
+        threading.Thread(target=work, daemon=True).start()
+
+    # Panel
+
+    def seat_panel(self) -> None:
+        handle = self.handle("panel")
+        left, top, right, _ = native.work_area()
+        s = native.scale(handle)
+        native.place(handle, right - int((SIZES["panel"][0] + 32) * s), top + int(32 * s), *SIZES["panel"])
+        native.pin_to_desktop(handle)
+
+    def apply_panel(self) -> None:
+        panel = self.windows["panel"]
+        if self.runtime.settings["panel"]:
+            panel.show()
+            native.to_bottom(self.handle("panel"))
+        else:
+            panel.hide()
+
+    # Bar
+
+    def toggle_bar(self) -> None:
+        with self._lock:
+            handle = self.handle("bar")
+            if native.u32.IsWindowVisible(handle):
+                self.hide("bar")
+                return
+            left, top, right, bottom = native.work_area()
+            s = native.scale(handle)
+            width, height = SIZES["bar"]
+            native.place(handle, left + (right - left - int(width * s)) // 2, top + int((bottom - top) * 0.24), width, height, topmost=True)
+            self.windows["bar"].show()
+            native.bring_forward(handle)
+        self._tell("bar", "focus")
+
+    def resize_bar(self, height: int) -> None:
+        handle = self.handle("bar")
+        s = native.scale(handle)
+        native.u32.SetWindowPos(handle, None, 0, 0, int(SIZES["bar"][0] * s), int(height * s), 0x2 | 0x4 | 0x10)
+
+    def hide(self, view: str) -> None:
+        window = self.windows.get(view)
+        if window:
+            window.hide()
+
+    # Kartu dan setelan dibuat saat dibutuhkan, supaya diamnya ringan.
+
+    def show_card(self, visible: bool) -> None:
+        with self._lock:
+            if self.closing:
+                return
+            card = self.windows.get("card")
+            if not visible:
+                if card:
+                    self.windows.pop("card")
+                    card.destroy()
+                return
+            if card is None:
+                card = self.create("card", frameless=True, easy_drag=False, on_top=True, focus=False, resizable=False, hidden=True)
+                card.events.loaded.wait(10)
+            handle = self.handle("card")
+            _, top, right, _ = native.work_area()
+            s = native.scale(handle)
+            playing = self.runtime.gaming()
+            native.ghost(handle, click_through=playing)
+            native.place(handle, right - int((SIZES["card"][0] + 20) * s), top + int(20 * s), *SIZES["card"], topmost=True)
+            native.u32.ShowWindow(handle, 8)  # tampil tanpa mengambil fokus dari game
+        self._tell("card", "refresh")
+        if playing:
+            import winsound
+
+            winsound.MessageBeep(winsound.MB_ICONASTERISK)  # kartu tidak terlihat di layar penuh eksklusif
+
+    def open_settings(self) -> None:
+        with self._lock:
+            if "settings" in self.windows:
+                native.bring_forward(self.handle("settings"))
+                return
+            window = self.create("settings", min_size=(560, 480), resizable=True)
+            window.events.closed += lambda: self.windows.pop("settings", None)
+
+    def close_settings(self) -> None:
+        window = self.windows.get("settings")
+        if window:
+            threading.Thread(target=window.destroy, daemon=True).start()  # tidak menutup jendela dari dalam panggilannya sendiri
+
+    def quit(self) -> None:
+        self.closing = True
+        for window in list(self.windows.values()):
+            window.destroy()
+
+
+def _serve(runtime: Runtime, token: str) -> tuple[uvicorn.Server, threading.Thread, str]:
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock.bind(("127.0.0.1", 0))
+    port = sock.getsockname()[1]
+    server = uvicorn.Server(uvicorn.Config(create_app(token, port, runtime), log_config=None, access_log=False, server_header=False))
+    thread = threading.Thread(target=server.run, kwargs={"sockets": [sock]}, name="nyala-api", daemon=True)
+    thread.start()
+    deadline = time.monotonic() + 10
+    while not server.started and time.monotonic() < deadline:
+        time.sleep(0.01)
+    return server, thread, f"http://127.0.0.1:{port}"
+
+
+class _Scrubbed(logging.Formatter):
+    """Lapis terakhir: data merah tidak pernah tertulis di log, termasuk dari pustaka lain."""
+    def format(self, record: logging.LogRecord) -> str:
+        return scrub(super().format(record))
+
+
+def _logging() -> None:
+    handler = logging.handlers.RotatingFileHandler(config.data_dir() / "nyala.log", maxBytes=256_000, backupCount=1, encoding="utf-8")
+    handler.setFormatter(_Scrubbed("%(asctime)s %(levelname)s %(name)s %(message)s"))
+    logging.basicConfig(level=logging.WARNING, handlers=[handler])
+
+
+def main() -> int:
+    instance = native.SingleInstance()
+    if not instance.first:
+        instance.wake_first()
+        return 0
+    _logging()
+    if "--autostart" in sys.argv:
+        time.sleep(4)  # memberi jalan program startup lain
+    runtime, token = Runtime(), secrets.token_urlsafe(32)
+    server, api, base = _serve(runtime, token)
+    shell = Shell(runtime, base, token)
+    panel = shell.create("panel", frameless=True, easy_drag=False, resizable=False, focus=False, hidden=not runtime.settings["panel"])
+    shell.create("bar", frameless=True, easy_drag=False, resizable=False, on_top=True, hidden=True)
+    stopped = threading.Event()
+    keys: list[native.Hotkey] = []
+    panel.events.closed += lambda: shell.quit()
+
+    def ready() -> None:
+        panel.events.shown.wait(10)
+        shell.seat_panel()
+        native.hide_from_switcher(shell.handle("bar"))
+        shell.windows["bar"].native.Deactivate += lambda *_: None if runtime.engine.busy else shell.hide("bar")
+        keys.append(native.Hotkey(shell.toggle_bar))
+        runtime.hotkey, runtime.hotkey_ok = keys[0].label or "Alt+Spasi", bool(keys[0].label)
+        instance.listen(shell.toggle_bar, stopped)
+        last = [runtime.settings["panel"]]
+
+        def changed() -> None:
+            if last[0] != runtime.settings["panel"]:
+                last[0] = runtime.settings["panel"]
+                shell.apply_panel()
+            shell.refresh()
+
+        runtime.on_change, runtime.on_card = changed, shell.show_card
+        runtime.start()
+
+    # Penyimpanan WebView dipisah dari browser user dan tidak menyimpan apa pun antar sesi.
+    os.environ.setdefault("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--disable-background-networking --disable-component-update --disable-features=msSmartScreenProtection")
+    try:
+        webview.start(ready, debug=False, private_mode=True)
+    finally:
+        stopped.set()
+        instance.wake_first()
+        for key in keys:
+            key.close()
+        runtime.close()
+        server.should_exit = True
+        api.join(5)
+    return 0

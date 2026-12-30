@@ -1,0 +1,15 @@
+# Dokumen pribadi, tidak boleh masuk repo publik
+RANCANGAN*.md
+KONTEKS_AWAL*.md
+
+__pycache__/
+.pytest_cache/
+build/
+dist/
+engine/
+*.gguf
+*.onnx
+*.db
+*.log
+config.json
+.env*

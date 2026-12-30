@@ -1,0 +1,42 @@
+import pytest
+
+from nyala.actions import launch, work
+from nyala.config import Settings
+from nyala.contracts import Entry
+from nyala.memory.db import Memory
+from nyala.sources.apps import App
+
+
+@pytest.fixture(autouse=True)
+def nothing_real(monkeypatch, tmp_path):
+    """Test tidak pernah membuka, menutup, atau memindah apa pun milik user."""
+    monkeypatch.setenv("NYALA_HOME", str(tmp_path / "rumah"))
+    started = []
+    monkeypatch.setattr(launch, "_spawn", lambda *a: started.append(a))
+    monkeypatch.setattr(launch.os, "startfile", lambda p: started.append(("startfile", str(p))), raising=False)
+    monkeypatch.setattr(launch, "_WAIT", 0.0)
+    monkeypatch.setattr(launch, "alive", lambda apps: {})
+    monkeypatch.setattr(work.win, "windows", lambda: [])
+    monkeypatch.setattr(work.Path, "home", classmethod(lambda cls: tmp_path / "home"))
+    monkeypatch.setattr(work.subprocess, "Popen", lambda *a, **k: pytest.fail("proses sungguhan dijalankan"))
+    (tmp_path / "home/Downloads").mkdir(parents=True)
+    return started
+
+
+@pytest.fixture
+def ctx(tmp_path):
+    from nyala.actions.base import Context
+
+    folder = tmp_path / "data"
+    folder.mkdir()
+    settings, memory = Settings(folder), Memory(folder / "nyala.db")
+    course = tmp_path / "kuliah/NLP"
+    course.mkdir(parents=True)
+    ctx = Context(settings, memory, boot="b1", private=lambda: settings["brain_mode"] == "privat")
+    ctx.apps = {k: App(k, n, rf"c:\apps\{k}\{k}.exe", rf"c:\apps\{k}") for k, n in (("spotify", "Spotify"), ("discord", "Discord"), ("chrome", "Google Chrome"), ("steam", "Steam"), ("claude", "Claude"))}
+    ctx.catalog.app = [Entry(a.id, a.name, ("chrome",) if a.id == "chrome" else ()) for a in ctx.apps.values()]
+    ctx.courses, ctx.catalog.matkul = {"NLP": course}, [Entry("NLP", "NLP")]
+    ctx.projects, ctx.catalog.proyek = {"toko": tmp_path}, [Entry("toko", "toko")]
+    ctx.catalog.situs = [Entry("lms", "LMS"), Entry("gemini", "Gemini")]
+    yield ctx
+    memory.close()

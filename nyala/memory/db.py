@@ -1,0 +1,109 @@
+"""Ingatan NYALA di SQLite. Setiap teks user dibersihkan dari data merah sebelum disimpan."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+import threading
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+from nyala.config import RETENTION_DAYS
+from nyala.privacy.red import scrub
+
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS tasks(id INTEGER PRIMARY KEY, title TEXT NOT NULL, course TEXT NOT NULL DEFAULT '', due TEXT NOT NULL, done_at TEXT, created TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS cards(id INTEGER PRIMARY KEY, at TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '', urgent INTEGER NOT NULL, state TEXT NOT NULL DEFAULT 'menunggu', source TEXT UNIQUE);
+CREATE TABLE IF NOT EXISTS history(id INTEGER PRIMARY KEY, at TEXT NOT NULL, text TEXT NOT NULL, action TEXT NOT NULL, status TEXT NOT NULL, source TEXT NOT NULL, ms INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS corrections(id INTEGER PRIMARY KEY, at TEXT NOT NULL, text TEXT NOT NULL, wrong TEXT NOT NULL, right TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS sessions(boot TEXT PRIMARY KEY, at TEXT NOT NULL, apps TEXT NOT NULL, project TEXT NOT NULL DEFAULT '');
+CREATE TABLE IF NOT EXISTS moves(id INTEGER PRIMARY KEY, batch TEXT NOT NULL, source TEXT NOT NULL, target TEXT NOT NULL);
+"""
+
+
+class Memory:
+    def __init__(self, path: Path) -> None:
+        self._lock = threading.RLock()
+        self._db = sqlite3.connect(path, check_same_thread=False, isolation_level=None, timeout=5)
+        self._db.row_factory = sqlite3.Row
+        self._db.execute("PRAGMA journal_mode=WAL")
+        self._db.executescript(_SCHEMA)
+        self.prune()
+
+    def _run(self, sql: str, *values: Any) -> list[dict[str, Any]]:
+        with self._lock:
+            return [dict(r) for r in self._db.execute(sql, values)]
+
+    def _insert(self, sql: str, *values: Any) -> int:
+        with self._lock:
+            return int(self._db.execute(sql, values).lastrowid or 0)
+
+    def prune(self, now: datetime | None = None) -> None:
+        limit = ((now or datetime.now()) - timedelta(days=RETENTION_DAYS)).isoformat()
+        for table, column in (("history", "at"), ("corrections", "at"), ("sessions", "at"), ("cards", "at"), ("tasks", "done_at")):
+            self._run(f"DELETE FROM {table} WHERE {column} IS NOT NULL AND {column}<?", limit)
+
+    # Tugas
+    def add_task(self, title: str, course: str, due: datetime) -> int:
+        return self._insert("INSERT INTO tasks(title,course,due,created) VALUES(?,?,?,?)", scrub(title), course, due.isoformat(timespec="minutes"), datetime.now().isoformat())
+
+    def tasks(self) -> list[dict[str, Any]]:
+        return self._run("SELECT * FROM tasks WHERE done_at IS NULL ORDER BY due")
+
+    def finish_task(self, task_id: int) -> bool:
+        with self._lock:
+            return self._db.execute("UPDATE tasks SET done_at=? WHERE id=? AND done_at IS NULL", (datetime.now().isoformat(), task_id)).rowcount == 1
+
+    # Kartu dan pengingat
+    def add_card(self, at: datetime, title: str, body: str = "", urgent: bool = True, source: str | None = None) -> int:
+        """`source` yang sama tidak dibuat dua kali, jadi peringatan tenggat tidak berulang."""
+        return self._insert("INSERT OR IGNORE INTO cards(at,title,body,urgent,source) VALUES(?,?,?,?,?)", at.isoformat(timespec="seconds"), scrub(title), scrub(body), int(urgent), source)
+
+    def due_cards(self, now: datetime) -> list[dict[str, Any]]:
+        return self._run("SELECT * FROM cards WHERE state='menunggu' AND at<=? ORDER BY urgent DESC, at", now.isoformat(timespec="seconds"))
+
+    def next_card(self) -> datetime | None:
+        rows = self._run("SELECT min(at) AS at FROM cards WHERE state='menunggu'")
+        return datetime.fromisoformat(rows[0]["at"]) if rows[0]["at"] else None
+
+    def card(self, card_id: int) -> dict[str, Any] | None:
+        return next(iter(self._run("SELECT * FROM cards WHERE id=?", card_id)), None)
+
+    def close_card(self, card_id: int) -> None:
+        self._run("UPDATE cards SET state='selesai' WHERE id=?", card_id)
+
+    # Riwayat
+    def log(self, text: str, action: str, status: str, source: str, ms: int) -> int:
+        return self._insert("INSERT INTO history(at,text,action,status,source,ms) VALUES(?,?,?,?,?,?)", datetime.now().isoformat(timespec="seconds"), scrub(text), action, status, source, ms)
+
+    def correct(self, text: str, wrong: str, right: str) -> None:
+        self._insert("INSERT INTO corrections(at,text,wrong,right) VALUES(?,?,?,?)", datetime.now().isoformat(timespec="seconds"), scrub(text), wrong, right)
+
+    def corrected(self, text: str) -> str | None:
+        """Aksi yang pernah kamu pilih untuk kalimat yang persis sama."""
+        rows = self._run("SELECT right FROM corrections WHERE text=? ORDER BY id DESC LIMIT 1", scrub(text))
+        return rows[0]["right"] if rows else None
+
+    # Sesi terakhir
+    def save_session(self, boot: str, apps: list[str], project: str) -> None:
+        self._run("INSERT INTO sessions VALUES(?,?,?,?) ON CONFLICT(boot) DO UPDATE SET at=excluded.at,apps=excluded.apps,project=excluded.project",
+                  boot, datetime.now().isoformat(timespec="seconds"), json.dumps(apps), project)
+
+    def last_session(self, boot: str) -> dict[str, Any] | None:
+        rows = self._run("SELECT * FROM sessions WHERE boot<>? ORDER BY at DESC LIMIT 1", boot)
+        return {**rows[0], "apps": json.loads(rows[0]["apps"])} if rows else None
+
+    # Pemindahan file, supaya bisa dikembalikan
+    def add_move(self, batch: str, source: str, target: str) -> None:
+        self._insert("INSERT INTO moves(batch,source,target) VALUES(?,?,?)", batch, source, target)
+
+    def moves(self, batch: str) -> list[dict[str, Any]]:
+        return self._run("SELECT * FROM moves WHERE batch=? ORDER BY id DESC", batch)
+
+    def drop_move(self, move_id: int) -> None:
+        self._run("DELETE FROM moves WHERE id=?", move_id)
+
+    def close(self) -> None:
+        with self._lock:
+            self._db.close()

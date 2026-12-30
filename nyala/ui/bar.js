@@ -1,0 +1,77 @@
+import { api, h, ikon, setBara, panggil } from './core.js';
+import { buatPerintah, komposer } from './reply.js';
+
+const JEDA_TUTUP = 1600;
+
+export function bar(akar) {
+  const bara = ikon('nyala', 'bara');
+  setBara(bara, 'siap');
+  const privat = h('span', { class: 'lencana', hidden: true, title: 'Mode Privat: tidak ada yang keluar dari laptop' }, ikon('gembok'), 'Privat');
+  const { input, tombol } = komposer();
+  const keluaran = h('div', { class: 'keluaran', 'aria-live': 'polite' });
+  const wadah = h('main', { class: 'bar' },
+    h('div', { class: 'komposer' }, bara, input, privat, h('kbd', { class: 'petunjuk', text: 'Esc' }), tombol),
+    keluaran);
+  akar.replaceChildren(wadah);
+
+  let timerTutup;
+  const perintah = buatPerintah({ input, keluaran, wadah, onUbah: aturTutup });
+
+  function sembunyi() {
+    clearTimeout(timerTutup);
+    panggil('hide');
+  }
+
+  // Menutup sendiri hanya untuk keberhasilan singkat yang tidak sedang dibaca.
+  function aturTutup() {
+    clearTimeout(timerTutup);
+    const b = perintah?.balasan;
+    if (document.hidden || b?.status !== 'selesai' || b.details?.length || input.value) return;
+    if (keluaran.matches(':hover') || keluaran.contains(document.activeElement)) return;
+    timerTutup = setTimeout(() => { sembunyi(); perintah.bersih(); }, JEDA_TUTUP);
+  }
+  keluaran.addEventListener('pointerenter', () => clearTimeout(timerTutup));
+  keluaran.addEventListener('pointerleave', aturTutup);
+  keluaran.addEventListener('focusin', () => clearTimeout(timerTutup));
+  keluaran.addEventListener('focusout', () => setTimeout(aturTutup));
+  input.addEventListener('input', () => clearTimeout(timerTutup));
+
+  tombol.addEventListener('click', () => { perintah.kirim(input.value); input.focus(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    sembunyi();
+    perintah.tutup();
+  });
+
+  let tinggiTerakhir = 0;
+  new ResizeObserver(() => {
+    const tinggi = Math.ceil(wadah.getBoundingClientRect().height);
+    if (tinggi === tinggiTerakhir || !window.pywebview?.api?.resize) return;
+    tinggiTerakhir = tinggi;
+    panggil('resize', tinggi);
+  }).observe(wadah);
+
+  async function refresh() {
+    try {
+      const data = await api('GET', '/api/home');
+      setBara(bara, data.brain.state);
+      bara.setAttribute('title', data.brain.label);
+      privat.hidden = !data.private;
+    } catch {
+      setBara(bara, 'mati');
+    }
+  }
+
+  return {
+    refresh,
+    focus() {
+      clearTimeout(timerTutup);
+      // Jawaban lama yang sudah beres dibuang; yang masih menunggu keputusan atau gagal tetap terlihat.
+      if (['selesai', 'ditolak'].includes(perintah.balasan?.status)) { input.value = ''; perintah.bersih(); }
+      input.focus();
+      input.select();
+    },
+    jeda() { clearTimeout(timerTutup); },
+  };
+}
