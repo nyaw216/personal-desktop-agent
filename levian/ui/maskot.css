@@ -78,7 +78,7 @@
 .adegan { display: flex; align-items: flex-start; gap: var(--j3); flex: 0 1 auto; min-height: 0; }
 .adegan > .sapa { flex: none; border: 0; background: none; border-radius: 50%; padding: 0; line-height: 0; }
 .adegan .levian { width: 104px; height: 104px; }
-.balon { position: relative; flex: 1; min-width: 0; min-height: 0; max-height: 100%; display: flex; flex-direction: column; margin-top: var(--j3); }
+.balon { position: relative; flex: 1; min-width: 0; min-height: 0; max-height: calc(100% - var(--j3)); display: flex; flex-direction: column; margin-top: var(--j3); }
 .ucapan, .balon .balasan, .balon .galat, .balon .menunggu { border: 1px solid var(--garis); border-radius: 16px; background: var(--muka); padding: var(--j3) var(--j4); }
 .balon::before { content: ""; position: absolute; left: -7px; top: 34px; width: 13px; height: 13px; background: var(--balon-isi, var(--muka)); border: solid var(--balon-garis, var(--garis)); border-width: 0 0 1px 1px; transform: rotate(45deg); z-index: 1; }
 .balon:has([data-status="gagal"], .galat) { --balon-isi: var(--buruk-samar); --balon-garis: var(--buruk); }
