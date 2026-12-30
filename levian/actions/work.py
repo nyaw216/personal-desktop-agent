@@ -219,6 +219,8 @@ def check_note(ctx: Context, cmd: Command, outcome: Outcome) -> Outcome | None:
 def check_laptop(ctx: Context, cmd: Command) -> Outcome:
     state = laptop.read()
     message, details, hog = laptop.diagnose(state)
+    if direct := laptop.answer(state, cmd.text):
+        message = f"{direct} {message}" if message.startswith("Kemungkinan") else direct
     options = []
     app = next((a for a in ctx.apps.values() if hog and hog.lower() in a.name.lower()), None)
     if app:

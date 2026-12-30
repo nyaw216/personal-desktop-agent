@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ctypes
+import re
 import shutil
 import struct
 import time
@@ -119,6 +120,21 @@ def read(seconds: float = 0.4) -> State:
     return State(cpu, memory.percent, memory.available / 2**30, disk.free / 2**30, 100 * disk.used / disk.total,
                  battery.power_plugged if battery else None, int(battery.percent) if battery else None,
                  zone, hogs=top(ram, 0.3), busy=top(busy, 5), **card)
+
+
+def answer(s: State, question: str) -> str:
+    """Pertanyaan yang menyebut bendanya dijawab dengan angkanya. Kosong bila keluhannya umum."""
+    q = question.lower()
+    if re.search(r"\b(?:disk|storage|penyimpanan|ssd|drive|space)", q):
+        return f"Disk C sisa {s.disk_free_gb:.0f} GB, terpakai {s.disk_pct:.0f}%."
+    if re.search(r"\b(?:baterai|batre|batere|battery|dicas|ngecas)", q) and s.battery is not None:
+        return f"Baterai {s.battery}%, {'sedang dicas' if s.plugged else 'tidak dicas'}."
+    if re.search(r"\b(?:ram|memori)(?:ku|nya)?\b", q):
+        most = ", ".join(f"{n} {gb:.1f} GB" for n, gb in s.hogs)
+        return f"RAM terpakai {s.ram:.0f}%, sisa {s.ram_free_gb:.1f} GB." + (f" Terbanyak: {most}." if most else "")
+    if re.search(r"\b(?:suhu|temperatur|temp|derajat)", q) and (s.gpu_c is not None or s.zone_c is not None):
+        return " ".join(([f"GPU {s.gpu_c}°C."] if s.gpu_c is not None else []) + ([f"Badan laptop sekitar {s.zone_c:.0f}°C."] if s.zone_c is not None else []))
+    return ""
 
 
 def diagnose(s: State) -> tuple[str, list[str], str | None]:

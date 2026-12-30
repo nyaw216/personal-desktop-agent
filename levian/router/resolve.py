@@ -188,7 +188,7 @@ def _isi(guess: Guess, action: str, text: str, catalog: Catalog, now: datetime) 
         return Command(action, items, when=timeparse.parse(guess.time or text, now), source=kirim)
 
     if spec.target == "tidak":
-        return Command(action, source=kirim)
+        return Command(action, text=text if action == "cek_laptop" else "", source=kirim)  # pertanyaannya menentukan angka mana yang disebut dulu
 
     if action == "serahkan_ke_claude":
         target = target or text.strip()
