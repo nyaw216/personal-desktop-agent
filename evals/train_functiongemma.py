@@ -57,6 +57,7 @@ def keluaran(model, tok, text: str) -> tuple[dict, float]:
 def muat(folder: Path):
     tok = AutoTokenizer.from_pretrained(folder)
     model = AutoModelForCausalLM.from_pretrained(folder, dtype=torch.float32).to(ALAT).eval()
+    model.generation_config.max_length = None  # hanya max_new_tokens yang dipakai
     ambang = json.loads((Path(folder) / "nyala.json").read_text())["ambang"]
 
     def tebak(text: str) -> Guess:

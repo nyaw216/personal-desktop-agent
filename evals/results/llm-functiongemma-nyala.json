@@ -1,0 +1,227 @@
+{
+ "n": 150,
+ "aksi_benar": 0.76,
+ "aksi_isi_benar": 0.76,
+ "salah_eksekusi": 0.0,
+ "ragu": 0.44,
+ "p50_ms": 1273.1,
+ "p95_ms": 1789.5,
+ "kesalahan": [
+  {
+   "text": "kok ngelag ya",
+   "harapan": "cek_laptop",
+   "jenis": "ragu",
+   "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+  },
+  {
+   "text": "bukain spotify sm discord",
+   "harapan": "buka_app",
+   "jenis": "ragu",
+   "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+  },
+  {
+   "text": "ada tugas mepet ga",
+   "harapan": "cek_tugas",
+   "jenis": "ragu",
+   "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+  },
+  {
+   "text": "ingetin jam 8 ada kelas",
+   "harapan": "ingatkan",
+   "jenis": "ragu",
+   "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+  },
+  {
+   "text": "tutup chrome berat bgt",
+   "harapan": "tutup_app",
+   "jenis": "ragu",
+   "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+  },
+  {
+   "text": "pengen dengerin lagu, buka spotipai",
+   "harapan": "buka_app",
+   "jenis": "ragu",
+   "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+  },
+  {
+   "text": "dockernya matiin dulu makan ram",
+   "harapan": "tutup_app",
+   "jenis": "ragu",
+   "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+  },
+  {
+   "text": "balikin app yg tadi kebuka kayak kemarin",
+   "harapan": "jalankan_mode",
+   "jenis": "ragu",
+   "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+  },
+  {
+   "text": "ayo garap toko online yg itu",
+   "harapan": "buka_proyek",
+   "jenis": "ragu",
+   "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+  },
+  {
+   "text": "tolong buka file cv terbaru",
+   "harapan": "buka_file",
+   "jenis": "ragu",
+   "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+  },
+  {
+   "text": "open file catatan rapat",
+   "harapan": "buka_file",
+   "jenis": "ragu",
+   "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+  },
+  {
+   "text": "masuk ke elearning",
+   "harapan": "buka_situs",
+   "jenis": "ragu",
+   "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+  },
+  {
+   "text": "bukain drive aku",
+   "harapan": "buka_situs",
+   "jenis": "ragu",
+   "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+  },
+  {
+   "text": "kuis nlp kapan sih",
+   "harapan": "cek_tugas",
+   "jenis": "ragu",
+   "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+  },
+  {
+   "text": "catet tugas basdat ERD deadline jumat jam 23.59",
+   "harapan": "tambah_tugas",
+   "jenis": "ragu",
+   "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+  },
+  {
+   "text": "ada kuis sisop senin jam 10, masukin",
+   "harapan": "tambah_tugas",
+   "jenis": "ragu",
+   "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+  },
+  {
+   "text": "tugas erd udah aku kumpulin",
+   "harapan": "tandai_selesai",
+   "jenis": "ragu",
+   "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+  },
+  {
+   "text": "ceklis tugas subnetting udah selesai",
+   "harapan": "tandai_selesai",
+   "jenis": "ragu",
+   "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+  },
+  {
+   "text": "kuis sisop tadi udah kelar",
+   "harapan": "tandai_selesai",
+   "jenis": "ragu",
+   "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+  },
+  {
+   "text": "proposal manpro dah disubmit",
+   "harapan": "tandai_selesai",
+   "jenis": "ragu",
+   "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+  },
+  {
+   "text": "cek suhu dong",
+   "harapan": "cek_laptop",
+   "jenis": "ragu",
+   "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+  },
+  {
+   "text": "ingetin aku minum obat 30 menit lagi",
+   "harapan": "ingatkan",
+   "jenis": "ragu",
+   "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+  },
+  {
+   "text": "pasang alarm nanti malem buat cuci baju",
+   "harapan": "ingatkan",
+   "jenis": "ragu",
+   "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+  },
+  {
+   "text": "ingetin lusa pagi buat balikin buku perpus",
+   "harapan": "ingatkan",
+   "jenis": "ragu",
+   "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+  },
+  {
+   "text": "jumat jam 2 ingetin rapat himpunan",
+   "harapan": "ingatkan",
+   "jenis": "ragu",
+   "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+  },
+  {
+   "text": "catet ide: bikin fitur dark mode di kasirku",
+   "harapan": "catat",
+   "jenis": "ragu",
+   "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+  },
+  {
+   "text": "note dong, dosen bilang UTS open book",
+   "harapan": "catat",
+   "jenis": "ragu",
+   "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+  },
+  {
+   "text": "simpen catatan: password wifi lab ditempel di pintu",
+   "harapan": "catat",
+   "jenis": "ragu",
+   "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+  },
+  {
+   "text": "tulis ide skripsi ttg deteksi hoaks",
+   "harapan": "catat",
+   "jenis": "ragu",
+   "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+  },
+  {
+   "text": "cariin materi backpropagation",
+   "harapan": "cari_file",
+   "jenis": "ragu",
+   "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+  },
+  {
+   "text": "file transkrip nilai aku dimana ya",
+   "harapan": "cari_file",
+   "jenis": "ragu",
+   "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+  },
+  {
+   "text": "cari dataset sentimen yg pernah aku download",
+   "harapan": "cari_file",
+   "jenis": "ragu",
+   "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+  },
+  {
+   "text": "dimana sih file ktm scan",
+   "harapan": "cari_file",
+   "jenis": "ragu",
+   "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+  },
+  {
+   "text": "benerin bug login di kasirku, errornya muncul pas submit",
+   "harapan": "serahkan_ke_claude",
+   "jenis": "ragu",
+   "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+  },
+  {
+   "text": "tolong riset perbandingan vector database buat skripsi",
+   "harapan": "serahkan_ke_claude",
+   "jenis": "ragu",
+   "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+  },
+  {
+   "text": "tulis ulang bab 2 laporan biar ga kaku",
+   "harapan": "serahkan_ke_claude",
+   "jenis": "ragu",
+   "dapat": "Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya."
+  }
+ ]
+}
