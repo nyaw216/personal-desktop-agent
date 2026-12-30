@@ -45,7 +45,7 @@ def _isi_benar(case: dict, cmd: Command) -> bool:
 def score(cases: list[dict], answers: list[tuple[Command | Question, float]]) -> dict:
     """`answers[i]` = (jawaban untuk cases[i], milidetik). Bertanya bukan salah eksekusi."""
     assert len(cases) == len(answers)
-    aksi = isi = salah = ragu = 0
+    aksi = isi = salah = ragu = klik = 0
     kesalahan = []
     for case, (ans, _) in zip(cases, answers):
         boleh = {case["action"], *(a if isinstance(a, str) else a["action"] for a in case.get("also", []))}
@@ -53,6 +53,7 @@ def score(cases: list[dict], answers: list[tuple[Command | Question, float]]) ->
             ragu += 1
             aksi_ok = isi_ok = case["trap"]
             jenis = None if case["trap"] else "ragu"
+            klik += not case["trap"] and any(o.action in boleh and _isi_benar(case, o) for o in ans.options)
         else:
             aksi_ok = not case["trap"] and ans.action in boleh
             isi_ok = aksi_ok and _isi_benar(case, ans)
@@ -72,7 +73,7 @@ def score(cases: list[dict], answers: list[tuple[Command | Question, float]]) ->
     ms = [m for _, m in answers] or [0]
     return {
         "n": len(cases), "aksi_benar": round(aksi / n, 4), "aksi_isi_benar": round(isi / n, 4),
-        "salah_eksekusi": round(salah / n, 4), "ragu": round(ragu / n, 4),
+        "salah_eksekusi": round(salah / n, 4), "ragu": round(ragu / n, 4), "benar_satu_klik": round((isi + klik) / n, 4),
         "p50_ms": round(float(np.percentile(ms, 50)), 1), "p95_ms": round(float(np.percentile(ms, 95)), 1),
         "kesalahan": kesalahan,
     }

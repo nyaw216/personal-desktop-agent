@@ -140,7 +140,7 @@ export function buatPerintah({ input, keluaran, wadah, onUbah }) {
         b.status !== 'konfirmasi' && h('button', { type: 'button', class: 'tombol-ikon tutup', 'aria-label': 'Tutup jawaban', title: 'Tutup jawaban (Esc)', onclick: () => { input.focus(); tutup(); } }, ikon('silang'))),
       h('div', { class: 'balasan-badan' },
       h('p', { class: 'balasan-pesan', text: b.message }),
-      b.details?.length ? h('ul', { class: 'rincian' }, b.details.map((d) => h('li', { text: d }))) : null,
+      b.details?.length ? h('ul', { class: 'rincian' }, b.details.map((d) => h('li', { text: d, title: d }))) : null,
       opsi.length ? h('ol', { class: 'opsi' }, opsi.map((o, i) => h('li', {},
         h('button', { type: 'button', class: 'tombol opsi-tombol', onclick: () => minta('/api/choose', { token: o.token }) },
           h('kbd', { text: String(i + 1) }), h('span', { text: o.label }))))) : null),

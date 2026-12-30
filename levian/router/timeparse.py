@@ -7,7 +7,8 @@ from datetime import datetime, timedelta
 HARI = {"senin": 0, "selasa": 1, "rabu": 2, "kamis": 3, "jumat": 4, "jum'at": 4, "sabtu": 5, "ahad": 6, "minggu": 6}
 BULAN = {b: i for i, b in enumerate(
     "januari februari maret april mei juni juli agustus september oktober november desember".split(), 1)}
-PERIODE = {"subuh": 5, "pagi": 7, "siang": 12, "sore": 16, "malam": 20, "malem": 20, "mlm": 20}
+PERIODE = {"subuh": 5, "pagi": 7, "siang": 12, "sore": 16, "malam": 20, "malem": 20, "mlm": 20,
+           "dzuhur": 12, "zuhur": 12, "ashar": 15, "asar": 15, "maghrib": 18, "magrib": 18, "isya": 19}
 _P = "(?:%s)" % "|".join(PERIODE)
 _B = "(?:%s)" % "|".join(BULAN)
 
@@ -21,7 +22,7 @@ POLA = [(k, re.compile(r"(?<!\w)(?:%s)(?!\w)" % p, re.I)) for k, p in [
     ("bukan", r"(?:minggu|pekan)\s+(?:ini|lalu|kemarin)"),
     ("relatif", r"besok|bsk|besuk|lusa|hari\s+ini"),
     ("hari", r"(?:hari\s+)?(senin|selasa|rabu|kamis|jum'?at|sabtu|ahad|minggu)(?:\s+depan)?"),
-    ("periode", rf"(?:(?:nanti|ntar|entar)\s+)?({_P})(?:\s+ini)?"),
+    ("periode", rf"(?:(?:nanti|ntar|entar|tar|abis|habis)\s+)?({_P})(?:\s+ini)?"),
 ]]
 
 
@@ -104,7 +105,7 @@ def _parse(text: str, now: datetime, lewat: bool) -> datetime | None:
             jam %= 12
         elif periode == "siang" and jam < 6:
             jam += 12
-        elif periode in ("sore", "malam", "malem", "mlm") and jam < 12:
+        elif periode in ("sore", "malam", "malem", "mlm", "ashar", "asar", "maghrib", "magrib", "isya") and jam < 12:
             jam += 12
         dt = dasar.replace(hour=jam, minute=menit)
     else:
