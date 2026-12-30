@@ -50,6 +50,29 @@ Biaya per 100 perintah: Rp0, karena semuanya jalan di laptop. Haiku belum diukur
 
 Gemini diukur lewat paket gratis pada 31 Desember 2026, dengan kalimat yang sudah disamarkan. Waktunya termasuk jaringan. Gemini 3.8 Flash tidak bisa diukur: paket gratisnya berhenti setelah 20 permintaan. Karena belum ada AI luar yang lulus batas salah jalan, jawaban AI luar selalu menunggu satu klik sebelum Levian membuka atau mencatat sesuatu.
 
+## Kalimat liar
+
+Dua set di atas masih terlalu rapi. Tiga penulis lain, yang tidak melihat kode pencocokan, menulis kalimat yang lebih berantakan: salah ketik parah, curhat dulu baru minta, campur Jawa dan Inggris, ralat di tengah kalimat, larangan, dan jebakan. Versi lama langsung jatuh:
+
+| Set, otak Qwen 3.5 4B di belakang pengenal cepat | Kalimat | Versi lama: benar / salah jalan | Sekarang: benar / salah jalan |
+|---|---|---|---|
+| Mandiri (`mandiri`) | 95 | 89,5% / 3,2% | dipakai memperbaiki |
+| Liar, untuk memperbaiki (`liar_dev`) | 119 | 74,0% / 5,0% | dipakai memperbaiki |
+| Liar, tahanan pertama (`liar_tahan`) | 119 | 73,1% / 5,0% | 83,2% / 7,6% saat pertama dibuka, lalu ikut dipakai memperbaiki |
+| **Liar, akhir (`liar_akhir`)** | **120** | tidak diukur | **90,8% / 0,8%** |
+
+**Angka yang bisa dipegang adalah baris terakhir.** Set itu ditulis saat perbaikan masih berjalan, dinilai satu kali setelah semuanya dikunci, dan tidak ada yang disetel sesudahnya. Separuh jawaban muncul dalam 0,26 detik, 95% dalam 0,37 detik. Bila pertanyaan yang sudah menawarkan jawaban benar ikut dihitung, 92,5% beres dengan paling banyak satu klik. Tanpa otak lokal: 64,2% benar, 0% salah jalan, dan 90,8% beres dengan satu klik.
+
+Yang berubah:
+
+- Otak lokal diberi daftar app, game, situs, mata kuliah, dan proyek di laptop, jadi "yutub" dan "porto" dikenali. Daftar itu tidak pernah ikut ke AI luar.
+- Benda yang akan dibuka harus disebut di kalimatnya. Kalau hanya tebakan otak, Levian menawarkan tombol dulu.
+- "Tutup" butuh tanda menyudahi. "ZOOM ZOOM ZOOM" ditanya dulu, bukan langsung ditutup.
+- "Buka spotify, eh ga usah, claude aja" mengikuti ralatnya. "Jgn buka discord" tidak menjalankan apa-apa.
+- Pengenal cepat dilatih ulang dengan 333 kalimat dari tiga set yang dipakai memperbaiki.
+
+Di versi sekarang, 150 kalimat pertama mendapat 99,3% / 0,7% dan 67 kalimat baru 98,5% / 0%. Keduanya sudah pernah dilihat, jadi hanya menunjukkan tidak ada yang mundur. Tabel perbandingan model di atas diukur dengan versi lama.
+
 ## Yang perlu dibaca hati-hati
 
 - **Selisih antarmodel di set uji tipis.** Salah jalan 2 lawan 5 kalimat dari 150 bisa saja kebetulan. Di 342 kalimat latih yang diambil acak, urutannya terbalik: Gemma 4 E4B 97,1% benar (salah jalan 1,5%), Qwen 3.5 4B 88,3% (salah jalan 1,2%). Qwen lebih sering bertanya balik. Pilihan mengikuti aturan yang dibuat sebelum mengukur, lalu diperkuat set 67 kalimat baru.
@@ -64,6 +87,6 @@ Gemini diukur lewat paket gratis pada 31 Desember 2026, dengan kalimat yang suda
 python -m evals.llm qwen3.5-4b uji <folder model> <llama-server.exe> <folder hasil>\qwen3.5-4b-uji.json
 python -m evals.gabungan <folder hasil>
 python -m evals.grafik <folder hasil>\gabungan.json
-# set kalimat baru: ganti `uji` dengan `baru`, lalu
+# set kalimat baru: ganti `uji` dengan `baru`, `mandiri`, `liar_dev`, `liar_tahan`, atau `liar_akhir`, lalu
 python -m evals.gabungan <folder hasil baru> --data=baru
 ```

@@ -91,6 +91,19 @@ def test_the_answer_to_kapan_completes_the_reminder(ctx):
     assert reply["status"] == "selesai" and "minum obat" in reply["message"] and "08.00" in reply["message"]
 
 
+def test_missing_time_is_asked_even_without_a_brain(ctx):
+    levian = engine(ctx, Guess("tanya", confidence=0.26))
+    assert "Kapan?" in levian.command("ingetin minum obat")["message"]
+    assert "minum obat" in levian.command("besok jam 8")["message"] and len(ctx.memory.due_cards(datetime.now() + timedelta(days=2))) == 1
+
+
+def test_a_question_is_never_labelled_done(ctx, tmp_path, monkeypatch):
+    file = type("F", (), {"path": tmp_path / "home/Downloads/nlp.md"})()
+    monkeypatch.setattr(work.study, "sort_downloads", lambda *a: [(file, "NLP")])
+    reply = engine(ctx, Guess("rapikan_downloads", confidence=SURE)).command("rapikan downloads")
+    assert reply["message"].endswith("?") and reply["status"] == "pilih" and reply["options"]
+
+
 def test_a_click_while_busy_does_not_burn_the_choice(ctx, monkeypatch):
     monkeypatch.setattr(launch, "_closable", lambda c, a: [work.win.Window(7, "x", 99)])
     levian = engine(ctx, Guess("tutup_app", "chrome", confidence=SURE))
