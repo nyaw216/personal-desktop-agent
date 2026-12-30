@@ -73,9 +73,9 @@ def names(catalog: Catalog) -> str:
     """Daftar benda di laptop ini, HANYA untuk otak lokal: isinya nama folder kuliah dan proyek, jadi tidak pernah ikut ke AI luar."""
     rows = []
     for title, entries in (("App", catalog.app), ("Game", catalog.game), ("Situs", catalog.situs), ("Mata kuliah", catalog.matkul), ("Proyek", catalog.proyek)):
-        shown = [e.label + (f" ({', '.join(nick)})" if (nick := [a for a in e.aliases if a.lower() != e.label.lower()][:3]) else "") for e in entries[:120]]
+        shown = [e.label + (f" ({', '.join(nick)})" if (nick := [a for a in e.aliases if a.lower() != e.label.lower()][:3]) else "") for e in entries]
         if shown:
-            rows.append(f"{title}: {'; '.join(shown)}"[:2500])
+            rows.append(f"{title}: {'; '.join(shown)}"[:5000 if title == "App" else 1500])  # muat di konteks 6144 token
     if not rows:
         return ""
     return ("\n\nYang ada di laptop ini, dengan sebutan lainnya dalam kurung:\n" + "\n".join(rows)

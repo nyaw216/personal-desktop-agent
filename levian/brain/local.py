@@ -86,7 +86,7 @@ class LocalBrain:
         for place in ((), (), ("--device", "none")):  # port acak bisa kebetulan terpakai; percobaan terakhir tanpa GPU, untuk laptop yang GPU-nya tidak ada atau penuh
             self._port = 20000 + secrets.randbelow(29000)
             self._process = subprocess.Popen(
-                [str(self._engine), "-m", str(self.path), "--host", "127.0.0.1", "--port", str(self._port), "-ngl", "99", "-c", "4096", "-np", "1",
+                [str(self._engine), "-m", str(self.path), "--host", "127.0.0.1", "--port", str(self._port), "-ngl", "99", "-c", "6144", "-np", "1",
                  "--no-webui", "--jinja", "--reasoning-budget", "0", "--log-disable", *place],
                 env={**_clean_environment(), "LLAMA_API_KEY": self._key}, cwd=self._engine.parent, creationflags=subprocess.CREATE_NO_WINDOW,
                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
