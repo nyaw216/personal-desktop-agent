@@ -22,9 +22,13 @@ _TEACH = re.compile(r"^(?:ajarin|ajari|rutinitas(?: baru)?)\s*[:,]?\s*(.+?)\s*(?
 _FORGET = re.compile(r"^(?:tolong\s+)?(?:lupain|lupakan|hapus\s+rutinitas)\s+(?:(?:rutinitas|yang|soal|tentang)\s+)*(.+)$", re.I)
 _LIST = re.compile(r"\b(?:apa (?:aja|saja)|daftar|lihat|liat)\b.*\b(?:rutinitas|ajarin|ajarkan|ajari)\b|\b(?:rutinitas(?:ku)?|di\s?ajar(?:i|in|kan)|kuajar(?:i|in|kan))\b.*\bapa (?:aja|saja)\b|^rutinitas(?:ku)?$", re.I)
 _WANT = re.compile(r"^(?:(?:aku|gw|gue|saya)\s+)?(?:lagi\s+)?(?:mau|mo|pengen|pgn|pingin|ingin|waktunya|saatnya)\s+(.+)$", re.I)
+_NOT_TEACHING = re.compile(r"\b(?:ingat(?:kan|in)|inget(?:in|kan)|diingat(?:kan|in)|diinget(?:in|kan)|jangan|tanpa|kok|kenapa|knp|gimana)\b", re.I)
+"""Pengingat, larangan, dan keluhan yang kebetulan diawali "kalau"."""
+_CLOSE = {"tutup", "tutupin", "close"}
+_FILE = re.compile(r"\.(?:md|py|zip|pdf|docx?|pptx?|xlsx?|txt|csv|js|ts|html?|sh|rs|java|app|mov|mp[34]|png|jpe?g)$", re.I)
 _URL = re.compile(r"\b(?:https?://)?((?:[a-z0-9-]+\.)+[a-z]{2,})(/[\w./-]*)?(?![\w@])", re.I)
 _EMPTY = frozenset("aku gw gue saya kamu mau mo pengen pgn pingin ingin lagi dong donk ya yak nih ni deh yuk ayo sekarang tolong lakuin ngelakuin bentar dulu ah aja waktunya saatnya bisa ada buat untuk".split())
-_GLUE = PENGISI | SAMBUNG | UMUM | frozenset("juga terus trus lalu habis abis itu langsung sekalian plus kamu tolong maka situs web website halaman".split())
+_GLUE = PENGISI - {"tutup", "close"} | SAMBUNG | UMUM | frozenset("juga terus trus lalu habis abis itu langsung sekalian plus kamu tolong maka situs web website halaman".split())
 
 
 @dataclass(frozen=True)
@@ -48,7 +52,7 @@ def steps_in(text: str, catalog: Catalog) -> tuple[tuple[Item, ...], str]:
     found: list[tuple[int, Item]] = []
     for m in _URL.finditer(text):
         address = f"https://{m[1].lower()}{m[2] or ''}"
-        if safe_url(address):
+        if safe_url(address) and not (_FILE.search(m[1]) and not m[2] and "://" not in m[0]):  # "catatan.md" itu file, bukan situs
             found.append((m.start(), Item("situs", address.removeprefix("https://").rstrip("/"), m[1].lower().removeprefix("www."))))
     text = _URL.sub(lambda m: " " * len(m[0]), text)
     spans = match(text, [(k, e) for k in OPENS for e in catalog.of(k)])
@@ -60,6 +64,8 @@ def steps_in(text: str, catalog: Catalog) -> tuple[tuple[Item, ...], str]:
 
 def read(text: str, catalog: Catalog) -> Lesson | None:
     """Kalimat yang mengajari, atau None bila ini perintah biasa."""
+    if _NOT_TEACHING.search(text):
+        return None
     if m := _TEACH.match(text):
         phrase, rest = m[1], m[2]
     elif m := _WHEN.match(text):

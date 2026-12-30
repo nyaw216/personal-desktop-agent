@@ -10,6 +10,7 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
+from levian.config import DEFAULTS
 from levian.contracts import MODES, Catalog
 from levian.privacy.red import normalize
 
@@ -17,6 +18,8 @@ _FILE = re.compile(r"(?:[A-Za-z]:|\\\\)[^\n\"]*|[\w()&+-]+(?:[ .][\w()&+-]+){0,8
 _PERSON = re.compile(r"\b(bareng|sama|ama|sm|bersama|dengan|dgn|pak|bapak|bu|ibu|mas|mbak|kak|bang|dosen|ke|dari|si|temen|teman)\s+(?=[A-Za-z])([\w'-]+)", re.IGNORECASE)
 _CODE = re.compile(r"\b(?:MATKUL|PROYEK|FILE|ORANG|KATA|ANGKA)_\d+\b")
 _TOKEN = re.compile(r"[^\W\d_][\w'-]*|\d[\d.,]*\w*")
+_NUMBER = re.compile(r"\d{1,4}(?:[.,:]\d{1,2})?(?:rb|ribu|jt|juta|k|x|gb|mb|tb|am|pm|an|menit|jam|hari|hz|fps)?[.,]*", re.IGNORECASE)
+"""Angka yang boleh keluar. "2024_skripsi_dewi" berawalan angka, tetapi tetap nama."""
 _TITLES = {"pak", "bapak", "bu", "ibu", "mas", "mbak", "kak", "bang", "si"}
 
 
@@ -47,7 +50,7 @@ class Mask:
             names = {n for e in entries for n in (e.label, e.label.replace("_", " "), e.label.replace("-", " "), *e.aliases) if len(n) > 1}
             for name in sorted(names, key=len, reverse=True):
                 text = re.sub(rf"(?<!\w){re.escape(name)}(?!\w)", lambda m: self._code(kind, m.group()), text, flags=re.IGNORECASE)
-        public = vocabulary() | {w for e in (*self._catalog.app, *self._catalog.game, *self._catalog.situs)
+        public = vocabulary() | {w for e in (*self._catalog.app, *self._catalog.game, *(s for s in self._catalog.situs if s.id in DEFAULTS["sites"]))
                                  for n in (e.label, *e.aliases) for w in re.findall(r"[^\W_]+", n.lower())}
 
         def person(m: re.Match[str]) -> str:
@@ -65,7 +68,7 @@ class Mask:
             if _CODE.fullmatch(word) or word.lower() in public:
                 out.append(word)
             elif word[0].isdigit():
-                out.append(word if len(re.sub(r"\D", "", word)) <= 4 else self._code("ANGKA", word))
+                out.append(word if _NUMBER.fullmatch(word) else self._code("ANGKA", word))
             else:
                 out.append(self._code("KATA", word))
         return "".join(out) + text[last:]

@@ -162,8 +162,8 @@ def finish(ctx: Context, cmd: Command) -> Outcome:
     found = exact or [t for s, t in scored if s == best and s > 0]
     if not found:
         raise ActionError("Tidak ada tugas tercatat yang cocok." if rows else "Belum ada tugas yang tercatat.")
-    if len(found) > 1:
-        return Outcome("Yang mana yang sudah selesai?", options=tuple((t["title"], Command("tandai_selesai", text=str(t["id"]), source="klik")) for t in found[:3]), proof=None)
+    if len(found) > 1 or not exact and best < len(wanted):  # "kuis statistik" tidak boleh menandai "Kuis AI"
+        return Outcome("Yang mana yang sudah selesai?" if len(found) > 1 else "Maksudmu yang ini?", options=tuple((t["title"], Command("tandai_selesai", text=str(t["id"]), source="klik")) for t in found[:3]), proof=None)
     ctx.memory.finish_task(found[0]["id"])
     return Outcome(f"Mantap, {found[0]['title']} kutandai selesai.", proof=found[0]["id"])
 
@@ -294,8 +294,18 @@ def _move(source: Path, folder: Path) -> Path:
     while target.exists():
         n += 1
         target = folder / f"{source.stem} ({n}){source.suffix}"
-    shutil.move(source, target)
+    _shift(source, target)
     return target
+
+
+def _shift(source: Path, target: Path) -> None:
+    """Pindah utuh atau tidak sama sekali: file yang sedang terbuka tidak meninggalkan salinan."""
+    try:
+        shutil.move(source, target)
+    except OSError:
+        if source.is_file():
+            target.unlink(missing_ok=True)
+        raise
 
 
 def sort_downloads(ctx: Context, cmd: Command) -> Outcome:
@@ -319,14 +329,20 @@ def sort_downloads(ctx: Context, cmd: Command) -> Outcome:
 
 
 def _undo(ctx: Context, batch: str) -> Outcome:
-    back = []
+    back, stuck = [], 0
     for move in ctx.memory.moves(batch):
         source, target = Path(move["source"]), Path(move["target"])
         if target.is_file() and not source.exists():
-            shutil.move(target, source)
+            try:
+                _shift(target, source)
+            except OSError:
+                stuck += 1
+                continue
             ctx.memory.drop_move(move["id"])
             back.append(source)
-    return Outcome(f"{len(back)} file sudah kukembalikan ke Downloads.", proof=("pindah", back), failed="Tidak ada yang bisa dikembalikan. Filenya mungkin sudah dipindah lagi.")
+    note = f" {stuck} file masih terbuka. Tutup dulu, lalu coba lagi." if stuck else ""
+    again = (("Coba lagi sisanya", Command("rapikan_downloads", text=batch, source="klik")),) if stuck else ()
+    return Outcome(f"{len(back)} file sudah kukembalikan ke Downloads.{note}", options=again, proof=("pindah", back), failed="Tidak ada yang bisa dikembalikan. Filenya mungkin sudah dipindah lagi.")
 
 
 def check_moved(ctx: Context, cmd: Command, outcome: Outcome) -> Outcome | None:
@@ -360,6 +376,7 @@ def preview_claude(ctx: Context, cmd: Command) -> Preview:
 def hand_over(ctx: Context, cmd: Command) -> Outcome:
     if ctx.private():
         raise ActionError("Mode Privat menyala, jadi tidak ada yang kuserahkan ke Claude.")
+    ctx.sent(cmd.text)
     # Kata pembuka tetap mencegah teks user terbaca sebagai opsi baris perintah.
     process = subprocess.Popen([str(_claude()), f"Tugas: {cmd.text}"], cwd=ctx.projects[cmd.items[0].id], creationflags=subprocess.CREATE_NEW_CONSOLE)
     return Outcome(f"Claude Code sudah terbuka di {cmd.items[0].label}.", proof=process)

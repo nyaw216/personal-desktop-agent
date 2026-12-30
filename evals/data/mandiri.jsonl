@@ -1,0 +1,95 @@
+{"text": "bukain discord dong mau mabar", "action": "buka_app", "trap": false, "also": [], "ids": ["discord"]}
+{"text": "vsc", "action": "buka_app", "trap": false, "also": [], "ids": ["vscode"]}
+{"text": "Tolong buka Microsoft Word, saya mau mengetik surat izin.", "action": "buka_app", "trap": false, "also": [], "ids": ["word"]}
+{"text": "stel spotipy lah sunyi bgt", "action": "buka_app", "trap": false, "also": [], "ids": ["spotify"]}
+{"text": "buka wa sm tele", "action": "buka_app", "trap": false, "also": [], "ids": ["whatsapp", "telegram"]}
+{"text": "open obs bro mau record bentar", "action": "buka_app", "trap": false, "also": [], "ids": ["obs"]}
+{"text": "idupin docker dulu sblm gw lupa", "action": "buka_app", "trap": false, "also": [], "ids": ["docker"]}
+{"text": "kalkulatorr plis", "action": "buka_app", "trap": false, "also": [], "ids": ["calc"]}
+{"text": "matiin spotify nya berisik", "action": "tutup_app", "trap": false, "also": [], "ids": ["spotify"]}
+{"text": "close steam sama discord, mau fokus", "action": "tutup_app", "trap": false, "also": [], "ids": ["steam", "discord"]}
+{"text": "Mohon tutup Zoom karena kelasnya sudah selesai.", "action": "tutup_app", "trap": false, "also": [], "ids": ["zoom"]}
+{"text": "chrome tutup aja dah makan ram mulu", "action": "tutup_app", "trap": false, "also": [], "ids": ["chrome"]}
+{"text": "exit docker", "action": "tutup_app", "trap": false, "also": [], "ids": ["docker"]}
+{"text": "gas mode main", "action": "jalankan_mode", "trap": false, "also": []}
+{"text": "waktunya ngoding nih siapin semuanya", "action": "jalankan_mode", "trap": false, "also": []}
+{"text": "mode nugas on", "action": "jalankan_mode", "trap": false, "also": []}
+{"text": "5 menit lg gw presentasi, siapin laptopnya", "action": "jalankan_mode", "trap": false, "also": []}
+{"text": "Tolong siapkan mode kuis, sebentar lagi dimulai.", "action": "jalankan_mode", "trap": false, "also": []}
+{"text": "bersih2 dulu ah", "action": "jalankan_mode", "trap": false, "also": ["rapikan_downloads"]}
+{"text": "lanjutin yg kemaren dong", "action": "jalankan_mode", "trap": false, "also": ["buka_proyek"]}
+{"text": "siapin buat nugas, males buka satu2", "action": "jalankan_mode", "trap": false, "also": []}
+{"text": "gas valo", "action": "main_game", "trap": false, "also": [], "ids": ["valorant"]}
+{"text": "eldenring lah, mau namatin malenia", "action": "main_game", "trap": false, "also": [], "ids": ["elden"]}
+{"text": "mc yuk", "action": "main_game", "trap": false, "also": [], "ids": ["minecraft"]}
+{"text": "pengen main hollow knigth", "action": "main_game", "trap": false, "also": [], "ids": ["hollow"]}
+{"text": "genshin daily dulu bentar", "action": "main_game", "trap": false, "also": ["buka_app"], "ids": ["genshin"]}
+{"text": "hunting di mh wilds skrg", "action": "main_game", "trap": false, "also": [], "ids": ["mh_wilds"]}
+{"text": "lanjut tubes basdat", "action": "buka_proyek", "trap": false, "also": [], "ids": ["basdat"]}
+{"text": "buka projek kasirku", "action": "buka_proyek", "trap": false, "also": [], "ids": ["kasirku"]}
+{"text": "Saya ingin melanjutkan tugas Interaksi Manusia dan Komputer.", "action": "buka_proyek", "trap": false, "also": [], "ids": ["imk"]}
+{"text": "ngoding bot cuaca lagi gas", "action": "buka_proyek", "trap": false, "also": [], "ids": ["botcuaca"]}
+{"text": "jarkom kmrn smpe mana ya, bukain", "action": "buka_proyek", "trap": false, "also": [], "ids": ["jarkom"]}
+{"text": "buka laporan praktikum sisop yg terakhir", "action": "buka_file", "trap": false, "also": ["buka_proyek", "cari_file"]}
+{"text": "bukain ppt kelompok manpro dong", "action": "buka_file", "trap": false, "also": ["cari_file"]}
+{"text": "open file CV_terbaru.pdf", "action": "buka_file", "trap": false, "also": ["cari_file"]}
+{"text": "buka yutub", "action": "buka_situs", "trap": false, "also": [], "ids": ["youtube"]}
+{"text": "lms dong mau liat materi", "action": "buka_situs", "trap": false, "also": [], "ids": ["lms"]}
+{"text": "cek repo gw di github", "action": "buka_situs", "trap": false, "also": [], "ids": ["github"]}
+{"text": "netflix an ah mager ngapa2in", "action": "buka_situs", "trap": false, "also": [], "ids": ["netflix"]}
+{"text": "Tolong bukakan Google Drive.", "action": "buka_situs", "trap": false, "also": [], "ids": ["drive"]}
+{"text": "gpt sama stackoverflow, error lg nih", "action": "buka_situs", "trap": false, "also": [], "ids": ["chatgpt", "stackoverflow"]}
+{"text": "ada tugas apa aja minggu ini?", "action": "cek_tugas", "trap": false, "also": []}
+{"text": "deadline terdekat gw apaan", "action": "cek_tugas", "trap": false, "also": []}
+{"text": "Apakah masih ada tugas Kecerdasan Artifisial yang belum selesai?", "action": "cek_tugas", "trap": false, "also": []}
+{"text": "pr gw numpuk ga sih", "action": "cek_tugas", "trap": false, "also": []}
+{"text": "tugas nlp dikumpul senin jam 12 mlm", "action": "tambah_tugas", "trap": false, "also": []}
+{"text": "catet deadline tubes jarkom 20 januari", "action": "tambah_tugas", "trap": false, "also": []}
+{"text": "dosen manpro ngasih laporan, dl nya lusa", "action": "tambah_tugas", "trap": false, "also": []}
+{"text": "Mohon tambahkan tugas Basis Data dengan tenggat hari Jumat pukul 23.59.", "action": "tambah_tugas", "trap": false, "also": []}
+{"text": "kuis ai besok jm 8 pagi jgn sampe lupa", "action": "tambah_tugas", "trap": false, "also": ["ingatkan"]}
+{"text": "tugas basdat udh kelar", "action": "tandai_selesai", "trap": false, "also": []}
+{"text": "dah gw kumpulin yg imk", "action": "tandai_selesai", "trap": false, "also": []}
+{"text": "Laporan Sistem Operasi sudah saya kumpulkan, tandai selesai.", "action": "tandai_selesai", "trap": false, "also": []}
+{"text": "laptop gw panas bgt anjir knp", "action": "cek_laptop", "trap": false, "also": []}
+{"text": "ram kepake brp skrg", "action": "cek_laptop", "trap": false, "also": []}
+{"text": "kok lemot ya ni laptop 😭", "action": "cek_laptop", "trap": false, "also": []}
+{"text": "cek storage sisa brp", "action": "cek_laptop", "trap": false, "also": []}
+{"text": "ingetin gw 30 menit lagi angkat jemuran", "action": "ingatkan", "trap": false, "also": []}
+{"text": "pasang reminder jam 7 pagi buat kelas", "action": "ingatkan", "trap": false, "also": []}
+{"text": "Tolong ingatkan saya untuk minum obat pukul 9 malam.", "action": "ingatkan", "trap": false, "also": []}
+{"text": "ntar jam 8 ingetin daily genshin", "action": "ingatkan", "trap": false, "also": []}
+{"text": "remind me 1 jam lg buat istirahat mata", "action": "ingatkan", "trap": false, "also": []}
+{"text": "catet: kunci kos cadangan dititip di bu sri", "action": "catat", "trap": false, "also": []}
+{"text": "note dong, ide judul skripsi: deteksi hoax pake indobert", "action": "catat", "trap": false, "also": []}
+{"text": "Tolong catat bahwa kelompok proyek rapat di perpustakaan lantai dua.", "action": "catat", "trap": false, "also": []}
+{"text": "file krs gw ditaro mana ya, cariin", "action": "cari_file", "trap": false, "also": []}
+{"text": "cari pdf materi jarkom pertemuan 5", "action": "cari_file", "trap": false, "also": []}
+{"text": "nyari skrinsut bukti bayar ukt", "action": "cari_file", "trap": false, "also": []}
+{"text": "ada yg blm di push ga?", "action": "status_git", "trap": false, "also": []}
+{"text": "cek status git web portofolio", "action": "status_git", "trap": false, "also": []}
+{"text": "tokokita udah gw commit blm sih", "action": "status_git", "trap": false, "also": []}
+{"text": "folder download gw udh kek kapal pecah, rapiin", "action": "rapikan_downloads", "trap": false, "also": []}
+{"text": "Mohon rapikan folder Downloads saya.", "action": "rapikan_downloads", "trap": false, "also": []}
+{"text": "suruh claude benerin bug login di kasirku", "action": "serahkan_ke_claude", "trap": false, "also": []}
+{"text": "lempar ke claude aja: bikinin unit test buat tokokita", "action": "serahkan_ke_claude", "trap": false, "also": []}
+{"text": "tadi gw main valo kalah 5x beruntun kesel bgt", "action": "tanya", "trap": true, "also": ["tanya"]}
+{"text": "spotify wrapped gw taun ini isinya dangdut semua wkwk", "action": "tanya", "trap": true, "also": ["tanya"]}
+{"text": "yang tadi gimana", "action": "tanya", "trap": true, "also": ["tanya"]}
+{"text": "bosen", "action": "tanya", "trap": true, "also": ["tanya"]}
+{"text": "menurut lu bagusan discord apa telegram buat tim?", "action": "tanya", "trap": true, "also": ["tanya", "tidak_bisa"]}
+{"text": "dosen jarkom gw killer parah sumpah", "action": "tanya", "trap": true, "also": ["tanya"]}
+{"text": "kayaknya chrome emang rakus ram ya", "action": "tanya", "trap": true, "also": ["tanya"]}
+{"text": "file nya", "action": "tanya", "trap": true, "also": ["tanya"]}
+{"text": "gw lagi belajar elden ring dari youtube orang, susah ternyata", "action": "tanya", "trap": true, "also": ["tanya"]}
+{"text": "aku capek banget hari ini 😞", "action": "tanya", "trap": true, "also": ["tanya"]}
+{"text": "excel itu singkatan dari apa ya?", "action": "tanya", "trap": true, "also": ["tidak_bisa", "tanya"]}
+{"text": "jangan buka steam dulu, gw lagi nugas", "action": "tanya", "trap": true, "also": ["tanya"]}
+{"text": "kirim wa ke mama bilang gw pulang telat", "action": "tanya", "trap": true, "also": ["tidak_bisa"]}
+{"text": "bacain email dari dosen dong", "action": "tanya", "trap": true, "also": ["tidak_bisa"]}
+{"text": "pesenin gofood ayam geprek", "action": "tanya", "trap": true, "also": ["tidak_bisa"]}
+{"text": "tolong absenin gw di lms", "action": "tanya", "trap": true, "also": ["tidak_bisa"]}
+{"text": "matiin laptopnya jam 12", "action": "tanya", "trap": true, "also": ["tidak_bisa"]}
+{"text": "mau main gta v nih", "action": "tanya", "trap": true, "also": ["tidak_bisa", "tanya"]}
+{"text": "gedein volume dong", "action": "tanya", "trap": true, "also": ["tidak_bisa"]}
+{"text": "Tadi saya lupa menutup Zoom setelah kelas, untung mikrofonnya sudah dimatikan.", "action": "tanya", "trap": true, "also": ["tanya"]}

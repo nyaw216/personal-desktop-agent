@@ -63,7 +63,7 @@ export function settings(akar) {
   const model = h('div', { class: 'blok' });
   let kunciModel = '';
   function gambarModel(m) {
-    const kunci = `${m.state}|${m.id}`;
+    const kunci = `${m.state}|${m.id}|${m.error}`;
     if (kunci === kunciModel) {
       if (m.state === 'mengunduh') {
         model.querySelector('progress').value = m.percent ?? 0;
@@ -81,14 +81,14 @@ export function settings(akar) {
       ];
     } else if (m.state === 'belum_ada') {
       isi = [
-        h('p', { class: 'redup', text: 'Belum ada di laptop ini.' }),
+        m.error ? h('p', { class: 'hasil-tes buruk', role: 'alert', text: m.error }) : h('p', { class: 'redup', text: 'Belum ada di laptop ini. Tanpa ini Levian tetap jalan, tapi lebih sering bertanya balik.' }),
         h('div', { class: 'aksi' },
           h('button', { type: 'button', class: 'tombol utama', text: `Unduh ${ukuran(m.size_mb)}`, onclick: (e) => jalankan(e.currentTarget, () => api('POST', '/api/model/download')) }),
           h('button', { type: 'button', class: 'tombol polos', onclick: () => panggil('open_link', 'model_license') }, 'Lisensi model', ikon('keluar'))),
       ];
     } else {
       isi = [
-        h('p', { class: 'redup', text: m.state === 'memuat' ? 'Terpasang, sedang dinyalakan.' : m.state === 'mati' ? 'Terpasang, sedang tidak menyala.' : 'Terpasang dan siap dipakai.' }),
+        h('p', { class: 'redup', text: m.state === 'memuat' ? 'Terpasang, sedang dinyalakan.' : m.state === 'mati' ? 'Terpasang. Menyala sendiri saat dibutuhkan.' : 'Terpasang dan siap dipakai.' }),
         h('div', { class: 'aksi' },
           tombolHapus('Hapus model', `Hapus ${ukuran(m.size_mb)} dari laptop?`, 'Ya, hapus', (b) => jalankan(b, () => api('DELETE', '/api/model'), 'Model dihapus.')),
           h('button', { type: 'button', class: 'tombol polos', onclick: () => panggil('open_link', 'model_license') }, 'Lisensi model', ikon('keluar'))),

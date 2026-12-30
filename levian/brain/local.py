@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 import secrets
 import subprocess
@@ -17,6 +18,7 @@ from levian import config
 from levian.brain import prompt
 from levian.privacy import egress
 
+log = logging.getLogger("levian")
 _IDLE_SECONDS = 300
 
 
@@ -48,9 +50,11 @@ class LocalBrain:
         self._port, self._key = 0, ""
         self._used = 0.0
         self._progress = (0, 0)
-        self._cancel = threading.Event()
+        self._cancel, self._stopping = threading.Event(), threading.Event()
         self._downloading = False
         self.error = ""
+        self.names: Callable[[], str] = lambda: ""
+        """Daftar benda di laptop, ditambahkan ke perintah sistem. Tidak keluar dari loopback."""
 
     @property
     def path(self) -> Path:
@@ -72,6 +76,8 @@ class LocalBrain:
     def _start(self) -> None:
         if self._process and self._process.poll() is None:
             return
+        if self._stopping.is_set():
+            raise LocalUnavailable("Levian sedang ditutup.")
         if self._busy():
             raise LocalUnavailable("Model lokal istirahat selama game berjalan.")
         if self.state != "mati":
@@ -86,19 +92,22 @@ class LocalBrain:
                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             self._job = _tie_to_us(self._process)
             deadline = time.monotonic() + 45
-            while time.monotonic() < deadline and self._process.poll() is None:
+            while time.monotonic() < deadline and self._process.poll() is None and not self._stopping.is_set():
                 try:
                     if egress.loopback(self._port, "/health", None, 1)[0] == 200:
                         self._ask("halo", 45)  # menghangatkan cache untuk perintah sistem yang panjang
                         return
                 except (OSError, ValueError):
-                    time.sleep(0.1)
+                    pass
+                time.sleep(0.1)  # juga saat mesinnya menjawab "masih memuat"
             self.unload()
+            if self._stopping.is_set():
+                break
         raise LocalUnavailable("Model lokal gagal dimuat.")
 
     def _ask(self, text: str, timeout: float) -> dict[str, str]:
         status, reply = egress.loopback(self._port, "/v1/chat/completions", {
-            "messages": [{"role": "system", "content": prompt.system()}, {"role": "user", "content": text}],
+            "messages": [{"role": "system", "content": prompt.system() + self.names()}, {"role": "user", "content": text}],
             "temperature": 0, "max_tokens": 160, "cache_prompt": True, "chat_template_kwargs": {"enable_thinking": False},
             "response_format": {"type": "json_schema", "json_schema": {"name": "aksi", "strict": True, "schema": prompt.SCHEMA}},
         }, timeout, self._key)
@@ -127,8 +136,22 @@ class LocalBrain:
 
     def rest(self) -> None:
         """Dipanggil berkala: bebaskan VRAM bila menganggur atau game berjalan."""
-        if self._process and (self._busy() or time.monotonic() - self._used > _IDLE_SECONDS):
-            self.unload()
+        if not self._lock.acquire(blocking=False):
+            return  # sedang dimuat atau menjawab, jadi tidak menganggur
+        try:
+            if self._process and (self._busy() or time.monotonic() - self._used > _IDLE_SECONDS):
+                self.unload()
+        finally:
+            self._lock.release()
+
+    def stop(self) -> None:
+        """Levian ditutup: muatan yang sedang berjalan dihentikan, tidak ditunggu."""
+        self._stopping.set()
+        self._cancel.set()
+        process = self._process
+        if process and process.poll() is None:
+            process.kill()
+        self.unload()
 
     def unload(self) -> None:
         with self._lock:
@@ -151,7 +174,8 @@ class LocalBrain:
             try:
                 egress.download(self.model.url, self.path, self.model.sha256, lambda d, t: setattr(self, "_progress", (d, t)), self._cancel.is_set)
             except Exception as error:  # jaringan melempar banyak tipe galat; user cukup tahu harus mencoba lagi
-                self.error = f"Unduhan gagal: {type(error).__name__}. Coba lagi, unduhan dilanjutkan dari yang sudah ada."
+                self.error = "Unduhan terputus. Cek internet dan ruang disk, lalu tekan Unduh lagi. Dilanjutkan dari yang sudah ada."
+                log.warning("unduhan gagal: %s", type(error).__name__)
             finally:
                 self._downloading = False
 

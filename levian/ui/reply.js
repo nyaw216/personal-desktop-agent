@@ -19,6 +19,7 @@ export function buatPerintah({ input, keluaran, wadah, onUbah, sosok }) {
   let sibuk = false;
   let teksTerakhir = '';
   let tunda;
+  let lama;
   const riwayat = [];
   let posisi = 0;
 
@@ -50,9 +51,11 @@ export function buatPerintah({ input, keluaran, wadah, onUbah, sosok }) {
       balasan = null;
       tampil(h('p', { class: 'menunggu', text: 'Sedang dikerjakan…' }));
     }, 300);
+    lama = setTimeout(() => tampil(h('p', { class: 'menunggu', text: 'Masih dikerjakan. Otak lokal yang baru bangun bisa butuh setengah menit…' })), 4000);
     try {
       const hasil = await api('POST', path, body);
       clearTimeout(tunda);
+      clearTimeout(lama);
       setSibuk(false);
       balasan = hasil;
       sosok?.rupa(...(RUPA[hasil.status] ?? ['diam']));
@@ -60,10 +63,11 @@ export function buatPerintah({ input, keluaran, wadah, onUbah, sosok }) {
         if (!input.value) input.value = teksTerakhir;
         input.select();
       } else input.value = '';
-      ajak(hasil.status === 'konfirmasi' || hasil.options?.length === 1 && hasil.status === 'pilih' ? 'Ketik "ya" atau "batal"' : AJAKAN);
+      ajak(hasil.status === 'konfirmasi' || hasil.options?.length === 1 && hasil.status === 'pilih' ? 'Ketik "ya" atau "batal"' : hasil.options?.length ? 'Ketik nomornya, atau perintah lain' : AJAKAN);
       tampil(gambar(hasil));
     } catch (err) {
       clearTimeout(tunda);
+      clearTimeout(lama);
       setSibuk(false);
       balasan = null;
       if (!input.value) input.value = teksTerakhir;
@@ -86,6 +90,12 @@ export function buatPerintah({ input, keluaran, wadah, onUbah, sosok }) {
 
   // Pertanyaan boleh dijawab dengan mengetik, seperti mengobrol.
   function jawab(teks) {
+    const nomor = /^[1-9]$/.test(teks) && balasan?.options?.[Number(teks) - 1];
+    if (nomor) {
+      input.value = '';
+      minta('/api/choose', { token: nomor.token });
+      return true;
+    }
     const satu = balasan?.status === 'pilih' && balasan.options?.length === 1 ? balasan.options[0] : null;
     const tanya = balasan?.status === 'konfirmasi' ? balasan.confirm : satu;
     if (!tanya || !(YA.test(teks) || TIDAK.test(teks))) return false;
@@ -114,7 +124,7 @@ export function buatPerintah({ input, keluaran, wadah, onUbah, sosok }) {
   }
 
   function gambar(b) {
-    const opsi = b.status === 'pilih' ? b.options ?? [] : [];
+    const opsi = b.options ?? [];
     const [label, gambarIkon] = b.status === 'pilih' && !opsi.length ? ['Aku perlu tahu dulu', 'tanya'] : STATUS[b.status] ?? STATUS.gagal;
     const aksi = [];
     if (b.status === 'konfirmasi' && b.confirm) {
@@ -153,16 +163,6 @@ export function buatPerintah({ input, keluaran, wadah, onUbah, sosok }) {
       posisi = Math.max(0, Math.min(riwayat.length, posisi + (e.key === 'ArrowUp' ? -1 : 1)));
       input.value = riwayat[posisi] ?? '';
     }
-  });
-
-  document.addEventListener('keydown', (e) => {
-    if (sibuk || e.repeat || e.ctrlKey || e.altKey || e.metaKey || balasan?.status !== 'pilih') return;
-    if (e.target === input && input.value) return;
-    const opsi = balasan.options?.[Number(e.key) - 1];
-    if (!opsi) return;
-    e.preventDefault();
-    input.focus();
-    minta('/api/choose', { token: opsi.token });
   });
 
   return {

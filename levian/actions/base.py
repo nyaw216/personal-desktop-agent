@@ -27,6 +27,8 @@ class Context:
     boot: str = ""
     now: Callable[[], datetime] = datetime.now
     private: Callable[[], bool] = lambda: False
+    sent: Callable[[str], None] = lambda text: None
+    """Mencatat kalimat yang diserahkan ke program di luar gerbang privasi."""
 
 
 @dataclass(frozen=True)
@@ -39,6 +41,8 @@ class Outcome:
     """Ditampilkan bila verifikasi gagal. Kosong: kalimat baku."""
     proof: Any = None
     """Bahan untuk fungsi verifikasi."""
+    partial: bool = False
+    """Sebagian berhasil. Tidak boleh dilaporkan sebagai selesai."""
 
 
 @dataclass(frozen=True)

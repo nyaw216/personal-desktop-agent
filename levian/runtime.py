@@ -16,7 +16,7 @@ import psutil
 from levian import config
 from levian.actions import launch, work
 from levian.actions.base import Context
-from levian.brain import models
+from levian.brain import models, prompt
 from levian.brain.local import LocalBrain
 from levian.contracts import Entry
 from levian.engine import Engine, greeting
@@ -42,20 +42,22 @@ class Runtime:
         folder = folder or config.data_dir()
         self.settings = config.Settings(folder)
         self.memory = Memory(folder / "levian.db")
-        self.ctx = Context(self.settings, self.memory, boot=datetime.fromtimestamp(int(psutil.boot_time()) // 60 * 60).isoformat(), private=lambda: self.settings["brain_mode"] == "privat")
+        self.ctx = Context(self.settings, self.memory, boot=datetime.fromtimestamp(int(psutil.boot_time()) // 60 * 60).isoformat(), private=lambda: self.settings["brain_mode"] not in ("otomatis", "luar"))
         self.brain = LocalBrain(folder / "models", models.CHOSEN, busy=self.gaming)
         self.gateway = Gateway(folder / "levian-kiriman.db", private=self.ctx.private, limit_usd=lambda: float(self.settings["limit_usd"]), key=read_key,
                                chosen=lambda: self.settings["cloud"] if self.settings["cloud"] in _SERVICES else "haiku")
+        self.brain.names = lambda: prompt.names(self.ctx.catalog)
+        self.ctx.sent = self.gateway.handed_over
         self.engine = Engine(self.ctx, Router(config.ROOT / "levian/router/model/e5" if (config.ROOT / "levian/router/model/e5").is_dir() else folder / "models"), self.brain, self.gateway)
         self.on_card: Callable[[bool], None] = lambda visible: None
         self.on_change: Callable[[], None] = lambda: None
         self.hotkey, self.hotkey_ok = "Alt+Spasi", False
         self._loose: list[tuple[str, int, int]] = []
-        self._game = False
+        self._game, self._day = False, None
         self._used, self._warming = time.monotonic(), threading.Lock()
         self._stop, self._wake = threading.Event(), threading.Event()
         self._threads: list[threading.Thread] = []
-        self._showing: int | None = None
+        self._showing: tuple[int, bool] | None = None
 
     # Hidup dan mati
 
@@ -69,7 +71,7 @@ class Runtime:
     def close(self) -> None:
         self._stop.set()
         self._wake.set()
-        self.brain.unload()
+        self.brain.stop()
         for thread in self._threads:
             thread.join(3)
         self.memory.close()
@@ -109,6 +111,10 @@ class Runtime:
                     self._watch_heat()
                 if minutes % 5 == 0:
                     self._remember_session()
+                if self._day != (today := datetime.now().date()):
+                    self._day = today
+                    self.memory.prune()
+                    self.gateway.prune()
                 self._show_due()
             except Exception as error:
                 log.error("tugas latar gagal: %s", type(error).__name__)
@@ -156,7 +162,7 @@ class Runtime:
             left = datetime.fromisoformat(task["due"]) - now
             for hours, urgent in ((2, True), (24, True), (72, False)):
                 if timedelta(0) < left <= timedelta(hours=hours):
-                    self.memory.add_card(now, f"{task['title']}: tenggat {work.when(datetime.fromisoformat(task['due']), now)}", self._neglect(task) or "", urgent, f"tenggat-{task['id']}-{hours}")
+                    self.memory.add_card(now, task["title"], f"Tenggat {work.when(datetime.fromisoformat(task['due']), now)}. {self._neglect(task) or ''}".strip(), urgent, f"tenggat-{task['id']}-{hours}")
                     break
 
     def _watch_heat(self) -> None:
@@ -173,8 +179,9 @@ class Runtime:
 
     def _show_due(self) -> None:
         card = self.current_card()
-        if (card["id"] if card else None) != self._showing:
-            self._showing = card["id"] if card else None
+        now = (card["id"], self.gaming()) if card else None  # setelah game ditutup, kartu yang sama harus bisa diklik lagi
+        if now != self._showing:
+            self._showing = now
             self.on_card(card is not None)
 
     def dismiss(self, card_id: int) -> None:
@@ -220,7 +227,7 @@ class Runtime:
         if self.memory.last_session(self.ctx.boot):
             chips.append({"label": "Seperti kemarin", "text": "seperti kemarin"})
         state = self.brain.state
-        label = {"siap": "Otak lokal siap", "mati": "Otak lokal istirahat", "belum_ada": "Model lokal belum diunduh", "mengunduh": f"Mengunduh model {self.brain.percent}%"}[state]
+        label = {"siap": "Otak lokal siap", "mati": "Otak lokal istirahat", "belum_ada": "Otak lokal belum diunduh (opsional)", "mengunduh": f"Mengunduh otak lokal {self.brain.percent}%"}[state]
         return {"greeting": greeting(now, self.settings["name"]), "date_text": f"{_DAYS[now.weekday()]}, {now.day} {_MONTHS[now.month - 1]}", "items": items[:3],
                 "empty_text": "Tidak ada yang mendesak.", "chips": chips[:4], "private": self.ctx.private(), "brain": {"state": state, "label": label}, "first_run": self.settings["first_run"]}
 

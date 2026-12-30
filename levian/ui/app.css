@@ -145,7 +145,7 @@ body[data-view="bar"], body[data-view="bar"] #app { height: auto; }
 .kartu.mendesak { border: 2px solid var(--bara); background: var(--bara-samar); }
 .kartu.mendesak > .ikon, .kartu.mendesak strong { color: var(--bara); }
 .kartu-teks { flex: 1; min-width: 0; }
-.kartu h1 { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kartu h1 { font-size: 16px; line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .kartu p { margin-top: var(--j1); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 
 /* Setelan */
@@ -202,4 +202,4 @@ progress::-webkit-progress-value { background: var(--bara); border-radius: 99px;
 @media (forced-colors: active) { .pilihan input[role="switch"] { appearance: auto; width: 18px; height: 18px; } }
 
 .pilihan:has(input:disabled) { opacity: .6; cursor: not-allowed; }
-.bar.lepas .komposer { opacity: .55; }
+.bar.lepas .komposer .ikon { opacity: .55; }

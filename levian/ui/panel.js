@@ -2,7 +2,7 @@ import { api, h, ikon, panggil, bridge, galatKotak } from './core.js';
 import { maskot, LENTERA } from './maskot.js';
 import { buatPerintah, komposer } from './reply.js';
 
-const CONTOH = ['ada tugas mepet?', 'kok laptopku ngelag?', 'buka spotify'];
+const CONTOH = ['ada tugas mepet?', 'kok laptopku ngelag?', 'kamu bisa apa aja?'];
 const SAHUTAN = ['Hei, geli!', 'Aku di sini kok.', 'Butuh apa? Ketik saja.', 'Lenteraku masih nyala.', 'Yuk, mau ngapain?'];
 const JAM = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit' });
 
@@ -84,11 +84,11 @@ export function panel(akar) {
 
   function gambarHal(data) {
     if (data.first_run) {
-      const petunjuk = h('p', { text: 'Ketik satu kalimat seperti ngobrol, lalu tekan Enter. Coba salah satu:' });
+      const petunjuk = h('p', { text: 'Aku Levian. Ketik satu kalimat seperti ngobrol, lalu tekan Enter. Coba salah satu:' });
       hal.replaceChildren(h('div', { class: 'awal' }, petunjuk,
         h('div', { class: 'contoh' }, CONTOH.map((c) => h('button', { type: 'button', class: 'tombol', text: c, onclick: () => { input.focus(); perintah.kirim(c); } })))));
       api('GET', '/api/settings').then((s) => {
-        if (s.hotkey && s.hotkey_ok) petunjuk.textContent = `Ketik satu kalimat, lalu tekan Enter. Dari app mana pun, tekan ${s.hotkey}. Coba:`;
+        if (s.hotkey && s.hotkey_ok) petunjuk.textContent = `Aku Levian. Ketik satu kalimat, lalu tekan Enter. Dari app mana pun, tekan ${s.hotkey}. Coba:`;
       }).catch(() => {});
       return;
     }
