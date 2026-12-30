@@ -119,7 +119,7 @@ class Engine:
         """Mengajari, melupakan, atau menjalankan rutinitas. None bila ini perintah biasa."""
         rows, learning, self._learning = self.ctx.memory.routines(), self._learning, None
         if routines.asks_for_list(text):
-            details = tuple(f"{r['label']}: {', '.join(s[2] for s in r['steps'])}" for r in rows)
+            details = tuple(f"{r['label']}: {routines.shown(r)}" for r in rows)
             message = f"Ada {len(rows)} rutinitas yang kuingat." if rows else "Belum ada. Ajari aku, misalnya \"kalau aku mau nonton, buka chrome sama spotify\"."
             return self._reply("selesai", message, details, text=text, started=started)
         if (phrase := routines.forget(text)) and (row := self._routine_for(phrase, rows)):

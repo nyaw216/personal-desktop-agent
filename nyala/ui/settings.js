@@ -159,7 +159,7 @@ export function settings(akar) {
       rutinitas.replaceChildren(
         h('p', { class: 'redup', text: 'Ajari lewat bar: "kalau aku mau nonton anime, buka Discord sama Spotify". Hanya untuk membuka sesuatu, dan selalu ditanya dulu sebelum diingat.' }),
         routines.length ? h('ul', { class: 'kiriman' }, routines.map((r) => h('li', {},
-          h('div', { class: 'kiriman-kepala' }, h('strong', { text: r.label }), h('span', { class: 'redup', text: r.steps.join(', ') })),
+          h('div', { class: 'kiriman-kepala' }, h('strong', { text: r.label }), h('span', { class: 'redup', text: r.opens })),
           tombolHapus('Lupakan', `Lupakan "${r.label}"?`, 'Ya, lupakan', async (b) => { await jalankan(b, () => api('DELETE', `/api/routines/${r.id}`), 'Dilupakan.'); await muatRutinitas(); })))) : '');
     } catch (err) {
       rutinitas.replaceChildren(galatKotak(err, muatRutinitas));

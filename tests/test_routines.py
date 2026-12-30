@@ -31,6 +31,7 @@ def test_step_is_added_to_a_command_that_already_works(ctx, nothing_real, everyt
     asked = nyala.command("sekarang kalau aku minta buka discord buka spotify juga ya")
     assert asked["status"] == "konfirmasi" and asked["details"] == ["Spotify"] and nothing_real == []
     nyala.choose(asked["confirm"]["token"])
+    assert nyala.command("rutinitasku")["details"] == ["buka discord: juga Spotify"]
     reply = nyala.command("bukain discord")
     assert reply["status"] == "selesai" and "Discord" in reply["message"] and "Spotify" in reply["message"] and len(nothing_real) == 2
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
+from typing import Any
 
 from nyala.config import safe_url
 from nyala.contracts import Catalog, Command, Item
@@ -95,6 +96,11 @@ def wanted(text: str) -> str | None:
 
 def phrase_key(phrase: str) -> str:
     return "=" + " ".join(words(phrase))
+
+
+def shown(row: dict[str, Any]) -> str:
+    """Isi rutinitas untuk dibaca user. "Juga": ditambahkan ke perintah yang memang sudah jalan."""
+    return ("" if row["key"].startswith("=") else "juga ") + ", ".join(s[2] for s in row["steps"])
 
 
 def key(command: Command) -> str:

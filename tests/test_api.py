@@ -109,8 +109,8 @@ def test_broken_settings_file_is_set_aside_not_erased(tmp_path):
 
 def test_taught_routines_can_be_seen_and_forgotten(app):
     runtime, client = app
-    runtime.memory.save_routine("nonton anime", "nonton anime", [("app", "discord", "Discord")])
+    runtime.memory.save_routine("=anime nonton", "nonton anime", [("app", "discord", "Discord")])
     row = client.get("/api/routines", headers=GOOD).json()["routines"][0]
-    assert row["label"] == "nonton anime" and row["steps"] == ["Discord"]
+    assert row["label"] == "nonton anime" and row["opens"] == "Discord"
     assert client.delete(f"/api/routines/{row['id']}", headers={**GOOD, "content-type": "application/json"}).json() == {"ok": True}
     assert client.get("/api/routines", headers=GOOD).json() == {"routines": []}
