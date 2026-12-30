@@ -18,7 +18,6 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from levian import config, routines
 from levian.actions import work
-from levian.privacy import egress
 from levian.privacy.gateway import Blocked, Label, Piece, Unavailable
 from levian.runtime import _SERVICE, _USER, Runtime, read_key
 

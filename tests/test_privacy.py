@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from levian.contracts import Catalog, Entry
-from levian.privacy import egress, gateway, red, redact
+from levian.privacy import egress, gateway, red
 from levian.privacy.gateway import Blocked, Gateway, Label, Piece
 
 ROOT = Path(__file__).resolve().parents[1]

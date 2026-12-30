@@ -9,7 +9,7 @@ _W = r"[^\s,;]+"
 PATTERNS: dict[str, re.Pattern[str]] = {k: re.compile(v, re.IGNORECASE) for k, v in {
     "kunci atau token": r"\b(?:sk|pk|rk)-[\w-]{8,}|\bgh[pousr]_\w{16,}|\bgithub_pat_\w{10,}|\bAIza[\w-]{20,}|\bAQ\.[\w-]{20,}|\bAKIA[A-Z0-9]{12,}|\bxox[abprs]-[\w-]{8,}"
                         r"|\bhf_\w{16,}|\bglpat-[\w-]{12,}|\beyJ[\w-]{8,}\.[\w-]+(?:\.[\w-]+)?|-----BEGIN[^-]*PRIVATE KEY-----",
-    "kata sandi atau PIN": rf"\b(?:pass(?:word)?|kata\s?sandi|sandi|pw|pwd|pin|otp|cvv|token|api\s?key|kunci\s?api)(?:nya|ku|mu)?\b[^\n]{{0,120}}",
+    "kata sandi atau PIN": r"\b(?:pass(?:word)?|kata\s?sandi|sandi|pw|pwd|pin|otp|cvv|token|api\s?key|kunci\s?api)(?:nya|ku|mu)?\b[^\n]{0,120}",
     "tautan": rf"\b[a-z][a-z0-9+.-]*://{_W}|\bwww\.{_W}|\b(?:[a-z0-9-]+\.)+[a-z]{{2,}}/{_W}|\b(?:auth)?token={_W}",
     "alamat email": r"[\w.+-]+\s?@\s?[\w-]+(?:\.[\w-]+)+|\b[\w.+-]+\s*(?:\[at\]|\(at\)|\bat\b)\s*[\w-]+\s*(?:\[dot\]|\(dot\)|\bdot\b)\s*\w+",
     # Delapan angka atau lebih walau dipisah spasi, titik, atau strip: nomor HP, NIM, NIK, rekening, kartu.

@@ -112,10 +112,12 @@ class Runtime:
             except Exception as error:
                 log.error("tugas latar gagal: %s", type(error).__name__)
             minutes += 1
-            upcoming = self.memory.next_card()
-            wait = 60.0 if upcoming is None else min(60.0, max(1.0, (upcoming - datetime.now()).total_seconds()))
-            self._wake.wait(wait)
+            self._wake.wait(self._pause(datetime.now()))
             self._wake.clear()
+
+    def _pause(self, now: datetime) -> float:
+        upcoming = self.memory.next_card(now)
+        return 60.0 if upcoming is None else min(60.0, max(1.0, (upcoming - now).total_seconds()))
 
     def warm(self) -> None:
         """Dipanggil saat bar dibuka: menyiapkan otak selagi user mengetik. Dengan baterai, model besar menunggu sampai benar-benar perlu."""

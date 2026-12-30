@@ -65,8 +65,9 @@ class Memory:
     def due_cards(self, now: datetime) -> list[dict[str, Any]]:
         return self._run("SELECT * FROM cards WHERE state='menunggu' AND at<=? ORDER BY urgent DESC, at", now.isoformat(timespec="seconds"))
 
-    def next_card(self) -> datetime | None:
-        rows = self._run("SELECT min(at) AS at FROM cards WHERE state='menunggu'")
+    def next_card(self, now: datetime) -> datetime | None:
+        """Kartu berikutnya yang belum tiba waktunya. Yang sudah tampil tidak dihitung."""
+        rows = self._run("SELECT min(at) AS at FROM cards WHERE state='menunggu' AND at>?", now.isoformat(timespec="seconds"))
         return datetime.fromisoformat(rows[0]["at"]) if rows[0]["at"] else None
 
     def card(self, card_id: int) -> dict[str, Any] | None:

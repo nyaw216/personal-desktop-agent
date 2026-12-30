@@ -1,0 +1,7 @@
+line-length = 200
+
+[lint]
+select = ["F", "E9", "PLE", "B023"]
+
+[lint.per-file-ignores]
+"levian/privacy/redact.py" = ["B023"]  # fungsinya dipakai langsung di dalam putaran yang sama
