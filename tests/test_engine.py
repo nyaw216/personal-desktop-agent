@@ -8,6 +8,7 @@ from levian.brain.local import LocalUnavailable
 from levian.contracts import ACTIONS, Command, Entry, Guess, Item
 from levian.engine import Engine, called
 from levian.privacy.gateway import Unavailable
+from levian.privacy.providers import ALL as PROVIDERS
 from levian.sources.win import Window
 
 
@@ -18,6 +19,8 @@ class FixedRouter:
 
 
 class Brain:
+    provider = PROVIDERS["haiku"]
+
     def __init__(self, answer=None): self.answer, self.calls = answer, 0
     def understand(self, text, *_):
         self.calls += 1
@@ -89,7 +92,7 @@ def test_haiku_out_of_credit_falls_back_to_local(ctx):
             raise Unavailable("Saldo Haiku habis.")
     e = engine(ctx, Guess("tanya", confidence=UNSURE), local={"aksi": "cek_tugas", "target": "", "waktu": ""})
     e.gateway = Empty()
-    ctx.settings.update(brain_mode="haiku")
+    ctx.settings.update(brain_mode="luar")
     reply = e.command("kalimat aneh")
     assert (e.gateway.calls, reply["source"], reply["status"]) == (1, "otak", "selesai")
 
@@ -259,3 +262,12 @@ def test_greeting_mentions_what_is_due(ctx):
     assert "Tidak ada tugas" in levian.command("halo levian")["message"]
     ctx.memory.add_task("Laporan", "", ctx.now() + timedelta(hours=5))
     assert "Laporan" in levian.command("levian")["details"][0]
+
+
+def test_outside_ai_waits_for_a_click_before_doing_anything(ctx, nothing_real):
+    levian = engine(ctx, Guess("tanya", confidence=UNSURE), haiku={"aksi": "buka_app", "target": "spotify", "waktu": ""})
+    ctx.settings.update(brain_mode="luar")
+    reply = levian.command("spotify plis")
+    assert reply["status"] == "pilih" and nothing_real == []
+    levian.choose(reply["options"][0]["token"])
+    assert len(nothing_real) == 1

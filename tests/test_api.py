@@ -58,10 +58,10 @@ def test_page_is_served_with_strict_policy_and_without_the_token(app):
 
 def test_wrong_key_is_not_echoed_and_right_key_is_not_returned(app, key_store, tmp_path, caplog):
     _, client = app
-    bad = client.put("/api/settings/haiku-key", headers=GOOD, json={"key": "sk-salah-RAHASIAKU"})
+    bad = client.put("/api/settings/keys/haiku", headers=GOOD, json={"key": "sk-salah-RAHASIAKU"})
     assert bad.status_code == 422 and "RAHASIAKU" not in bad.text
     good = "sk-ant-api03-" + "Z" * 30
-    assert client.put("/api/settings/haiku-key", headers=GOOD, json={"key": good}).json() == {"has_key": True}
+    assert client.put("/api/settings/keys/haiku", headers=GOOD, json={"key": good}).json() == {"has_key": True}
     assert good not in client.get("/api/settings", headers=GOOD).text and good not in caplog.text
     assert all(good.encode() not in f.read_bytes() for f in (tmp_path / "data").iterdir() if f.is_file())
 
@@ -78,7 +78,7 @@ def test_address_with_token_is_refused(app):
 def test_private_mode_runs_every_command_without_any_outside_connection(app, monkeypatch, key_store):
     """Semua sambungan selain loopback digagalkan; seluruh perintah tetap harus terjawab."""
     rt, client = app
-    key_store[(runtime_module._SERVICE, runtime_module._USER)] = "sk-ant-api03-" + "Z" * 30
+    key_store[(runtime_module._SERVICES["haiku"], runtime_module._USER)] = "sk-ant-api03-" + "Z" * 30
     tried, real = [], socket.socket.connect
 
     def guard(sock, address):
@@ -114,3 +114,14 @@ def test_taught_routines_can_be_seen_and_forgotten(app):
     assert row["label"] == "nonton anime" and row["opens"] == "Discord"
     assert client.delete(f"/api/routines/{row['id']}", headers={**GOOD, "content-type": "application/json"}).json() == {"ok": True}
     assert client.get("/api/routines", headers=GOOD).json() == {"routines": []}
+
+
+def test_each_provider_keeps_its_own_key(app, key_store):
+    _, client = app
+    google = "AQ.contohKunciUjiYangBukanAsli0123"
+    assert client.put("/api/settings/keys/gemini", headers=GOOD, json={"key": "sk-ant-api03-" + "a" * 30}).status_code == 422
+    assert client.put("/api/settings/keys/lain", headers=GOOD, json={"key": google}).status_code == 422
+    assert client.put("/api/settings/keys/gemini", headers=GOOD, json={"key": google}).json() == {"has_key": True}
+    assert client.get("/api/settings", headers=GOOD).json()["cloud"]["has_key"] is False  # yang terpilih masih Haiku
+    view = client.put("/api/settings", headers=GOOD, json={"cloud": "gemini"}).json()
+    assert view["cloud"]["chosen"] == "gemini" and view["cloud"]["has_key"] and google not in str(view)

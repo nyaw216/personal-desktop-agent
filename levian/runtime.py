@@ -26,15 +26,15 @@ from levian.router.classifier import Router
 from levian.sources import apps, laptop, study, win
 
 log = logging.getLogger("levian")
-_SERVICE = "LEVIAN_ANTHROPIC"
+_SERVICES = {"haiku": "LEVIAN_ANTHROPIC", "gemini": "LEVIAN_GOOGLE"}
 _USER = "api"
 _IDLE_SECONDS = 300
 _DAYS = ("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu")
 _MONTHS = ("Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember")
 
 
-def read_key() -> str | None:
-    return keyring.get_password(_SERVICE, _USER)
+def read_key(provider: str) -> str | None:
+    return keyring.get_password(_SERVICES[provider], _USER)
 
 
 class Runtime:
@@ -44,7 +44,8 @@ class Runtime:
         self.memory = Memory(folder / "levian.db")
         self.ctx = Context(self.settings, self.memory, boot=datetime.fromtimestamp(int(psutil.boot_time()) // 60 * 60).isoformat(), private=lambda: self.settings["brain_mode"] == "privat")
         self.brain = LocalBrain(folder / "models", models.CHOSEN, busy=self.gaming)
-        self.gateway = Gateway(folder / "levian-kiriman.db", private=self.ctx.private, limit_usd=lambda: float(self.settings["limit_usd"]), key=read_key)
+        self.gateway = Gateway(folder / "levian-kiriman.db", private=self.ctx.private, limit_usd=lambda: float(self.settings["limit_usd"]), key=read_key,
+                               chosen=lambda: self.settings["cloud"] if self.settings["cloud"] in _SERVICES else "haiku")
         self.engine = Engine(self.ctx, Router(config.ROOT / "levian/router/model/e5" if (config.ROOT / "levian/router/model/e5").is_dir() else folder / "models"), self.brain, self.gateway)
         self.on_card: Callable[[bool], None] = lambda visible: None
         self.on_change: Callable[[], None] = lambda: None
@@ -129,7 +130,7 @@ class Runtime:
             try:
                 self.engine.router.predict("halo", self.ctx.catalog, datetime.now())
                 battery = psutil.sensors_battery()
-                if self.settings["brain_mode"] != "haiku" and (battery is None or battery.power_plugged) and self.brain.state == "mati" and not self.gaming():
+                if self.settings["brain_mode"] != "luar" and (battery is None or battery.power_plugged) and self.brain.state == "mati" and not self.gaming():
                     self.brain.warm()
             finally:
                 self._warming.release()

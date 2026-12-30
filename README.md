@@ -34,6 +34,14 @@ Kegiatan yang belum dikenal bisa diajarkan lewat kalimat biasa:
 
 Levian menunjukkan dulu apa yang ditangkapnya dan baru mengingat setelah satu klik. Yang bisa diajarkan hanya **membuka** app, game, situs, dan folder; menutup, menghapus, dan mengirim tidak bisa. Kalimat ajaran dibaca dengan aturan pasti di laptop, tidak pernah dikirim ke AI.
 
+## Laptop tanpa GPU kuat
+
+| Laptop | Yang terjadi |
+|---|---|
+| GPU dengan VRAM 4 GB ke atas | Otak lokal memakai ±2,9 GB VRAM dan menjawab dalam ±0,3 detik |
+| Tanpa GPU, RAM 16 GB | Levian pindah sendiri ke prosesor: ±1,4 detik per kalimat, RAM ±4,5 GB, muat pertama ±16 detik (diukur dengan 4 inti Intel laptop kelas gaming; prosesor lebih lama akan lebih lambat) |
+| Lebih kecil dari itu | Tanpa otak lokal, pengenal cepat tetap mengenali perintah umum. AI luar bisa dipasang di Setelan dengan kunci sendiri |
+
 ## Cara kerja
 
 1. **Pengenal cepat** (e5-small dan TF-IDF, di prosesor) mengenali perintah dalam hitungan milidetik.
@@ -48,7 +56,8 @@ Hasil pengukuran dan cara mengulanginya ada di [docs/HASIL_UJI.md](docs/HASIL_UJ
 ## Privasi
 
 - Mode **Privat** (bawaan) tidak membuka satu pun sambungan ke AI luar.
-- Mode Otomatis dan Haiku mengirim kalimat yang sudah disamarkan: nama orang, mata kuliah, proyek, dan file diganti kode. Email, NIM, nomor HP, kunci API, dan tautan bertoken membuat kiriman dibatalkan.
+- Mode Otomatis dan AI luar (Haiku atau Gemini, dengan kuncimu sendiri) mengirim kalimat yang sudah disamarkan: nama orang, mata kuliah, proyek, dan file diganti kode. Email, NIM, nomor HP, kunci API, dan tautan bertoken membuat kiriman dibatalkan.
+- Di paket gratis Gemini, Google boleh memakai kirimanmu untuk mengembangkan produknya. Isi file tidak pernah dikirim ke sana.
 - Isi persis setiap kiriman bisa dibaca di **Setelan → Yang dikirim hari ini**.
 - Kunci API disimpan di Windows Credential Manager.
 - Hanya `levian/privacy/` yang boleh menyentuh jaringan, dan ada uji yang menjaganya.

@@ -2,9 +2,13 @@ import { api, h, ikon, panggil, galatKotak } from './core.js';
 
 const OTAK = [
   ['privat', 'Privat', 'Semua dikerjakan di laptop. Tidak ada yang keluar.'],
-  ['otomatis', 'Otomatis', 'Dicoba di laptop dulu; kalau tidak paham, kalimat yang sudah disamarkan dikirim ke Haiku.'],
-  ['haiku', 'Haiku', 'Kalimat yang tidak langsung dikenali dikirim ke Haiku setelah disamarkan. Berbayar.'],
+  ['otomatis', 'Otomatis', 'Dicoba di laptop dulu; kalau tidak paham, kalimat yang sudah disamarkan dikirim ke AI luar.'],
+  ['luar', 'AI luar', 'Kalimat yang tidak langsung dikenali dikirim ke AI luar setelah disamarkan. Untuk laptop yang tidak kuat menjalankan model.'],
 ];
+const LUAR = {
+  haiku: ['Haiku', 'Berbayar. Anthropic tidak memakai kirimanmu untuk melatih model.', 'claude_console'],
+  gemini: ['Gemini', 'Ada paket gratis, tetapi Google boleh membaca dan memakai kirimanmu di paket itu untuk mengembangkan produknya.', 'google_ai_studio'],
+};
 const usd = (n) => `US$${Number(n ?? 0).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`;
 const ukuran = (mb) => (mb >= 1024 ? `${(mb / 1024).toLocaleString('id-ID', { maximumFractionDigits: 1 })} GB` : `${Math.round(mb)} MB`);
 const jamKirim = (at) => {
@@ -53,7 +57,7 @@ export function settings(akar) {
     return [r, h('label', { class: 'pilihan' }, r, h('span', {}, h('strong', { text: judul }), h('small', { text: akibat })))];
   });
 
-  const butuhKunci = h('p', { class: 'redup', text: 'Otomatis dan Haiku bisa dipilih setelah kunci Haiku diisi di bawah.' });
+  const butuhKunci = h('p', { class: 'redup', text: 'Otomatis dan AI luar bisa dipilih setelah kuncinya diisi di bawah.' });
 
   const model = h('div', { class: 'blok' });
   let kunciModel = '';
@@ -92,6 +96,11 @@ export function settings(akar) {
     model.replaceChildren(nama, ...isi);
   }
 
+  const penyedia = Object.entries(LUAR).map(([nilai, [judul, akibat]]) => {
+    const r = h('input', { type: 'radio', name: 'penyedia', value: nilai, onchange: () => { hasilTes.replaceChildren(); simpan(null, { cloud: nilai }); } });
+    return [r, h('label', { class: 'pilihan' }, r, h('span', {}, h('strong', { text: judul }), h('small', { text: akibat })))];
+  });
+  const labelKunci = h('label', { for: 'kunci' });
   const kunci = h('input', { type: 'password', id: 'kunci', name: 'kunci', autocomplete: 'off', spellcheck: 'false' });
   const hasilTes = h('p', { class: 'hasil-tes', role: 'status' });
   const simpanKunci = h('button', { type: 'submit', class: 'tombol', text: 'Simpan' });
@@ -99,13 +108,13 @@ export function settings(akar) {
   tes.addEventListener('click', () => {
     hasilTes.replaceChildren('Mengetes…');
     jalankan(tes, async () => {
-      const r = await api('POST', '/api/settings/haiku-test').catch((err) => { hasilTes.replaceChildren(); throw err; });
+      const r = await api('POST', '/api/settings/cloud-test').catch((err) => { hasilTes.replaceChildren(); throw err; });
       hasilTes.className = `hasil-tes ${r.ok ? 'ok' : 'buruk'}`;
       hasilTes.replaceChildren(ikon(r.ok ? 'centang' : 'silang'), h('span', { text: r.message }));
     });
   });
   const hapusKunci = tombolHapus('Hapus', 'Hapus kunci dari laptop?', 'Ya, hapus', (b) => jalankan(b, async () => {
-    await api('DELETE', '/api/settings/haiku-key');
+    await api('DELETE', `/api/settings/keys/${data.cloud.chosen}`);
     hasilTes.replaceChildren();
   }, 'Kunci dihapus.'));
   const formKunci = h('form', { class: 'baris', onsubmit: (e) => {
@@ -113,7 +122,7 @@ export function settings(akar) {
     const nilai = kunci.value.trim();
     if (!nilai) { kunci.focus(); return; }
     jalankan(simpanKunci, async () => {
-      await api('PUT', '/api/settings/haiku-key', { key: nilai });
+      await api('PUT', `/api/settings/keys/${data.cloud.chosen}`, { key: nilai });
       kunci.value = '';
       hasilTes.replaceChildren();
     }, 'Kunci tersimpan.');
@@ -167,17 +176,19 @@ export function settings(akar) {
   }
 
   const bagian = (id, judul, ...isi) => h('section', { id, 'aria-labelledby': `${id}-judul` }, h('h2', { id: `${id}-judul`, text: judul }), ...isi);
-  const tautan = [['otak', 'Otak'], ['model', 'Model di laptop'], ['haiku', 'Kunci Haiku'], ['umum', 'Umum'], ['rutinitas', 'Rutinitas'], ['kiriman', 'Yang dikirim']];
+  const tautan = [['otak', 'Otak'], ['model', 'Model di laptop'], ['luar', 'AI luar'], ['umum', 'Umum'], ['rutinitas', 'Rutinitas'], ['kiriman', 'Yang dikirim']];
 
   const isi = h('div', { class: 'setelan-isi' },
     bagian('otak', 'Otak', h('fieldset', {}, h('legend', { class: 'sr', text: 'Pilih otak' }), radio.map(([, l]) => l)), butuhKunci),
     bagian('model', 'Model di laptop', model),
-    bagian('haiku', 'Kunci Haiku',
-      h('label', { for: 'kunci', text: 'Kunci API' }),
+    bagian('luar', 'AI luar',
+      h('p', { class: 'redup', text: 'Tidak wajib. Sebelum membuka atau mencatat sesuatu dari jawaban AI luar, Levian bertanya dulu.' }),
+      h('fieldset', {}, h('legend', { class: 'sr', text: 'Pilih penyedia' }), penyedia.map(([, l]) => l)),
+      labelKunci,
       formKunci,
       hasilTes,
       h('p', { class: 'redup' }, 'Disimpan di Windows Credential Manager. ',
-        h('button', { type: 'button', class: 'tombol polos sebaris', onclick: () => panggil('open_link', 'claude_console') }, 'Ambil kunci', ikon('keluar'))),
+        h('button', { type: 'button', class: 'tombol polos sebaris', onclick: () => panggil('open_link', LUAR[data.cloud.chosen][2]) }, 'Ambil kunci', ikon('keluar'))),
       h('label', { for: 'batas', text: 'Batas biaya per bulan (US$)' }),
       h('div', { class: 'baris' }, batas),
       pakai, pakaiTeks),
@@ -220,16 +231,18 @@ export function settings(akar) {
     isi.hidden = false;
     for (const [r] of radio) {
       r.checked = r.value === data.brain_mode;
-      r.disabled = r.value !== 'privat' && !data.haiku.has_key && !r.checked;  // keluar dari Privat butuh langkah sadar: memasang kunci
+      r.disabled = r.value !== 'privat' && !data.cloud.has_key && !r.checked;  // keluar dari Privat butuh langkah sadar: memasang kunci
     }
-    butuhKunci.hidden = data.haiku.has_key;
+    butuhKunci.hidden = data.cloud.has_key;
+    for (const [r] of penyedia) r.checked = r.value === data.cloud.chosen;
+    labelKunci.textContent = `Kunci API ${LUAR[data.cloud.chosen][0]}`;
     gambarModel(data.model);
-    const { has_key: ada, month_usd: bulan, limit_usd: maks } = data.haiku;
+    const { has_key: ada, month_usd: bulan, limit_usd: maks } = data.cloud;
     kunci.placeholder = ada ? 'Tersimpan. Isi untuk ganti.' : 'Tempel kunci di sini…';
     tes.hidden = hapusKunci.hidden = !ada;
     isiNilai(batas, maks);
     pakai.value = maks > 0 ? Math.min(1, bulan / maks) : 0;
-    pakaiTeks.textContent = `Terpakai bulan ini ${usd(bulan)} dari ${usd(maks)}.${maks > 0 && bulan >= maks ? ' Batas tercapai, Haiku berhenti dulu.' : ''}`;
+    pakaiTeks.textContent = `Terpakai bulan ini ${usd(bulan)} dari ${usd(maks)}.${data.cloud.chosen === 'gemini' ? ' Dihitung dengan harga berbayar; di paket gratis kamu tidak ditagih.' : ''}${maks > 0 && bulan >= maks ? ' Batas tercapai, AI luar berhenti dulu.' : ''}`;
     isiNilai(nama, data.name);
     isiNilai(lms, data.lms_url);
     otomatis.checked = data.autostart;

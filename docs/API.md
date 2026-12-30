@@ -16,14 +16,14 @@ Halaman: `/?view=panel|bar|card|settings`. Shell memanggil `window.levian.refres
 | `POST /api/tasks/{id}/done` | `{ok}` |
 | `GET /api/card` | `{card: null \| {id,title,body,urgent}}` |
 | `POST /api/card/{id}/dismiss` | `{ok}` |
-| `GET /api/settings` | `{brain_mode:"privat"\|"otomatis"\|"haiku", haiku:{has_key, month_usd, limit_usd}, model:{id,label,size_mb,state,percent,error}, autostart, panel, hotkey, hotkey_ok, name, retention_days, lms_url}` |
-| `PUT /api/settings` | sebagian dari: `brain_mode, limit_usd, autostart, panel, name, lms_url` |
-| `PUT /api/settings/haiku-key` `{key}` · `DELETE` | `{has_key}` |
-| `POST /api/settings/haiku-test` | `{ok, message}` |
+| `GET /api/settings` | `{brain_mode:"privat"\|"otomatis"\|"luar", cloud:{chosen:"haiku"\|"gemini", has_key, month_usd, limit_usd}, model:{id,label,size_mb,state,percent,error}, autostart, panel, hotkey, hotkey_ok, name, retention_days, lms_url}` |
+| `PUT /api/settings` | sebagian dari: `brain_mode, cloud, limit_usd, autostart, panel, name, lms_url` |
+| `PUT /api/settings/keys/{haiku\|gemini}` `{key}` · `DELETE` | `{has_key}` |
+| `POST /api/settings/cloud-test` | `{ok, message}` |
 | `POST /api/model/download` · `POST /api/model/cancel` · `DELETE /api/model` | `{state}` |
 | `GET /api/routines` | `{routines:[{id, label, opens}]}` yang diajarkan lewat bar |
 | `DELETE /api/routines/{id}` | `{ok}` |
 | `GET /api/outbox` | `{entries:[{id, at, purpose, body, usd}]}` isi persis setiap kiriman hari ini |
 | `DELETE /api/outbox` | `{deleted}` |
 
-`Reply`: `{id, status:"selesai"|"gagal"|"konfirmasi"|"pilih"|"ditolak", message, details:[str], options:[{label,token}], confirm:null|{label,token}, source:"lokal"|"otak"|"haiku"|"klik", ms, can_correct}`
+`Reply`: `{id, status:"selesai"|"gagal"|"konfirmasi"|"pilih"|"ditolak", message, details:[str], options:[{label,token}], confirm:null|{label,token}, source:"lokal"|"otak"|"haiku"|"gemini"|"klik", ms, can_correct}`

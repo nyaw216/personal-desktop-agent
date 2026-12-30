@@ -1,6 +1,6 @@
 """Kontrak bersama: daftar aksi, tebakan router/otak, dan perintah yang sudah dipastikan isinya.
 
-Semua mesin (pengenal lokal, model lokal, Haiku) mengeluarkan bentuk yang sama: aksi + target + waktu.
+Semua mesin (pengenal lokal, model lokal, AI luar) mengeluarkan bentuk yang sama: aksi + target + waktu.
 Target dan waktu masih berupa kata-kata user; `router.resolve` yang mencocokkannya ke benda nyata.
 """
 
@@ -71,7 +71,7 @@ class Guess:
     target: str = ""
     time: str = ""
     confidence: float = 1.0
-    source: Literal["lokal", "otak", "haiku", "klik"] = "lokal"
+    source: Literal["lokal", "otak", "haiku", "gemini", "klik"] = "lokal"
 
 
 @dataclass(frozen=True)

@@ -19,7 +19,8 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from levian import config, routines
 from levian.actions import work
 from levian.privacy.gateway import Blocked, Label, Piece, Unavailable
-from levian.runtime import _SERVICE, _USER, Runtime, read_key
+from levian.privacy.providers import ALL as PROVIDERS
+from levian.runtime import _SERVICES, _USER, Runtime, read_key
 
 log = logging.getLogger("levian")
 mimetypes.add_type("text/javascript", ".js")  # registry Windows kadang mengisinya text/plain, lalu modulnya ditolak
@@ -48,11 +49,12 @@ class ReplyId(_Body):
 
 
 class Key(_Body):
-    key: Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^sk-ant-[\w-]{20,200}$")]
+    key: Annotated[str, StringConstraints(strip_whitespace=True, min_length=20, max_length=220)]
 
 
 class Changes(_Body):
-    brain_mode: Literal["privat", "otomatis", "haiku"] | None = None
+    brain_mode: Literal["privat", "otomatis", "luar"] | None = None
+    cloud: Literal["haiku", "gemini"] | None = None
     limit_usd: Annotated[float, Field(ge=0, le=50)] | None = None
     autostart: bool | None = None
     panel: bool | None = None
@@ -62,6 +64,10 @@ class Changes(_Body):
 
 def _error(status: int, code: str, reason: str, action: str) -> JSONResponse:
     return JSONResponse({"code": code, "friendly_reason": reason, "suggested_action": action}, status, headers=_HEADERS)
+
+
+def _bad_key() -> JSONResponse:
+    return _error(422, "KUNCI", "Kuncinya tidak sesuai bentuknya.", "Salin lagi utuh dari halaman kuncinya.")
 
 
 def create_app(token: str, port: int, runtime: Runtime) -> FastAPI:
@@ -99,8 +105,8 @@ def create_app(token: str, port: int, runtime: Runtime) -> FastAPI:
     @app.exception_handler(RequestValidationError)
     async def invalid(request: Request, error: RequestValidationError) -> JSONResponse:
         # Isi yang dikirim tidak diulang di jawaban atau log: bisa jadi kunci yang salah ketik.
-        if request.url.path.endswith("haiku-key"):
-            return _error(422, "KUNCI", "Kuncinya tidak sesuai bentuknya.", "Salin lagi dari Claude Console, diawali sk-ant-.")
+        if request.url.path.startswith("/api/settings/keys/"):
+            return _bad_key()
         return _error(422, "ISIAN", "Isiannya tidak sesuai.", "Periksa lagi, lalu coba simpan.")
 
     @app.get("/api/home")
@@ -156,7 +162,7 @@ def create_app(token: str, port: int, runtime: Runtime) -> FastAPI:
 
     def settings_view() -> dict[str, Any]:
         s, b = runtime.settings, runtime.brain
-        return {"brain_mode": s["brain_mode"], "haiku": {"has_key": bool(read_key()), "month_usd": round(runtime.gateway.month_usd(), 4), "limit_usd": s["limit_usd"]},
+        return {"brain_mode": s["brain_mode"], "cloud": {"chosen": runtime.gateway.provider.id, "has_key": bool(read_key(runtime.gateway.provider.id)), "month_usd": round(runtime.gateway.month_usd(), 4), "limit_usd": s["limit_usd"]},
                 "model": {"id": b.model.id, "label": b.model.label, "size_mb": b.model.size_mb, "state": b.state, "percent": b.percent, "error": b.error},
                 "autostart": autostart.enabled(), "panel": s["panel"], "hotkey": runtime.hotkey, "hotkey_ok": runtime.hotkey_ok, "name": s["name"],
                 "retention_days": config.RETENTION_DAYS, "lms_url": s["sites"].get("lms", "")}
@@ -184,18 +190,20 @@ def create_app(token: str, port: int, runtime: Runtime) -> FastAPI:
         runtime.on_change()
         return settings_view()
 
-    @app.put("/api/settings/haiku-key")
-    def save_key(body: Key) -> dict[str, Any]:
-        keyring.set_password(_SERVICE, _USER, body.key)
+    @app.put("/api/settings/keys/{provider}")
+    def save_key(provider: Literal["haiku", "gemini"], body: Key) -> Any:
+        if not re.fullmatch(PROVIDERS[provider].key_pattern, body.key):
+            return _bad_key()
+        keyring.set_password(_SERVICES[provider], _USER, body.key)
         return {"has_key": True}
 
-    @app.delete("/api/settings/haiku-key")
-    def drop_key() -> dict[str, Any]:
-        if read_key():
-            keyring.delete_password(_SERVICE, _USER)
+    @app.delete("/api/settings/keys/{provider}")
+    def drop_key(provider: Literal["haiku", "gemini"]) -> dict[str, Any]:
+        if read_key(provider):
+            keyring.delete_password(_SERVICES[provider], _USER)
         return {"has_key": False}
 
-    @app.post("/api/settings/haiku-test")
+    @app.post("/api/settings/cloud-test")
     def test_key() -> dict[str, Any]:
         try:
             runtime.gateway.send("tes kunci", [Piece(Label.HIJAU, "Balas dengan satu kata: siap")])

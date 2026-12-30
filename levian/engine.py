@@ -18,10 +18,13 @@ from levian.brain.local import LocalBrain, LocalUnavailable
 from levian.contracts import ACTIONS, LABELS, Command, Guess, Item, Question
 from levian.privacy import red
 from levian.privacy.gateway import Blocked, Gateway, Unavailable
+from levian.privacy.providers import ALL as PROVIDERS
 from levian.router.classifier import Router, isian
 from levian.router.resolve import THRESHOLD, resolve
 
 log = logging.getLogger("levian")
+# AI luar belum terbukti salah jalannya di bawah 2% (docs/HASIL_UJI.md), jadi selain membaca, ia menunggu satu klik.
+_READS = frozenset({"cek_tugas", "cek_laptop", "status_git", "cari_file"})
 _HI = r"hai+|halo+|hallo|hello|hei|hey|hi|oi|yo|eh|oke?|(?:selamat )?(?:pagi|siang|sore|malam)"
 MAX_TEXT = 500
 _TOKEN_LIFE = 300
@@ -266,7 +269,8 @@ class Engine:
     def _think(self, text: str) -> Guess | None:
         """Otak AI untuk kalimat yang tidak dikenali. Urutannya mengikuti pilihan user, dan Privat tidak pernah keluar."""
         mode = self.ctx.settings["brain_mode"]
-        order = {"privat": ("otak",), "otomatis": ("otak", "haiku"), "haiku": ("haiku", "otak")}[mode]
+        outside = self.gateway.provider.id
+        order = {"privat": ("otak",), "otomatis": ("otak", outside), "luar": (outside, "otak")}.get(mode, ("otak",))
         for source in order:
             for _ in range(2 if source == "otak" else 1):
                 try:
@@ -280,6 +284,8 @@ class Engine:
 
     def _act_on(self, found: Command | Question, text: str, started: float, guess: Guess) -> dict[str, Any]:
         if isinstance(found, Command):
+            if guess.source in PROVIDERS and ACTIONS[found.action].permission == "hijau" and found.action not in _READS:
+                return self._reply("pilih", "Maksudmu ini?", options=self._offer([(self._label(found), found)], text), text=text, started=started, source=guess.source)
             return self._execute(found, text, started, approved=False)
         if found.options:
             twin = len(found.options) > 1 and all(len(c.items) == 1 and c.items[0].kind != "mode" for c in found.options)

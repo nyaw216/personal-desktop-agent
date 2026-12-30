@@ -7,7 +7,7 @@ const STATUS = {
   pilih: ['Pilih salah satu', 'daftar'],
   ditolak: ['Tidak dijalankan', 'lewati'],
 };
-const SUMBER = { lokal: 'di laptop', otak: 'di laptop', klik: 'di laptop', haiku: 'lewat Haiku' };
+const SUMBER = { lokal: 'di laptop', otak: 'di laptop', klik: 'di laptop', haiku: 'lewat Haiku', gemini: 'lewat Gemini' };
 
 // Alur satu perintah, dipakai panel dan bar. `keluaran` adalah wilayah aria-live yang tetap ada.
 export function buatPerintah({ input, keluaran, wadah, onUbah }) {

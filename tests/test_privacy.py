@@ -4,10 +4,11 @@ import json
 import re
 from pathlib import Path
 
+import httpx
 import pytest
 
 from levian.contracts import Catalog, Entry
-from levian.privacy import egress, gateway, red
+from levian.privacy import egress, gateway, providers, red
 from levian.privacy.gateway import Blocked, Gateway, Label, Piece
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -43,8 +44,10 @@ LEAKS = [
 class Wire:
     """Pengganti sambungan ke luar. Mencatat persis byte yang akan dikirim."""
     def __init__(self): self.sent = []
-    def __call__(self, body: bytes, key: str):
+    def __call__(self, body: bytes, key: str, to):
         self.sent.append(body.decode())
+        if to.id == "gemini":
+            return {"candidates": [{"content": {"parts": [{"text": '{"aksi":"tanya","target":"","waktu":""}'}]}, "finishReason": "STOP"}], "usageMetadata": {"promptTokenCount": 100, "candidatesTokenCount": 10}}
         return {"content": [{"type": "text", "text": '{"aksi":"tanya","target":"","waktu":""}'}], "usage": {"input_tokens": 100, "output_tokens": 10}, "stop_reason": "end_turn"}
 
 
@@ -57,7 +60,12 @@ def wire(monkeypatch):
 
 @pytest.fixture
 def gate(tmp_path):
-    return Gateway(tmp_path / "db.sqlite", private=lambda: False, limit_usd=lambda: 3.0, key=lambda: "kunci-uji")
+    return Gateway(tmp_path / "db.sqlite", private=lambda: False, limit_usd=lambda: 3.0, key=lambda _: "kunci-uji")
+
+
+@pytest.fixture
+def google(tmp_path):
+    return Gateway(tmp_path / "db.sqlite", private=lambda: False, limit_usd=lambda: 3.0, key=lambda _: "kunci-uji", chosen=lambda: "gemini")
 
 
 def test_fixture_is_fifty():
@@ -73,6 +81,26 @@ def test_personal_data_never_reaches_the_wire(gate, wire, text, secret):
     assert secret.lower() not in "".join(wire.sent).lower()
 
 
+@pytest.mark.parametrize("text,secret", LEAKS)
+def test_the_second_provider_is_behind_the_same_gate(google, wire, text, secret):
+    try:
+        google.understand(text, CATALOG)
+    except Blocked:
+        pass
+    assert secret.lower() not in "".join(wire.sent).lower()
+
+
+def test_file_contents_never_go_where_they_may_be_trained_on(google, wire):
+    with pytest.raises(Blocked, match="tidak pernah"):
+        google.send("ringkas", [Piece(Label.KUNING_TUA, "isi halaman materi")], consent=True)
+    assert wire.sent == []
+
+
+def test_second_provider_answers_and_is_counted(google, wire):
+    assert google.understand("lanjut nlp", CATALOG)["aksi"] == "tanya"
+    assert "MATKUL_1" in wire.sent[0] and google.month_usd() > 0
+
+
 def test_masked_sentence_still_carries_the_request(gate, wire):
     """Penyamaran yang membuang seluruh kalimat juga aman, tetapi tidak berguna."""
     gate.understand("lanjut tubes nlp bareng Raka", CATALOG)
@@ -81,7 +109,7 @@ def test_masked_sentence_still_carries_the_request(gate, wire):
 
 
 def test_answer_is_unmasked_locally(gate, monkeypatch):
-    def answer(body, key):
+    def answer(body, key, to):
         code = re.findall(r"MATKUL_\d", json.loads(body)["messages"][-1]["content"])[-1]
         return {"content": [{"type": "text", "text": json.dumps({"aksi": "buka_proyek", "target": code, "waktu": ""})}], "usage": {"input_tokens": 1, "output_tokens": 1}, "stop_reason": "end_turn"}
     monkeypatch.setattr(egress, "post_ai", answer)
@@ -118,14 +146,14 @@ def test_green_label_cannot_smuggle_red_content(gate, wire):
 
 
 def test_private_mode_blocks_before_the_wire(tmp_path, wire):
-    gate = Gateway(tmp_path / "db.sqlite", private=lambda: True, limit_usd=lambda: 3.0, key=lambda: "kunci-uji")
+    gate = Gateway(tmp_path / "db.sqlite", private=lambda: True, limit_usd=lambda: 3.0, key=lambda _: "kunci-uji")
     with pytest.raises(Blocked):
         gate.understand("lanjut nlp", CATALOG)
     assert wire.sent == []
 
 
 def test_budget_blocks_before_the_wire(tmp_path, wire):
-    gate = Gateway(tmp_path / "db.sqlite", private=lambda: False, limit_usd=lambda: 0.0, key=lambda: "kunci-uji")
+    gate = Gateway(tmp_path / "db.sqlite", private=lambda: False, limit_usd=lambda: 0.0, key=lambda _: "kunci-uji")
     with pytest.raises(Blocked):
         gate.understand("lanjut nlp", CATALOG)
     assert wire.sent == []
@@ -139,7 +167,7 @@ def test_outbox_shows_exactly_what_was_sent(gate, wire):
 
 def test_failed_send_is_still_listed(gate, monkeypatch):
     """Permintaan yang gagal di tengah jalan mungkin sudah sampai, jadi tetap harus terlihat."""
-    def boom(body, key): raise OSError("putus")
+    def boom(body, key, to): raise OSError("putus")
     monkeypatch.setattr(egress, "post_ai", boom)
     with pytest.raises(gateway.Unavailable):
         gate.understand("lanjut nlp", CATALOG)
@@ -148,8 +176,8 @@ def test_failed_send_is_still_listed(gate, monkeypatch):
 
 def test_key_never_lands_in_database_or_error(tmp_path, monkeypatch):
     key = "sk-ant-api03-RAHASIAUJI"
-    gate = Gateway(tmp_path / "db.sqlite", private=lambda: False, limit_usd=lambda: 3.0, key=lambda: key)
-    def boom(body, k): raise OSError(f"gagal dengan {k}")
+    gate = Gateway(tmp_path / "db.sqlite", private=lambda: False, limit_usd=lambda: 3.0, key=lambda _: key)
+    def boom(body, k, to): raise OSError(f"gagal dengan {k}")
     monkeypatch.setattr(egress, "post_ai", boom)
     with pytest.raises(gateway.Unavailable) as error:
         gate.understand("lanjut nlp", CATALOG)
@@ -168,7 +196,8 @@ def test_ordinary_sentences_are_not_red(text):
 
 
 def test_only_known_hosts_and_no_redirects():
-    assert egress.AI_URL.startswith("https://api.anthropic.com/")
+    assert {httpx.URL(p.url).host for p in providers.ALL.values()} == {"api.anthropic.com", "generativelanguage.googleapis.com"}
+    assert all(p.url.startswith("https://") and "key" not in httpx.URL(p.url).params for p in providers.ALL.values())
     with pytest.raises(ValueError):
         egress.loopback(8080, "http://evil.example/", {})
     with pytest.raises(ValueError):

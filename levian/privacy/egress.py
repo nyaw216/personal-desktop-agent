@@ -12,7 +12,8 @@ from typing import Any
 
 import httpx
 
-AI_URL = "https://api.anthropic.com/v1/messages"
+from levian.privacy.providers import Provider
+
 _MODEL_HOSTS = ("huggingface.co", ".hf.co", ".huggingface.co", "github.com", ".githubusercontent.com")
 
 
@@ -23,10 +24,10 @@ class Refused(OSError):
         self.status = status
 
 
-def post_ai(body: bytes, key: str) -> dict[str, Any]:
+def post_ai(body: bytes, key: str, to: Provider) -> dict[str, Any]:
     """Hanya dipanggil `gateway`. Tanpa pengalihan dan tanpa proksi dari lingkungan."""
     with httpx.Client(timeout=httpx.Timeout(8, connect=4), follow_redirects=False, trust_env=False) as client:
-        reply = client.post(AI_URL, content=body, headers={"x-api-key": key, "anthropic-version": "2026-10-21", "content-type": "application/json"})
+        reply = client.post(to.url, content=body, headers={to.key_header: key, "content-type": "application/json", **dict(to.headers)})
     if reply.status_code != 200:
         raise Refused(reply.status_code)
     return reply.json()
