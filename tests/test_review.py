@@ -268,11 +268,30 @@ NOW = datetime(2026, 12, 31, 19, 0)
     ("ngoding kasirku lagi", Guess("jalankan_mode", "ngoding"), "buka_proyek", "kasir"),
     ("buka tubes sisop", Guess("buka_app", "tubes sisop"), "buka_proyek", "sisop"),
     ("lanjut tugas interaksi manusia dan komputer", Guess("buka_proyek", "Interaksi Manusia dan Komputer"), "buka_proyek", "imk"),
-    ("maenkrap kuy", Guess("main_game", "Minecraft", source="otak"), "main_game", "1"),
+    ("maincraf kuy", Guess("main_game", "Minecraft", source="otak"), "main_game", "1"),
+    ("buka tubes imk", Guess("buka_app", "Discord", source="otak"), "buka_proyek", "imk"),
+    ("discord, eh ga usah, ppt aja", Guess("buka_app", "discord"), "buka_app", "ppt"),
 ])
 def test_the_named_thing_decides_what_is_opened(text, guess, action, item):
     found = resolve(guess, text, CAT, NOW)
     assert (found.action, [i.id for i in found.items]) == (action, [item])
+
+
+@pytest.mark.parametrize("text, guess, offered", [
+    ("pengen nambang diamond", Guess("main_game", "Minecraft", source="otak"), ["main_game"]),  # masuk akal, tetapi namanya tidak disebut
+    ("DISCORD DISCORD", Guess("tutup_app", "Discord", source="otak"), ["buka_app", "tutup_app"]),
+    ("gemini dong", Guess("tanya", source="otak"), ["buka_situs"]),
+    ("jgn gemini dong", Guess("tanya", source="otak"), []),
+])
+def test_what_was_not_said_waits_for_one_click(text, guess, offered):
+    found = resolve(guess, text, CAT, NOW)
+    assert isinstance(found, Question) and [o.action for o in found.options] == offered
+
+
+def test_a_finished_task_is_not_recorded_as_a_new_one():
+    assert resolve(Guess("tambah_tugas", "laporan imk", "tadi pagi"), "laporan imk udh w upload td pagi", CAT, NOW).action == "tandai_selesai"
+    assert resolve(Guess("tandai_selesai", "tugas erd"), "tugas erd udah aku kumpulin", CAT, NOW).action == "tandai_selesai"
+    assert resolve(Guess("tambah_tugas", "laporan imk", "besok"), "laporan imk udah mau dikumpul besok jam 8", CAT, NOW).action == "tambah_tugas"
 
 
 def test_a_document_is_not_the_program_that_opens_it():

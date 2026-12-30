@@ -223,13 +223,19 @@ class Runtime:
         items.sort(key=lambda i: i["level"] != "mendesak")
         chips = [{"label": "Main", "text": "mau main"}, {"label": "Ngoding", "text": "mau ngoding"}]
         if recent := self._recent_course():
-            chips.insert(0, {"label": f"Lanjut {recent}", "text": f"lanjut {recent}"})
+            chips.insert(0, {"label": f"Lanjut {self._short(recent)}", "text": f"lanjut {recent}"})
         if self.memory.last_session(self.ctx.boot):
             chips.append({"label": "Seperti kemarin", "text": "seperti kemarin"})
         state = self.brain.state
         label = {"siap": "Otak lokal siap", "mati": "Otak lokal istirahat", "belum_ada": "Otak lokal belum diunduh (opsional)", "mengunduh": f"Mengunduh otak lokal {self.brain.percent}%"}[state]
         return {"greeting": greeting(now, self.settings["name"]), "date_text": f"{_DAYS[now.weekday()]}, {now.day} {_MONTHS[now.month - 1]}", "items": items[:3],
                 "empty_text": "Tidak ada yang mendesak.", "chips": chips[:4], "private": self.ctx.private(), "brain": {"state": state, "label": label}, "first_run": self.settings["first_run"]}
+
+    def _short(self, course: str) -> str:
+        """Sebutan pendek mata kuliah, supaya tombolnya tidak terpotong."""
+        entry = next((e for e in self.ctx.catalog.matkul if e.id == course), None)
+        short = min((a for a in entry.aliases if len(a) > 1), key=len, default=course) if entry and len(course) > 14 else course
+        return short.upper() if len(short) <= 4 else short
 
     def _recent_course(self) -> str | None:
         """Mata kuliah yang foldernya paling baru disentuh, dihitung sekali per jam."""

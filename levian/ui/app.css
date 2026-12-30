@@ -91,6 +91,7 @@ input { caret-color: var(--bara); }
 .balasan[data-status="gagal"] .balasan-sumber, .balasan[data-status="konfirmasi"] .balasan-sumber { color: var(--teks); }
 .rincian { margin-top: var(--j2); border-top: 1px solid var(--garis); padding-top: var(--j2); }
 .rincian li { padding: 2px 0; font-variant-numeric: tabular-nums; }
+.balasan[data-status="konfirmasi"] .rincian li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .opsi { display: grid; gap: var(--j1); margin-top: var(--j2); padding: 2px; }
 .opsi-tombol { width: 100%; justify-content: flex-start; font-weight: 400; overflow-wrap: anywhere; }
 .aksi { display: flex; flex-wrap: wrap; align-items: center; gap: var(--j2); margin-top: var(--j2); }

@@ -129,18 +129,24 @@ def resolve(guess: Guess, text: str, catalog: Catalog, now: datetime) -> Command
     if action == "tidak_bisa":
         return Question("Itu belum bisa kulakukan. Aku bisa buka app, game, dan situs, lanjut tugas, catat tenggat, mengingatkan, cari file, dan cek laptop.", refused=True)
     if action not in ACTIONS:
-        return Question("Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya.")
-    if action not in _ISI_BEBAS and _LARANG.search(text):
+        return _tawarkan(text, catalog, guess.source)
+    if action in _BUKA:
+        text, guess = _ralat(text, guess, catalog)
+    if action in ("tambah_tugas", "status_git") and _SUDAH.search(text):
+        action, guess = "tandai_selesai", replace(guess, action="tandai_selesai", target=guess.target or text)
+    if action not in _ISI_BEBAS and _LARANG.search(text) and not (action == "tandai_selesai" and _SUDAH.search(text)):
         return Question("Oke, tidak kujalankan apa-apa.", refused=True)
     if action not in _ISI_BEBAS | {"tandai_selesai", "buka_file", "cari_file"} and _HAPUS.search(text):
         return Question("Menghapus belum bisa kulakukan.", refused=True)
-    if action == "tandai_selesai" and _SETOR.search(text):
+    if action == "tandai_selesai" and _SETOR.search(text) and not re.search(r"\b(?:udah|udh|uda|dah|sudah|sdh|telah|tadi|barusan)\b", text, re.I):
         return Question("Mengumpulkan tugas harus kamu sendiri. Setelah terkumpul, bilang saja \"sudah kukumpul\" dan kutandai selesai.", refused=True)
     if action in _BUKA and re.search(_LEWAT_BROWSER, text, re.I) and match(re.sub(_LEWAT_BROWSER, " ", text, flags=re.I), _pool(catalog, "situs")):
         text = re.sub(_LEWAT_BROWSER, " ", text, flags=re.I)  # "gemini di browser": browsernya cara membuka, bukan app kedua
         guess = replace(guess, target=re.sub(_LEWAT_BROWSER, " ", guess.target, flags=re.I))
     guess = _luruskan(guess, text, catalog)
     hasil = _isi(guess, guess.action, text, catalog, now)
+    if isinstance(hasil, Command) and hasil.action in _BUKA | {"tutup_app"}:
+        hasil = _pastikan(hasil, text, catalog)
     if guess.source == "lokal" and guess.confidence < THRESHOLD and isinstance(hasil, Command):
         return Question("Aku belum yakin. Maksudmu ini?", (hasil,))
     return hasil
@@ -160,12 +166,72 @@ def _satu(text: str, catalog: Catalog, *jenis: str) -> tuple[str, Entry] | None:
     return next(iter(isi.values())) if len(isi) == 1 else None
 
 
+_AKSI = {"app": "buka_app", "situs": "buka_situs", "game": "main_game", "matkul": "buka_proyek", "proyek": "buka_proyek"}
+_SUDAH = re.compile(r"\b(?:udah|udh|uda|dah|sudah|sdh|telah)\s+(?:(?!mau|hampir|harus|waktu|dekat|deket)\w+\s+)?(?:ku|di|ke)?(?:upload|kumpul|submit|setor|kirim|kelar|beres|selesai|ya\b)", re.I)
+_SAJA = re.compile(r"\b(?:aja|ajah|aj|saja)\b", re.I)
+_MENUTUP = re.compile(r"\b(?:di|ke)?(?:tut+u?p|ttp|close|klos|mati|kill|exit|keluar|quit|stop|udah|sudah|bungkus|bubar|singkir|end|hilang|ilang|cabut|kelar|selesai|berhenti|brenti|off|beres|minggir|usir|diem|diam)", re.I)
+
+
+def _disebut(text: str, item: Entry) -> bool:
+    """Apakah nama itu benar ada di kalimat, walau salah ketik parah ("yutub") atau disingkat ("vsc")."""
+    if match(text, [("app", item)]):
+        return True
+    kata = [t for t, _, _ in tokens(text) if t not in PENGISI | UMUM]
+    calon = kata + [a + b for a, b in zip(kata, kata[1:])]
+    for alias in {item.label.lower(), *(a.lower() for a in item.aliases)}:
+        bagian = _KATA.findall(alias)
+        rapat = "".join(bagian)
+        for k in calon:
+            if len(bagian) > 1 and k == "".join(b[0] for b in bagian):
+                return True
+            if len(k) >= 3 and k[0] == rapat[0] and (SequenceMatcher(None, k, rapat).ratio() >= 0.65 or len(k) * 3 >= len(rapat) and _urut(k, rapat)):
+                return True
+    return False
+
+
+def _urut(pendek: str, panjang: str) -> bool:
+    sisa = iter(panjang)
+    return all(huruf in sisa for huruf in pendek)
+
+
+def _ralat(text: str, guess: Guess, catalog: Catalog) -> tuple[str, Guess]:
+    """"buka spotify, eh ga usah, claude aja": yang setelah ralat yang berlaku."""
+    batal = [m for m in _LARANG.finditer(text) if not m[0].lower().startswith("j")]
+    sisa = text[batal[-1].end():] if batal else ""
+    if _SAJA.search(sisa) and match(sisa, _pool(catalog, *_AKSI)):
+        return sisa, replace(guess, target="")
+    return text, guess
+
+
+def _pastikan(cmd: Command, text: str, catalog: Catalog) -> Command | Question:
+    """Yang akan dibuka atau ditutup harus disebut di kalimatnya. Tebakan yang tidak disebut menunggu satu klik."""
+    if cmd.action == "tutup_app" and not _MENUTUP.search(text):
+        return Question("Mau dibuka atau ditutup?", (Command("buka_app", cmd.items, source=cmd.source), cmd))
+    if cmd.source == "lokal":
+        return cmd
+    isi = {(k, e.id): e for k in _AKSI for e in catalog.of(k)}
+    asing = [i for i in cmd.items if (i.kind, i.id) in isi and not _disebut(text, isi[i.kind, i.id])]
+    if not asing:
+        return cmd
+    if cmd.action in _BUKA and (benda := _satu(text, catalog, *_AKSI)):
+        return Command(_AKSI[benda[0]], (_item(*benda),), source=cmd.source)
+    return Question("Maksudmu ini?", (cmd,))
+
+
+def _tawarkan(text: str, catalog: Catalog, source: str) -> Question:
+    """Tidak jelas mau apa, tetapi bendanya disebut: tawarkan membukanya, daripada hanya bertanya balik."""
+    benda = {(k, e.id): (k, e) for k in _AKSI for e in catalog.of(k) if source != "lokal" and _disebut(text, e)}
+    if 1 <= len(benda) <= 3 and not _LARANG.search(text):
+        return Question("Aku belum yakin. Maksudmu ini?", tuple(Command(_AKSI[k], (_item(k, e),), source=source) for k, e in benda.values()))
+    return Question("Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya.")
+
+
 def _luruskan(guess: Guess, text: str, catalog: Catalog) -> Guess:
     """Aksi yang jenis bendanya tidak cocok dipindahkan ke aksi untuk benda itu. Hanya antar aksi yang membuka."""
     action, sumber = guess.action, guess.target.strip() or text
     if action == "jalankan_mode" and (benda := _satu(text, catalog, "game", "matkul", "proyek")):
         return replace(guess, action="main_game" if benda[0] == "game" else "buka_proyek", target=benda[1].label)  # "ngoding kasirku" menyebut proyeknya
-    if action == "status_git" and (benda := _satu(text, catalog, "situs")):
+    if action == "status_git" and re.search(r"\brepo", text, re.I) and (benda := _satu(text, catalog, "situs")):
         return replace(guess, action="buka_situs", target=benda[1].label)
     if action in _BUKA:
         kuliah = _satu(text, catalog, "matkul")
