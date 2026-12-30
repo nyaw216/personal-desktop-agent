@@ -126,7 +126,9 @@ def list_tasks(ctx: Context, cmd: Command) -> Outcome:
     late = [t for t in rows if datetime.fromisoformat(t["due"]) < now]
     soon = [t for t in rows if t not in late and datetime.fromisoformat(t["due"]) - now <= timedelta(days=3)]
     head = f"{len(late)} tugas{scope} sudah lewat tenggat." if late else f"{len(soon)} tugas{scope} dalam 3 hari ini." if soon else f"Tidak ada yang mendesak, {len(rows)} tugas{scope} masih jauh."
-    return Outcome(head, tuple(f"{t['title']}: {when(datetime.fromisoformat(t['due']), now)}" for t in rows[:8]))
+    quiz = any(re.search(r"\b(kuis|quiz|ujian|uts|uas)\b", t["title"], re.IGNORECASE) for t in soon)
+    layout = (("Siapkan layar kuis", Command("jalankan_mode", (Item("mode", "kuis", "kuis"),), source="klik")),) if quiz else ()
+    return Outcome(head, tuple(f"{t['title']}: {when(datetime.fromisoformat(t['due']), now)}" for t in rows[:8]), layout)
 
 
 def _course_in(ctx: Context, text: str) -> Item | None:

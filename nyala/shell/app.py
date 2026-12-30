@@ -169,11 +169,12 @@ class Shell:
                 card = self.create("card", frameless=True, easy_drag=False, on_top=True, focus=False, resizable=False, hidden=True)
                 card.events.loaded.wait(10)
             handle = self.handle("card")
-            _, top, right, _ = native.work_area()
+            _, top, right, bottom = native.work_area()
             s = native.scale(handle)
             playing = self.runtime.gaming()
+            edge = top + int(20 * s) if playing else bottom - int((SIZES["card"][1] + 20) * s)  # di luar game tidak menutupi panel
             native.ghost(handle, click_through=playing)
-            native.place(handle, right - int((SIZES["card"][0] + 20) * s), top + int(20 * s), *SIZES["card"], topmost=True)
+            native.place(handle, right - int((SIZES["card"][0] + 20) * s), edge, *SIZES["card"], topmost=True)
             native.u32.ShowWindow(handle, 8)  # tampil tanpa mengambil fokus dari game
         self._tell("card", "refresh")
         if playing:

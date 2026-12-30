@@ -16,7 +16,7 @@ import numpy as np
 from nyala.contracts import ACTIONS, MODES, Catalog, Guess
 
 from . import timeparse
-from .resolve import THRESHOLD, match
+from .resolve import PENGISI, SAMBUNG, THRESHOLD, match, tokens
 
 __all__ = ["Router", "THRESHOLD"]
 
@@ -167,6 +167,8 @@ class Router:
         # Nama mode persis, termasuk tombol di panel, tidak perlu ditebak. Kata benda tunggal seperti "kuis" tetap ditebak.
         if (m := _MODE.fullmatch(text.lower())) and text.lower() not in _RANCU:
             return Guess("jalankan_mode", m[1], "", 1.0, "lokal")
+        if pasti := buka_pasti(text, catalog):
+            return pasti
         p, ambang = self.proba(text, catalog)
         i = int(p.argmax())
         action, q = self.labels[i], float(p[i])
@@ -174,6 +176,27 @@ class Router:
         yakin = THRESHOLD * q / ambang if q < ambang else THRESHOLD + (1 - THRESHOLD) * (q - ambang) / (1 - ambang or 1)
         target, waktu = isian(action, text, catalog)
         return Guess(action, target, waktu, min(yakin, 1.0), "lokal")
+
+
+_BUKA = re.compile(r"(?:(?:tolong|tlg|pls|please|coba|eh|bro)\s+)*(?:buka|bukain|bukakan|open|jalanin|jalankan|nyalain|launch)\s+(?:(?:app|aplikasi|game)\s+)?", re.I)
+_AKSI = {"app": "buka_app", "game": "main_game", "situs": "buka_situs", "matkul": "buka_proyek", "proyek": "buka_proyek"}
+
+
+def buka_pasti(text: str, catalog: Catalog) -> Guess | None:
+    """"Buka" yang langsung diikuti satu nama yang dikenal sudah pasti artinya. Nama yang diikuti kata lain ("buka excel anggaran") tetap ditebak."""
+    if not (m := _BUKA.match(text)):
+        return None
+    hasil = match(text, [(k, e) for k in _JENIS for e in catalog.of(k)])
+    if not hasil or hasil[0][0] != m.end() or len(hasil[0][2]) != 1:
+        return None
+    lanjutan = next((t for t in tokens(text) if t[1] >= hasil[0][1]), None)
+    if lanjutan and lanjutan[0] not in PENGISI | SAMBUNG:
+        return None
+    if len(hasil) > 1 and lanjutan and lanjutan[0] not in SAMBUNG:
+        text = text[:hasil[0][1]]  # nama kedua ada di kalimat berikutnya, bukan bagian dari daftar
+    jenis = hasil[0][2][0][0]
+    target = isian(_AKSI[jenis], text, catalog)[0]
+    return Guess(_AKSI[jenis], target, "", 1.0, "lokal")
 
 
 _RANCU = {"kuis", "quiz", "kuliah", "belajar", "presentasi", "present", "sidang", "kemarin", "bersih"}

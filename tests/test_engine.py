@@ -221,3 +221,11 @@ def test_games_open_through_numeric_id_only(ctx, nothing_real):
     with pytest.raises(ValueError):
         launch.play(ctx, Command("main_game", (Item("game", "1; calc", "Palsu"),)))
     assert nothing_real == []
+
+
+def test_upcoming_quiz_offers_the_quiz_layout(ctx):
+    from datetime import timedelta
+
+    ctx.memory.add_task("kuis basdat", "", ctx.now() + timedelta(days=1))
+    out = work.list_tasks(ctx, Command("cek_tugas"))
+    assert [label for label, _ in out.options] == ["Siapkan layar kuis"]

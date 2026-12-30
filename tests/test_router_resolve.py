@@ -93,3 +93,14 @@ def test_exact_name_beats_a_name_that_only_differs_by_punctuation():
     apps = [("app", Entry("a", "Notepad++")), ("app", Entry("b", "Notepad"))]
     assert [e.id for _, e in match("buka notepad dong", apps)[0][2]] == ["b"]
     assert [e.id for _, e in match("buka notepad++", apps)[0][2]] == ["a"]
+
+
+def test_open_followed_by_a_known_name_is_certain_unless_more_words_follow():
+    from nyala.contracts import Catalog, Entry
+    from nyala.router.classifier import buka_pasti
+
+    catalog = Catalog(app=[Entry("d", "DiskPulse"), Entry("x", "Excel"), Entry("s", "Spotify")])
+    assert buka_pasti("buka diskpulse dong aku mau bersihin storage", catalog).target == "diskpulse"
+    assert buka_pasti("buka spotify sama excel", catalog).target == "spotify, excel"
+    assert buka_pasti("buka excel anggaran himpunan", catalog) is None
+    assert buka_pasti("excel mahal ya", catalog) is None

@@ -78,6 +78,8 @@ class Runtime:
         aliases = self.settings["course_aliases"]
         self.ctx.catalog.matkul, self.ctx.courses = study.courses(study.courses_root(self.settings["courses_root"]), aliases)
         self.ctx.catalog.proyek, self.ctx.projects = study.projects()
+        same = {e.id.lower() for e in self.ctx.catalog.matkul} | {e.label.lower() for e in self.ctx.catalog.matkul}
+        self.ctx.catalog.proyek = [e for e in self.ctx.catalog.proyek if e.label.lower() not in same]  # folder kuliah yang pernah dibuka di editor
         self.ctx.games = apps.games()
         self.ctx.catalog.game = apps.game_entries(self.ctx.games)
         self.ctx.catalog.situs = [Entry(k, k.upper() if len(k) < 4 else k.capitalize()) for k in self.settings["sites"]]
