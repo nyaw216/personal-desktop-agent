@@ -65,7 +65,7 @@ button:disabled { cursor: default; opacity: .55; }
 .tombol.sebaris { min-height: 32px; color: var(--bara); }
 .tombol-ikon { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border: 0; border-radius: var(--r-kecil); background: none; color: var(--redup); }
 .tombol-ikon:hover:enabled { background: var(--muka-2); color: var(--teks); }
-input[type="text"], input[type="password"], input[type="number"] { min-height: 36px; padding: var(--j1) var(--j3); border: 1px solid var(--garis-kuat); border-radius: var(--r-kecil); background: var(--muka); min-width: 0; }
+input[type="text"], input[type="password"], input[type="number"], input[type="url"] { min-height: 36px; padding: var(--j1) var(--j3); border: 1px solid var(--garis-kuat); border-radius: var(--r-kecil); background: var(--muka); min-width: 0; }
 input::placeholder { color: var(--redup); }
 input { caret-color: var(--bara); }
 
@@ -184,7 +184,7 @@ fieldset { border: 0; display: grid; gap: var(--j2); }
 .pilihan small { font-size: 13px; color: var(--redup); }
 .blok { display: grid; gap: var(--j2); justify-items: start; }
 .baris { display: flex; flex-wrap: wrap; gap: var(--j2); align-items: center; }
-.baris > input[type="password"] { flex: 1 1 200px; }
+.baris > input[type="password"], .baris > input[type="url"] { flex: 1 1 200px; }
 #nama { width: min(260px, 100%); }
 #batas { width: 120px; }
 label[for] { font-weight: 600; margin-top: var(--j2); }

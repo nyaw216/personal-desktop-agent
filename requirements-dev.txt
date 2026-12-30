@@ -1,0 +1,5 @@
+-r requirements.txt
+pytest==9.2.0
+pytest-xdist==3.9.0
+scikit-learn==1.10.0
+pyinstaller==6.22.3

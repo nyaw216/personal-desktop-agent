@@ -123,6 +123,7 @@ export function settings(akar) {
   const pakaiTeks = h('p', { class: 'redup angka' });
 
   const nama = h('input', { type: 'text', id: 'nama', name: 'nama', maxlength: '40', autocomplete: 'off', onchange: () => simpan(null, { name: nama.value.trim() }) });
+  const lms = h('input', { type: 'url', id: 'lms', name: 'lms', maxlength: '300', autocomplete: 'off', spellcheck: 'false', placeholder: 'https://…', onchange: () => simpan(null, { lms_url: lms.value.trim() }) });
   const otomatis = h('input', { type: 'checkbox', role: 'switch', onchange: () => simpan(otomatis, { autostart: otomatis.checked }) });
   const desktop = h('input', { type: 'checkbox', role: 'switch', onchange: () => simpan(desktop, { panel: desktop.checked }) });
   const sakelar = (el, judul, ket) => h('label', { class: 'pilihan' }, el, h('span', {}, h('strong', { text: judul }), h('small', { text: ket })));
@@ -166,6 +167,9 @@ export function settings(akar) {
     bagian('umum', 'Umum',
       h('label', { for: 'nama', text: 'Nama panggilan' }),
       h('div', { class: 'baris' }, nama),
+      h('label', { for: 'lms', text: 'Alamat LMS' }),
+      h('div', { class: 'baris' }, lms),
+      h('p', { class: 'redup', text: 'Dibuka di browser saat mode nugas, ngoding, dan kuis. NYALA tidak membaca isinya.' }),
       sakelar(otomatis, 'Nyala otomatis', 'NYALA ikut jalan saat kamu masuk Windows.'),
       sakelar(desktop, 'Panel di desktop', 'Panel kecil menempel di atas wallpaper.'),
       pintasan, simpanan),
@@ -205,6 +209,7 @@ export function settings(akar) {
     pakai.value = maks > 0 ? Math.min(1, bulan / maks) : 0;
     pakaiTeks.textContent = `Terpakai bulan ini ${usd(bulan)} dari ${usd(maks)}.${maks > 0 && bulan >= maks ? ' Batas tercapai, Haiku berhenti dulu.' : ''}`;
     isiNilai(nama, data.name);
+    isiNilai(lms, data.lms_url);
     otomatis.checked = data.autostart;
     desktop.checked = data.panel;
     pintasan.replaceChildren(

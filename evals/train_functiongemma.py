@@ -72,7 +72,7 @@ def latih(dasar: Path, rows: list[dict], epoch: int, nilai: list[dict] | None, m
     torch.manual_seed(0)
     acak = random.Random(0)
     tok = AutoTokenizer.from_pretrained(dasar)
-    model = AutoModelForCausalLM.from_pretrained(dasar, dtype=torch.float32, attn_implementation="eager").to(ALAT)
+    model = AutoModelForCausalLM.from_pretrained(dasar, dtype=torch.float32, attn_implementation="sdpa").to(ALAT)
     akhir = tok.convert_tokens_to_ids("<end_of_turn>")
     contoh = []
     for r in rows:
@@ -94,7 +94,10 @@ def latih(dasar: Path, rows: list[dict], epoch: int, nilai: list[dict] | None, m
             lab = torch.tensor([b + [-100] * (n - len(b)) for _, b in batch], device=ALAT)
             mask = torch.tensor([[1] * len(a) + [0] * (n - len(a)) for a, _ in batch], device=ALAT)
             with torch.autocast(ALAT, dtype=torch.bfloat16):
-                loss = model(input_ids=ids, attention_mask=mask, labels=lab, use_cache=False).loss
+                # logit hanya di posisi jawaban: seluruh kosakata 262 ribu di tiap posisi tidak muat di 8 GB
+                h = model.model(input_ids=ids, attention_mask=mask, use_cache=False).last_hidden_state[:, :-1]
+                pakai = lab[:, 1:] != -100
+                loss = torch.nn.functional.cross_entropy(model.lm_head(h[pakai]).float(), lab[:, 1:][pakai])
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
             opt.step()
@@ -102,20 +105,22 @@ def latih(dasar: Path, rows: list[dict], epoch: int, nilai: list[dict] | None, m
             opt.zero_grad()
             total += loss.item() * len(batch)
         ket = f"epoch {e + 1}/{epoch} loss={total / len(contoh):.4f} t={time.time() - mulai:.0f}s"
-        if nilai:
+        if nilai and e + 1 in (6, 9, 12):
             model.eval()
             hasil = [keluaran(model, tok, r["text"]) for r in nilai]
             akurasi = sum(d["aksi"] == r["action"] for (d, _), r in zip(hasil, nilai)) / len(nilai)
             riwayat.append((akurasi, e + 1, hasil))
             ket += f" akurasi_validasi={akurasi:.3f}"
         print(ket, flush=True)
-        if time.time() - mulai > BATAS_DETIK * (0.55 if nilai else 1):
+        if time.time() - mulai > BATAS_DETIK * (0.65 if nilai else 1) and (riwayat or not nilai):
             break
     return model.eval(), tok, riwayat
 
 
 def main() -> None:
     mulai = time.time()
+    if ALAT == "cuda":
+        torch.cuda.set_per_process_memory_fraction(0.8)  # lebih baik gagal daripada meluber ke RAM
     models = Path(sys.argv[1]) if len(sys.argv) > 1 else MODELS
     rows = [json.loads(b) for b in DATA.read_text(encoding="utf-8").splitlines()]
     asli = [r for r in rows if not r.get("aug")]
@@ -123,7 +128,7 @@ def main() -> None:
     nilai = asli[:150]
     sisih = {r["text"] for r in nilai}
     sisa = [r for r in rows if r.get("of", r["text"]) not in sisih]
-    _, _, riwayat = latih(models / "functiongemma", sisa, 14, nilai, mulai)
+    _, _, riwayat = latih(models / "functiongemma", sisa, 12, nilai, mulai)
     akurasi, epoch, hasil = max(riwayat, key=lambda x: x[:2])
 
     def salah(t: float) -> float:

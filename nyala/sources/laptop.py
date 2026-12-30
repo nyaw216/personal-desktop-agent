@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import ctypes
 import shutil
+import struct
+import time
 from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import Any
@@ -72,27 +74,43 @@ def zone_temperature() -> float | None:
         return None
 
 
-def read(seconds: float = 0.6) -> State:
-    before = {}
-    for p in psutil.process_iter(["name"]):
-        try:
-            before[p] = sum(p.cpu_times()[:2])
-        except psutil.Error:
-            continue
-    cpu = psutil.cpu_percent(seconds)
+def _snapshot() -> dict[int, tuple[str, float, float]]:
+    """{pid: (nama, detik CPU, GB RAM pribadi)} untuk semua proses dalam satu panggilan, seperti Task Manager."""
+    size = ctypes.c_ulong(1 << 20)
+    while True:
+        buffer = ctypes.create_string_buffer(size.value)
+        status = ctypes.windll.ntdll.NtQuerySystemInformation(5, buffer, size, ctypes.byref(size))
+        if status & 0xFFFFFFFF != 0xC0000004:  # buffer kurang besar
+            break
+        size.value += 1 << 16
+    if status:
+        return {}
+    found, at = {}, 0
+    while True:
+        step, _, private = struct.unpack_from("<IIq", buffer, at)
+        user, kernel, length = struct.unpack_from("<qqH", buffer, at + 0x28)
+        name_at, _, pid = struct.unpack_from("<QqQ", buffer, at + 0x40)
+        if pid:  # nol adalah waktu menganggur
+            found[pid] = ((ctypes.string_at(name_at, length).decode("utf-16-le", "replace") if name_at else ""), (user + kernel) / 1e7, private / 2**30)
+        if not step:
+            return found
+        at += step
+
+
+def read(seconds: float = 0.4) -> State:
+    before, started = _snapshot(), time.perf_counter()
+    psutil.cpu_percent(None)
+    zone, card = zone_temperature(), gpu()  # membaca sensor sekaligus mengisi waktu ukur
+    time.sleep(max(0.0, seconds - (time.perf_counter() - started)))
+    cpu, after = psutil.cpu_percent(None), _snapshot()
+    elapsed = (time.perf_counter() - started) * (psutil.cpu_count() or 1)
     ram, busy = defaultdict(float), defaultdict(float)
-    cores = psutil.cpu_count() or 1
-    for p, start in before.items():
-        try:
-            raw = p.info["name"] or ""
-            if raw.lower() in ("system idle process", ""):
-                continue
+    for pid, (raw, used, private) in after.items():
+        if raw:
             name = _NAMES.get(raw.lower(), raw.removesuffix(".exe"))
-            busy[name] += max(0.0, sum(p.cpu_times()[:2]) - start) / seconds / cores * 100
-            info = p.memory_info()
-            ram[name] += getattr(info, "private", info.rss) / 2**30
-        except psutil.Error:
-            continue
+            ram[name] += private
+            if pid in before:
+                busy[name] += max(0.0, used - before[pid][1]) / elapsed * 100
     memory, disk, battery = psutil.virtual_memory(), shutil.disk_usage("C:\\"), psutil.sensors_battery()
 
     def top(values: dict[str, float], least: float) -> list[tuple[str, float]]:
@@ -100,7 +118,7 @@ def read(seconds: float = 0.6) -> State:
 
     return State(cpu, memory.percent, memory.available / 2**30, disk.free / 2**30, 100 * disk.used / disk.total,
                  battery.power_plugged if battery else None, int(battery.percent) if battery else None,
-                 zone_temperature(), hogs=top(ram, 0.3), busy=top(busy, 5), **gpu())
+                 zone, hogs=top(ram, 0.3), busy=top(busy, 5), **card)
 
 
 def diagnose(s: State) -> tuple[str, list[str], str | None]:

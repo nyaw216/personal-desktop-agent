@@ -2,7 +2,7 @@
 
 Semua `/api/*` wajib header `X-Nyala-Token`. Mutasi wajib `Content-Type: application/json`. Galat: `{code, friendly_reason, suggested_action}`.
 
-Jembatan: `window.pywebview.api.get_session_config()` → `{token, version}`; `.hide()` menutup bar/kartu; `.open_view(name)` membuka `settings`; `.open_link(name)` untuk `claude_console` atau `model_license`.
+Jembatan: `window.pywebview.api.get_session_config()` → `{token, version}`; `.hide()` menutup bar, kartu, atau setelan; `.resize(tinggi)` menyesuaikan tinggi bar (64–560); `.open_view(name)` membuka `settings`; `.open_link(name)` untuk `claude_console` atau `model_license`.
 Halaman: `/?view=panel|bar|card|settings`. Shell memanggil `window.nyala.refresh()` (data berubah) dan `window.nyala.focus()` (bar dibuka).
 
 | Route | Isi |
@@ -16,8 +16,8 @@ Halaman: `/?view=panel|bar|card|settings`. Shell memanggil `window.nyala.refresh
 | `POST /api/tasks/{id}/done` | `{ok}` |
 | `GET /api/card` | `{card: null \| {id,title,body,urgent}}` |
 | `POST /api/card/{id}/dismiss` | `{ok}` |
-| `GET /api/settings` | `{brain_mode:"privat"\|"otomatis"\|"haiku", haiku:{has_key, month_usd, limit_usd}, model:{id,label,size_mb,state,percent}, autostart, panel, hotkey, hotkey_ok, name, retention_days}` |
-| `PUT /api/settings` | sebagian dari: `brain_mode, limit_usd, autostart, panel, name` |
+| `GET /api/settings` | `{brain_mode:"privat"\|"otomatis"\|"haiku", haiku:{has_key, month_usd, limit_usd}, model:{id,label,size_mb,state,percent,error}, autostart, panel, hotkey, hotkey_ok, name, retention_days, lms_url}` |
+| `PUT /api/settings` | sebagian dari: `brain_mode, limit_usd, autostart, panel, name, lms_url` |
 | `PUT /api/settings/haiku-key` `{key}` · `DELETE` | `{has_key}` |
 | `POST /api/settings/haiku-test` | `{ok, message}` |
 | `POST /api/model/download` · `POST /api/model/cancel` · `DELETE /api/model` | `{state}` |
