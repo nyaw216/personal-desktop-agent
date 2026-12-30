@@ -1,8 +1,8 @@
 import pytest
 
-from nyala import routines
-from nyala.actions import launch
-from nyala.contracts import Entry, Guess
+from levian import routines
+from levian.actions import launch
+from levian.contracts import Entry, Guess
 from tests.test_engine import SURE, UNSURE, engine
 
 
@@ -16,56 +16,56 @@ def steps(ctx):
 
 
 def test_new_activity_is_shown_first_saved_on_click_then_runs(ctx, nothing_real, everything_opens):
-    nyala = engine(ctx, Guess("tanya", confidence=UNSURE))
-    asked = nyala.command("kalau aku mau nonton anime buka discord sama spotify")
+    levian = engine(ctx, Guess("tanya", confidence=UNSURE))
+    asked = levian.command("kalau aku mau nonton anime buka discord sama spotify")
     assert asked["status"] == "konfirmasi" and asked["details"] == ["Discord", "Spotify"]
     assert steps(ctx) == [] and nothing_real == []
-    nyala.choose(asked["confirm"]["token"])
+    levian.choose(asked["confirm"]["token"])
     assert steps(ctx) == [["Discord", "Spotify"]] and nothing_real == []
-    done = nyala.command("Aku mau nonton anime dong")
+    done = levian.command("Aku mau nonton anime dong")
     assert done["status"] == "selesai" and "Discord" in done["message"] and len(nothing_real) == 2
 
 
 def test_step_is_added_to_a_command_that_already_works(ctx, nothing_real, everything_opens):
-    nyala = engine(ctx, Guess("buka_app", "discord", confidence=SURE))
-    asked = nyala.command("sekarang kalau aku minta buka discord buka spotify juga ya")
+    levian = engine(ctx, Guess("buka_app", "discord", confidence=SURE))
+    asked = levian.command("sekarang kalau aku minta buka discord buka spotify juga ya")
     assert asked["status"] == "konfirmasi" and asked["details"] == ["Spotify"] and nothing_real == []
-    nyala.choose(asked["confirm"]["token"])
-    assert nyala.command("rutinitasku")["details"] == ["buka discord: juga Spotify"]
-    reply = nyala.command("bukain discord")
+    levian.choose(asked["confirm"]["token"])
+    assert levian.command("rutinitasku")["details"] == ["buka discord: juga Spotify"]
+    reply = levian.command("bukain discord")
     assert reply["status"] == "selesai" and "Discord" in reply["message"] and "Spotify" in reply["message"] and len(nothing_real) == 2
 
 
 def test_added_step_still_runs_when_the_usual_part_fails_and_the_failure_is_told(ctx, nothing_real, everything_opens):
-    nyala = engine(ctx, Guess("jalankan_mode", "kemarin", confidence=SURE))
-    nyala.choose(nyala.command("sekarang kalau aku minta lanjut yang kemarin buka spotify juga")["confirm"]["token"])
-    reply = nyala.command("lanjut yang kemarin")
+    levian = engine(ctx, Guess("jalankan_mode", "kemarin", confidence=SURE))
+    levian.choose(levian.command("sekarang kalau aku minta lanjut yang kemarin buka spotify juga")["confirm"]["token"])
+    reply = levian.command("lanjut yang kemarin")
     assert reply["status"] == "gagal" and "Belum ada catatan" in reply["message"] and "Spotify" in reply["message"] and len(nothing_real) == 1
 
 
 def test_unknown_activity_offers_to_learn_and_runs_right_away(ctx, nothing_real, everything_opens):
-    nyala = engine(ctx, Guess("tanya", confidence=UNSURE))
-    assert "belum tahu" in nyala.command("aku mau lakuin rekaman podcast")["message"]
-    asked = nyala.command("discord, spotify")
+    levian = engine(ctx, Guess("tanya", confidence=UNSURE))
+    assert "belum tahu" in levian.command("aku mau lakuin rekaman podcast")["message"]
+    asked = levian.command("discord, spotify")
     assert asked["status"] == "konfirmasi" and "rekaman podcast" in asked["message"]
-    assert nyala.choose(asked["confirm"]["token"])["status"] == "selesai" and len(nothing_real) == 2
+    assert levian.choose(asked["confirm"]["token"])["status"] == "selesai" and len(nothing_real) == 2
 
 
 def test_misheard_app_is_named_and_the_lesson_continues(ctx):
-    nyala = engine(ctx, Guess("tanya", confidence=UNSURE))
-    nyala.command("aku mau rekaman podcast")
-    assert "obs" in nyala.command("discord, obs")["message"]
-    assert nyala.command("discord")["details"] == ["Discord"]
+    levian = engine(ctx, Guess("tanya", confidence=UNSURE))
+    levian.command("aku mau rekaman podcast")
+    assert "obs" in levian.command("discord, obs")["message"]
+    assert levian.command("discord")["details"] == ["Discord"]
 
 
 def test_juga_adds_while_a_new_lesson_replaces(ctx):
-    nyala = engine(ctx, Guess("tanya", confidence=UNSURE))
+    levian = engine(ctx, Guess("tanya", confidence=UNSURE))
     for text in ("kalau aku mau santai buka discord", "kalau aku mau santai buka spotify juga"):
-        nyala.choose(nyala.command(text)["confirm"]["token"])
+        levian.choose(levian.command(text)["confirm"]["token"])
     assert steps(ctx) == [["Discord", "Spotify"]]
-    nyala.choose(nyala.command("kalau aku mau santai buka steam")["confirm"]["token"])
+    levian.choose(levian.command("kalau aku mau santai buka steam")["confirm"]["token"])
     assert steps(ctx) == [["Steam"]]
-    assert "kulupakan" in nyala.command("lupain santai")["message"] and steps(ctx) == []
+    assert "kulupakan" in levian.command("lupain santai")["message"] and steps(ctx) == []
 
 
 @pytest.mark.parametrize("text", ["kalau aku mau santai tutup discord", "kalau aku mau beres hapus file lama", "kalau bisa buka discord dong", "buka discord"])
@@ -75,27 +75,27 @@ def test_only_opening_can_be_taught(ctx, text):
 
 
 def test_command_with_its_own_meaning_cannot_be_hijacked(ctx):
-    nyala = engine(ctx, Guess("tutup_app", "discord", confidence=SURE))
-    reply = nyala.command("kalau aku minta tutup discord buka spotify")
+    levian = engine(ctx, Guess("tutup_app", "discord", confidence=SURE))
+    reply = levian.command("kalau aku minta tutup discord buka spotify")
     assert reply["status"] == "ditolak" and reply["confirm"] is None
 
 
 def test_unknown_app_is_named_and_site_address_is_accepted(ctx):
-    nyala = engine(ctx, Guess("tanya", confidence=UNSURE))
-    assert "photoshop" in nyala.command("kalau aku mau desain buka photoshop")["message"]
-    nyala.choose(nyala.command("kalau aku mau streaming buka netflix.com")["confirm"]["token"])
+    levian = engine(ctx, Guess("tanya", confidence=UNSURE))
+    assert "photoshop" in levian.command("kalau aku mau desain buka photoshop")["message"]
+    levian.choose(levian.command("kalau aku mau streaming buka netflix.com")["confirm"]["token"])
     assert ctx.settings["sites"]["netflix.com"] == "https://netflix.com"
 
 
 def test_cancelled_lesson_is_not_saved(ctx):
-    nyala = engine(ctx, Guess("tanya", confidence=UNSURE))
-    token = nyala.command("kalau aku mau santai buka discord")["confirm"]["token"]
-    nyala.cancel(token)
-    assert nyala.choose(token)["status"] == "ditolak" and steps(ctx) == []
+    levian = engine(ctx, Guess("tanya", confidence=UNSURE))
+    token = levian.command("kalau aku mau santai buka discord")["confirm"]["token"]
+    levian.cancel(token)
+    assert levian.choose(token)["status"] == "ditolak" and steps(ctx) == []
 
 
 def test_ambiguous_name_is_not_guessed():
-    from nyala.contracts import Catalog
+    from levian.contracts import Catalog
     catalog = Catalog(game=[Entry("w", "Hunter Wilds", ("hunter",)), Entry("r", "Hunter Rise", ("hunter",))])
     assert routines.read("kalau aku mau mabar bareng buka hunter", catalog).unknown == "hunter"
 

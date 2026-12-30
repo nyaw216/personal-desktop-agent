@@ -1,0 +1,214 @@
+"""Mencocokkan tebakan mesin dengan benda nyata di katalog. Ragu = bertanya, tidak menebak."""
+from __future__ import annotations
+
+import re
+from datetime import datetime
+from difflib import SequenceMatcher
+
+from levian.contracts import ACTIONS, Catalog, Command, Entry, Guess, Item, Question
+
+from . import timeparse
+
+# Dipilih lewat validasi silang di data latih (levian/router/train.py).
+THRESHOLD = 0.5
+
+MAKS_TOKEN = 120
+_KATA = re.compile(r"\w+(?:'\w+)?", re.UNICODE)
+SAMBUNG = {"sama", "sm", "ama", "dan", "and", "&", "+", ",", "plus", "serta", "n"}
+PENGISI = set("""aku gw gue saya ku dong donk deh ya yak nih ni sih lah kah aja ajah doang dulu dl bentar sebentar
+juga jg sekalian sekali yang yg itu ini tadi tolong tlg pls plis please bro min cuy bgt banget buka bukain open
+tutup close app aplikasi nya the mau pengen pgn lagi lg""".split())
+# Kata sehari-hari yang sendirian tidak pernah dianggap nama, walaupun ada folder atau app yang namanya mirip.
+UMUM = set("""tugas tugasku kuis ujian file file2 berkas dokumen gambar foto riset new baru test tes print lag proyek project
+kuliah kelas kampus catatan laptop komputer folder data kerja game main lagi mana apa""".split())
+_KERJA = {"buka", "bukain", "open", "tutup", "close", "matiin", "jalanin", "nyalain"}
+_LARANG = re.compile(r"\b(jangan(?!\s+(lupa|sampai|sampe|ampe))|ga\s?usah|gak\s?usah|nggak usah|ga\s?jadi|gak\s?jadi|batal(in|kan)?)\b", re.I)
+# Aksi yang kata "jangan"-nya bisa jadi bagian dari isi.
+_ISI_BEBAS = {"catat", "ingatkan", "tambah_tugas", "serahkan_ke_claude"}
+# Menghapus tidak pernah termasuk kemampuan Levian, apa pun tebakan mesinnya.
+_HAPUS = re.compile(r"\b(hapus(in)?|delete|uninstall|format)\b", re.I)
+_PENYAKIT = re.compile(r"\bgame|gaming|ngegame|mabar", re.I)
+
+
+def tokens(text: str) -> list[tuple[str, int, int]]:
+    """(kata huruf kecil, awal, akhir); koma dan & ikut jadi token karena menyambung nama app."""
+    pola = r"\w+(?:'\w+)?|[,&+]"
+    return [(m[0].lower(), m.start(), m.end()) for m in re.finditer(pola, text)][:MAKS_TOKEN]
+
+
+def _mirip(kata: str, alias: str) -> float:
+    """1.0 persis, <1 salah ketik yang masih wajar, 0 bukan."""
+    if kata == alias:
+        return 1.0
+    n = len(alias)
+    if n < 4 or not kata or kata[0] != alias[0] or abs(len(kata) - n) > 2 or kata in PENGISI:
+        return 0.0
+    r = SequenceMatcher(None, kata, alias).ratio()
+    return r * 0.99 if r >= (0.8 if n < 7 else 0.83) else 0.0
+
+
+def match(text: str, entries: list[tuple[str, Entry]]):
+    """Cari alias di dalam kalimat.
+
+    Hasil: daftar (awal, akhir, [(jenis, Entry), ...]) urut posisi. Lebih dari satu calon = ambigu.
+    """
+    tok = tokens(text)
+    calon = []  # (skor, panjang, i, j, jenis, entry)
+    for jenis, e in entries:
+        for alias in {e.label.lower(), *(a.lower() for a in e.aliases)}:
+            kata = _KATA.findall(alias)
+            if not kata:
+                continue
+            rapat = "".join(kata)
+            for n in {len(kata), 1}:
+                for i in range(len(tok) - n + 1):
+                    potong = "".join(t[0] for t in tok[i:i + n])
+                    skor = 0.0 if jenis != "mode" and potong in UMUM else _mirip(potong, rapat)
+                    if skor:
+                        calon.append((skor, len(rapat), i, i + n, jenis, e))
+    calon.sort(key=lambda c: (-c[0], -c[1], c[2]))
+    pakai: dict[tuple[int, int], tuple[float, list]] = {}
+    for skor, _, i, j, jenis, e in calon:
+        if (i, j) in pakai:
+            terbaik, isi = pakai[i, j]
+            if skor >= terbaik - 0.02 and all(x.id != e.id or k != jenis for k, x in isi):
+                isi.append((jenis, e))
+        elif not any(i < b and a < j for a, b in pakai):
+            pakai[i, j] = (skor, [(jenis, e)])
+
+    if not pakai:  # judul setengah: "monster hunter" cocok dengan awal beberapa alias
+        for n in (3, 2, 1):
+            for i in range(len(tok) - n + 1):
+                awal = [t[0] for t in tok[i:i + n]]
+                if len("".join(awal)) < 5 or UMUM.issuperset(awal):
+                    continue
+                kena = {(k, e.id): (k, e) for k, e in entries for a in e.aliases
+                        if _KATA.findall(a.lower())[:n] == awal and len(_KATA.findall(a)) > n}
+                if len(kena) > 1:
+                    return [(tok[i][1], tok[i + n - 1][2], list(kena.values()))]
+    return [(tok[i][1], tok[j - 1][2], _tepat(text, tok[i][1], tok[j - 1][2], isi)) for (i, j), (_, isi) in sorted(pakai.items())]
+
+
+def _tepat(text: str, awal: int, akhir: int, isi: list) -> list:
+    """Notepad dan Notepad++ sama setelah tanda bacanya hilang: menangkan yang namanya persis seperti yang ditulis."""
+    tertulis = re.match(r"\S*", text[akhir:])[0].rstrip("?!.,") if len(isi) > 1 else ""
+    persis = [x for x in isi if x[1].label.lower() == text[awal:akhir].lower() + tertulis]
+    return persis if len(isi) > 1 and len(persis) == 1 else isi
+
+
+def _asing(text: str, hasil) -> str | None:
+    """Nama tak dikenal yang disambung ke nama yang dikenal: "chrome sama photoshop", "buka photoshop dan chrome"."""
+    tok = [t[0] for t in tokens(text)]
+    kena = {k for k, (_, a, b) in enumerate(tokens(text)) for s, e, _ in hasil if a >= s and b <= e}
+    lewati = PENGISI | SAMBUNG
+    for k, kata in enumerate(tok):
+        if kata not in SAMBUNG:
+            continue
+        if k - 1 in kena and k + 1 < len(tok) and k + 1 not in kena and tok[k + 1] not in lewati:
+            # koma juga memisahkan anak kalimat ("exit zoom, udah kelar"): curigai hanya bila berbentuk daftar
+            if kata != "," or k + 2 == len(tok) or tok[k + 2] in SAMBUNG:
+                return tok[k + 1]
+        # sebelum nama hanya dicurigai bila diapit kata kerja: di posisi lain biasanya keluhan biasa
+        if k + 1 in kena and k >= 2 and tok[k - 2] in _KERJA and k - 1 not in kena and tok[k - 1] not in lewati:
+            return tok[k - 1]
+    return None
+
+
+def _pool(catalog: Catalog, *jenis: str) -> list[tuple[str, Entry]]:
+    return [(j, e) for j in jenis for e in catalog.of(j)]
+
+
+def _item(jenis: str, e: Entry) -> Item:
+    return Item(jenis, e.id, e.label)
+
+
+def resolve(guess: Guess, text: str, catalog: Catalog, now: datetime) -> Command | Question:
+    action = guess.action
+    if action == "tidak_bisa":
+        return Question("Itu belum bisa kulakukan.", refused=True)
+    if action not in ACTIONS:
+        return Question("Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya.")
+    if action not in _ISI_BEBAS and _LARANG.search(text):
+        return Question("Oke, tidak kujalankan apa-apa.")
+    if action not in _ISI_BEBAS | {"tandai_selesai", "buka_file", "cari_file"} and _HAPUS.search(text):
+        return Question("Menghapus belum bisa kulakukan.", refused=True)
+    hasil = _isi(guess, action, text, catalog, now)
+    if guess.source == "lokal" and guess.confidence < THRESHOLD and isinstance(hasil, Command):
+        return Question("Aku belum yakin. Maksudmu ini?", (hasil,))
+    return hasil
+
+
+def _isi(guess: Guess, action: str, text: str, catalog: Catalog, now: datetime) -> Command | Question:
+    spec = ACTIONS[action]
+    kirim = guess.source
+    target = guess.target.strip()
+
+    if action == "jalankan_mode":
+        pool = _pool(catalog, "mode")
+        hasil = match(target, pool) or match(text, pool)
+        mode = {e.id: _item(k, e) for _, _, isi in hasil for k, e in isi}
+        if len(mode) == 1:
+            return Command(action, tuple(mode.values()), source=kirim)
+        return Question("Mau mode apa?", tuple(Command(action, (i,), source=kirim) for i in mode.values()))
+
+    if action in ("buka_app", "main_game", "buka_situs", "tutup_app", "buka_proyek"):
+        jenis = {"tutup_app": ("app",), "buka_proyek": ("matkul", "proyek")}.get(action, ("app", "game", "situs"))
+        pool = _pool(catalog, *jenis)
+        sumber = target or text
+        if target:
+            for bagian in re.split(r",|&|\+|\b(?:sama|sm|ama|dan|and)\b", target):
+                if bagian.strip() and not match(bagian, pool):
+                    return Question(f"Aku ga nemu \"{bagian.strip()[:40]}\" di laptop ini.")
+        hasil = match(sumber, pool)
+        if not hasil:
+            if action == "main_game" and not target and _PENYAKIT.search(text):
+                return _isi(guess, "jalankan_mode", text, catalog, now)
+            return Question("Yang mana? Namanya ga ketemu di laptop ini.")
+        if x := _asing(text, match(text, pool)):
+            return Question(f"Aku ga nemu \"{x[:40]}\" di laptop ini.")
+
+        def jadikan(k: str) -> str:
+            if action in ("tutup_app", "buka_proyek"):
+                return action
+            return {"app": "buka_app", "game": "main_game", "situs": "buka_situs"}[k]
+
+        for _, _, isi in hasil:
+            if len(isi) > 1:
+                return Question("Yang mana?", tuple(Command(jadikan(k), (_item(k, e),), source=kirim) for k, e in isi))
+        items = tuple(dict.fromkeys(_item(*isi[0]) for _, _, isi in hasil))
+        aksi = {jadikan(i.kind) for i in items}
+        satu_saja = aksi & {"main_game", "buka_proyek"}
+        if len(aksi) > 1 or (satu_saja and len(items) > 1):
+            return Question("Satu-satu ya, yang mana dulu?", tuple(Command(jadikan(i.kind), (i,), source=kirim) for i in items))
+        return Command(aksi.pop(), items, source=kirim)
+
+    if action == "cek_tugas":
+        hasil = match(text, _pool(catalog, "matkul"))
+        items = tuple(dict.fromkeys(_item(*isi[0]) for _, _, isi in hasil if len(isi) == 1))
+        return Command(action, items, when=timeparse.parse(guess.time or text, now), source=kirim)
+
+    if spec.target == "tidak":
+        return Command(action, source=kirim)
+
+    if action == "serahkan_ke_claude":
+        target = target or text.strip()
+    if not any(k not in PENGISI for k in _KATA.findall(target.lower())):
+        return Question("Isinya apa?")
+    when = None
+    if spec.time == "wajib":
+        when = _waktu(guess.time, text, now, akhir_hari=action == "tambah_tugas")
+        if when is None or when <= now:
+            return Question("Kapan? Sebut jam atau tanggalnya.")
+    return Command(action, text=target, when=when, source=kirim)
+
+
+def _waktu(time: str, text: str, now: datetime, akhir_hari: bool) -> datetime | None:
+    try:
+        return datetime.fromisoformat(time.strip()).replace(tzinfo=None)  # otak boleh menjawab ISO
+    except ValueError:
+        pass
+    sumber = time if timeparse.parse(time, now) else text
+    hasil = timeparse.parse(sumber, now)
+    if hasil and akhir_hari and not timeparse.has_clock(sumber):
+        hasil = hasil.replace(hour=23, minute=59)
+    return hasil

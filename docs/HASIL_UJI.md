@@ -6,7 +6,7 @@
 
 Aksi dan isinya benar ≥ 90%, salah jalan ≤ 2%, jawaban < 4 detik. Yang lulus lalu diadu lagi di kalimat yang belum pernah dilihat siapa pun.
 
-"Salah jalan" berarti NYALA menjalankan sesuatu yang tidak diminta. Bertanya balik tidak dihitung salah jalan, tetapi dihitung tidak benar bila kalimatnya jelas.
+"Salah jalan" berarti Levian menjalankan sesuatu yang tidak diminta. Bertanya balik tidak dihitung salah jalan, tetapi dihitung tidak benar bila kalimatnya jelas.
 
 ## 150 kalimat uji
 

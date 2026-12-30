@@ -17,7 +17,7 @@ import uvicorn
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
-UI = Path(__file__).resolve().parents[1] / "nyala" / "ui"
+UI = Path(__file__).resolve().parents[1] / "levian" / "ui"
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
        "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
 PANJANG = "Laporan akhir praktikum pembelajaran mesin kelompok tujuh bagian analisis-hasil-eksperimen_revisi_final_v3 "
@@ -51,15 +51,15 @@ def galat(kode, alasan, saran):
 async def penjaga(request: Request, lanjut):
     path = request.url.path
     if path.startswith("/api/"):
-        token = request.headers.get("x-nyala-token", "")
+        token = request.headers.get("x-levian-token", "")
         if not token.startswith("qa:"):
-            return galat(401, "Sesi tidak dikenal.", "Buka ulang NYALA.")
+            return galat(401, "Sesi tidak dikenal.", "Buka ulang Levian.")
         if request.method != "GET" and request.headers.get("content-type") != "application/json":
             return galat(415, "Kiriman harus JSON.", "Perbaiki tampilan.")
         request.state.state = token[3:]
         catatan.append({"method": request.method, "path": path, "body": (await request.body()).decode()})
         if request.state.state == "galat":
-            return galat(500, "Data NYALA sedang tidak bisa dibaca.", "Tunggu sebentar, lalu coba lagi.")
+            return galat(500, "Data Levian sedang tidak bisa dibaca.", "Tunggu sebentar, lalu coba lagi.")
         if request.state.state == "memuat":
             await asyncio.sleep(30)
     respons = await lanjut(request)
@@ -72,7 +72,7 @@ async def penjaga(request: Request, lanjut):
 def halaman(state: str = "penuh"):
     bersih = "".join(c for c in state if c.isalnum() or c == "_")
     html = (UI / "index.html").read_text(encoding="utf-8")
-    return HTMLResponse(html.replace("<head>", f'<head>\n<meta name="nyala-qa-token" content="qa:{bersih}">'))
+    return HTMLResponse(html.replace("<head>", f'<head>\n<meta name="levian-qa-token" content="qa:{bersih}">'))
 
 
 @app.get("/api/home")
@@ -142,7 +142,7 @@ async def command(request: Request):
     if "lambat" in teks:
         await asyncio.sleep(1.5)
     if "error" in teks:
-        return galat(500, "Perintahnya tidak sampai ke mesin NYALA.", "Coba lagi sebentar lagi.")
+        return galat(500, "Perintahnya tidak sampai ke mesin Levian.", "Coba lagi sebentar lagi.")
     return jawab(request.state.state, teks)
 
 

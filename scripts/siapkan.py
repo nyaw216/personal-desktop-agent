@@ -2,7 +2,7 @@
 
 python scripts/siapkan.py [folder asal berkas yang sudah diunduh]
 
-Semuanya masuk ke folder data NYALA (%LOCALAPPDATA%\\NYALA) dan diperiksa checksum-nya.
+Semuanya masuk ke folder data Levian (%LOCALAPPDATA%\\Levian) dan diperiksa checksum-nya.
 """
 
 from __future__ import annotations
@@ -16,8 +16,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from nyala import config
-from nyala.privacy import egress
+from levian import config
+from levian.privacy import egress
 from scripts.ringkas_e5 import ringkas
 
 _LLAMA = ("https://github.com/ggml-org/llama.cpp/releases/download/b13837/llama-b13837-bin-win-vulkan-x64.zip", "ec871399ee85e862c5c4062e423d11ecbaeefb13707724241fae65d44aad5ccd")

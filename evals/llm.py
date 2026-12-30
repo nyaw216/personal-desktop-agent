@@ -12,11 +12,11 @@ import sys
 import time
 from pathlib import Path
 
-from nyala.brain import models
-from nyala.brain.local import LocalBrain
-from nyala.privacy.gateway import Gateway
-from nyala.router.train import muat_katalog
-from nyala.runtime import read_key
+from levian.brain import models
+from levian.brain.local import LocalBrain
+from levian.privacy.gateway import Gateway
+from levian.router.train import muat_katalog
+from levian.runtime import read_key
 
 DATA = Path(__file__).with_name("data")
 

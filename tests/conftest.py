@@ -1,16 +1,16 @@
 import pytest
 
-from nyala.actions import launch, work
-from nyala.config import Settings
-from nyala.contracts import Entry
-from nyala.memory.db import Memory
-from nyala.sources.apps import App
+from levian.actions import launch, work
+from levian.config import Settings
+from levian.contracts import Entry
+from levian.memory.db import Memory
+from levian.sources.apps import App
 
 
 @pytest.fixture(autouse=True)
 def nothing_real(monkeypatch, tmp_path):
     """Test tidak pernah membuka, menutup, atau memindah apa pun milik user."""
-    monkeypatch.setenv("NYALA_HOME", str(tmp_path / "rumah"))
+    monkeypatch.setenv("LEVIAN_HOME", str(tmp_path / "rumah"))
     started = []
     monkeypatch.setattr(launch, "_spawn", lambda *a: started.append(a))
     monkeypatch.setattr(launch.os, "startfile", lambda p: started.append(("startfile", str(p))), raising=False)
@@ -25,11 +25,11 @@ def nothing_real(monkeypatch, tmp_path):
 
 @pytest.fixture
 def ctx(tmp_path):
-    from nyala.actions.base import Context
+    from levian.actions.base import Context
 
     folder = tmp_path / "data"
     folder.mkdir()
-    settings, memory = Settings(folder), Memory(folder / "nyala.db")
+    settings, memory = Settings(folder), Memory(folder / "levian.db")
     course = tmp_path / "kuliah/NLP"
     course.mkdir(parents=True)
     ctx = Context(settings, memory, boot="b1", private=lambda: settings["brain_mode"] == "privat")

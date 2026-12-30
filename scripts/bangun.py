@@ -1,7 +1,7 @@
-"""Membangun paket NYALA dan memasangnya.
+"""Membangun paket Levian dan memasangnya.
 
 python scripts/bangun.py <folder hasil>            membangun
-python scripts/bangun.py <folder hasil> --pasang   membangun, menyalin ke %LOCALAPPDATA%\\Programs\\NYALA, dan membuat pintasan Start Menu
+python scripts/bangun.py <folder hasil> --pasang   membangun, menyalin ke %LOCALAPPDATA%\\Programs\\Levian, dan membuat pintasan Start Menu
 
 Jalankan scripts/siapkan.py lebih dulu. Model besar tidak ikut paket; diunduh dari Setelan.
 """
@@ -16,7 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from nyala import config
+from levian import config
 
 _LLAMA_LICENSE = "MIT License\n\nCopyright (c) 2023-2026 The ggml authors\n\n" + """Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -44,33 +44,33 @@ def build(out: Path) -> Path:
     if not (engine / "llama-server.exe").is_file() or not (small / "tokenizer.json").is_file():
         raise SystemExit("Jalankan scripts/siapkan.py dulu.")
     (engine / "LICENSE-llama.cpp").write_text(_LLAMA_LICENSE, encoding="utf-8")
-    pairs = [(ROOT / "nyala/ui", "nyala/ui"), (ROOT / "nyala/router/model", "nyala/router/model"), (small, "nyala/router/model/e5"),
-             (ROOT / "nyala/privacy/vocab.txt", "nyala/privacy"), (engine, "engine"), (ROOT / "THIRD_PARTY_NOTICES.md", ".")]
-    subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--log-level", "WARN", "--name", "NYALA", "--windowed", "--onedir",
-                    "--icon", str(ROOT / "nyala/ui/nyala.ico"), "--distpath", str(out / "dist"), "--workpath", str(out / "build"), "--specpath", str(out),
+    pairs = [(ROOT / "levian/ui", "levian/ui"), (ROOT / "levian/router/model", "levian/router/model"), (small, "levian/router/model/e5"),
+             (ROOT / "levian/privacy/vocab.txt", "levian/privacy"), (engine, "engine"), (ROOT / "THIRD_PARTY_NOTICES.md", ".")]
+    subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--log-level", "WARN", "--name", "Levian", "--windowed", "--onedir",
+                    "--icon", str(ROOT / "levian/ui/levian.ico"), "--distpath", str(out / "dist"), "--workpath", str(out / "build"), "--specpath", str(out),
                     "--collect-submodules", "keyring.backends", "--copy-metadata", "keyring", "--hidden-import", "win32timezone",
-                    *(x for m in ("sklearn", "scipy", "PIL", "onnx", "pytest", "torch", "tkinter", "nyala.router.train") for x in ("--exclude-module", m)),
+                    *(x for m in ("sklearn", "scipy", "PIL", "onnx", "pytest", "torch", "tkinter", "levian.router.train") for x in ("--exclude-module", m)),
                     *(x for source, target in pairs for x in ("--add-data", f"{source}{os.pathsep}{target}")),
-                    str(ROOT / "run_nyala.py")], check=True, cwd=out)
-    return out / "dist/NYALA"
+                    str(ROOT / "run_levian.py")], check=True, cwd=out)
+    return out / "dist/Levian"
 
 
 def install(built: Path) -> Path:
     import pythoncom
     from win32com.client import Dispatch
 
-    target = Path(os.environ["LOCALAPPDATA"]) / "Programs/NYALA"
-    fresh, old = target.with_name("NYALA.baru"), target.with_name("NYALA.lama")
+    target = Path(os.environ["LOCALAPPDATA"]) / "Programs/Levian"
+    fresh, old = target.with_name("Levian.baru"), target.with_name("Levian.lama")
     for folder in (fresh, old):
         shutil.rmtree(folder, ignore_errors=True)
     shutil.copytree(built, fresh)
     if target.exists():
-        target.rename(old)  # gagal bila NYALA masih berjalan; versi lama tetap utuh
+        target.rename(old)  # gagal bila Levian masih berjalan; versi lama tetap utuh
     fresh.rename(target)
     shutil.rmtree(old, ignore_errors=True)
     pythoncom.CoInitialize()
-    link = Dispatch("WScript.Shell").CreateShortcut(str(Path(os.environ["APPDATA"]) / "Microsoft/Windows/Start Menu/Programs/NYALA.lnk"))
-    link.TargetPath, link.WorkingDirectory, link.Description = str(target / "NYALA.exe"), str(target), "NYALA, asisten laptop"
+    link = Dispatch("WScript.Shell").CreateShortcut(str(Path(os.environ["APPDATA"]) / "Microsoft/Windows/Start Menu/Programs/Levian.lnk"))
+    link.TargetPath, link.WorkingDirectory, link.Description = str(target / "Levian.exe"), str(target), "Levian, asisten laptop"
     link.Save()
     return target
 

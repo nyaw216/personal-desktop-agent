@@ -1,4 +1,4 @@
-"""Skor NYALA seutuhnya pada kalimat uji: pengenal cepat dulu, otak AI hanya saat ragu. Urutannya sama dengan engine.py.
+"""Skor Levian seutuhnya pada kalimat uji: pengenal cepat dulu, otak AI hanya saat ragu. Urutannya sama dengan engine.py.
 
 python -m evals.gabungan <folder jawaban otak> [folder e5]
 
@@ -13,10 +13,10 @@ import time
 from pathlib import Path
 
 from evals.run import DATA, MODELS, NOW, muat_kasus, score
-from nyala.contracts import Guess
-from nyala.router.classifier import Router
-from nyala.router.resolve import THRESHOLD, resolve
-from nyala.router.train import muat_katalog
+from levian.contracts import Guess
+from levian.router.classifier import Router
+from levian.router.resolve import THRESHOLD, resolve
+from levian.router.train import muat_katalog
 
 
 def main() -> None:

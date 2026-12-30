@@ -13,14 +13,14 @@ from pathlib import Path
 
 import numpy as np
 
-from nyala.contracts import Command, Question
-from nyala.router.classifier import Router
-from nyala.router.resolve import resolve
-from nyala.router.train import muat_katalog
+from levian.contracts import Command, Question
+from levian.router.classifier import Router
+from levian.router.resolve import resolve
+from levian.router.train import muat_katalog
 
 DATA = Path(__file__).parent / "data"
 HASIL = Path(__file__).parent / "results"
-MODELS = Path(os.environ.get("LOCALAPPDATA", ".")) / "NYALA-dev" / "models"
+MODELS = Path(os.environ.get("LOCALAPPDATA", ".")) / "Levian-dev" / "models"
 NOW = datetime(2026, 12, 31, 19, 0)  # Kamis; semua label waktu dihitung dari sini
 
 

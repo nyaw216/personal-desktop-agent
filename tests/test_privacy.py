@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from nyala.contracts import Catalog, Entry
-from nyala.privacy import egress, gateway, red, redact
-from nyala.privacy.gateway import Blocked, Gateway, Label, Piece
+from levian.contracts import Catalog, Entry
+from levian.privacy import egress, gateway, red, redact
+from levian.privacy.gateway import Blocked, Gateway, Label, Piece
 
 ROOT = Path(__file__).resolve().parents[1]
 CATALOG = Catalog(
@@ -180,10 +180,11 @@ NETWORK = {"httpx", "requests", "urllib.request", "http.client", "aiohttp", "web
 
 def test_only_privacy_package_touches_the_network():
     """Satu modul yang diam-diam memanggil AI luar menggugurkan seluruh gerbang."""
-    found = []
-    for path in (ROOT / "nyala").rglob("*.py"):
+    found, modules = [], list((ROOT / "levian").rglob("*.py"))
+    assert len(modules) > 20  # folder yang salah nama tidak boleh meluluskan uji ini diam-diam
+    for path in modules:
         rel = path.relative_to(ROOT).as_posix()
-        if rel.startswith("nyala/privacy/"):
+        if rel.startswith("levian/privacy/"):
             continue
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             names = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module, *(f"{node.module}.{a.name}" for a in node.names)] if isinstance(node, ast.ImportFrom) and node.module else []
@@ -191,7 +192,7 @@ def test_only_privacy_package_touches_the_network():
                 names.append("impor dinamis")
             found += [(rel, n) for n in names if n in NETWORK or n.split(".")[0] in NETWORK or n == "impor dinamis"]
     # Soket pendengar loopback milik server lokal; bukan sambungan keluar.
-    assert [f for f in found if f != ("nyala/shell/app.py", "socket")] == []
+    assert [f for f in found if f != ("levian/shell/app.py", "socket")] == []
 
 
 def test_new_style_google_key_is_red():

@@ -7,14 +7,14 @@ from pathlib import Path
 import pytest
 
 from evals.run import muat_kasus, score
-from nyala.contracts import LABELS, Command, Item, Question
-from nyala.router.classifier import THRESHOLD, Router, isian
-from nyala.router.resolve import resolve
-from nyala.router.train import muat_katalog
+from levian.contracts import LABELS, Command, Item, Question
+from levian.router.classifier import THRESHOLD, Router, isian
+from levian.router.resolve import resolve
+from levian.router.train import muat_katalog
 
 KAMIS = datetime(2026, 12, 31, 19, 0)
 AKAR = Path(__file__).parents[1]
-E5 = Path(os.environ.get("LOCALAPPDATA", ".")) / "NYALA-dev/models/e5-small"
+E5 = Path(os.environ.get("LOCALAPPDATA", ".")) / "Levian-dev/models/e5-small"
 CAT = muat_katalog()
 UJI = muat_kasus()
 

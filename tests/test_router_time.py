@@ -2,7 +2,7 @@ from datetime import datetime
 
 import pytest
 
-from nyala.router.timeparse import parse
+from levian.router.timeparse import parse
 
 KAMIS = datetime(2026, 12, 31, 19, 0)
 

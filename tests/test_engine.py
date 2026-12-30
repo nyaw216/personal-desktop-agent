@@ -2,13 +2,13 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from nyala.actions import launch, work
-from nyala.actions.base import register
-from nyala.brain.local import LocalUnavailable
-from nyala.contracts import ACTIONS, Command, Entry, Guess, Item
-from nyala.engine import Engine
-from nyala.privacy.gateway import Unavailable
-from nyala.sources.win import Window
+from levian.actions import launch, work
+from levian.actions.base import register
+from levian.brain.local import LocalUnavailable
+from levian.contracts import ACTIONS, Command, Entry, Guess, Item
+from levian.engine import Engine, called
+from levian.privacy.gateway import Unavailable
+from levian.sources.win import Window
 
 
 class FixedRouter:
@@ -186,7 +186,7 @@ def test_passwords_are_not_written_to_notes(ctx):
     with pytest.raises(work.ActionError):
         work.note(ctx, Command("catat", text="password wifi rumahbiru77"))
     out = work.note(ctx, Command("catat", text="ide tubes NLP: bandingkan tiga model"))
-    assert "bandingkan tiga model" in (ctx.courses["NLP"] / "Catatan NYALA.md").read_text(encoding="utf-8")
+    assert "bandingkan tiga model" in (ctx.courses["NLP"] / "Catatan Levian.md").read_text(encoding="utf-8")
     assert work.check_note(ctx, None, out)
 
 
@@ -212,7 +212,7 @@ def test_action_without_verification_cannot_be_registered():
         register("buka_app", lambda c, m: None, None)
     with pytest.raises(ValueError):
         register("tutup_app", lambda c, m: None, lambda c, m, o: o)
-    from nyala.actions import REGISTRY
+    from levian.actions import REGISTRY
     assert set(REGISTRY) == set(ACTIONS)
 
 
@@ -232,16 +232,30 @@ def test_upcoming_quiz_offers_the_quiz_layout(ctx):
 
 
 def test_choice_between_similar_names_is_remembered_until_corrected(ctx, nothing_real, monkeypatch):
-    from nyala.sources.apps import App
+    from levian.sources.apps import App
 
     ctx.apps |= {k: App(k, n, rf"c:\apps\{k}\{k}.exe", rf"c:\apps\{k}") for k, n in (("w", "Hunter Wilds"), ("r", "Hunter Rise"))}
     ctx.catalog.app += [Entry("w", "Hunter Wilds", ("hunter",)), Entry("r", "Hunter Rise", ("hunter",))]
     monkeypatch.setattr(launch, "alive", lambda apps: {a.id: "jendela" for a in apps})
-    nyala = engine(ctx, Guess("buka_app", "hunter", confidence=SURE))
-    first = nyala.command("buka hunter")
+    levian = engine(ctx, Guess("buka_app", "hunter", confidence=SURE))
+    first = levian.command("buka hunter")
     assert first["status"] == "pilih" and len(first["options"]) == 2
-    nyala.choose(first["options"][1]["token"])
-    second = nyala.command("Buka hunter")
+    levian.choose(first["options"][1]["token"])
+    second = levian.command("Buka hunter")
     assert second["status"] == "selesai" and "Hunter Rise" in second["message"]
-    assert nyala.correct(second["id"])["status"] == "pilih"
-    assert nyala.command("buka hunter")["status"] == "pilih"
+    assert levian.correct(second["id"])["status"] == "pilih"
+    assert levian.command("buka hunter")["status"] == "pilih"
+
+
+@pytest.mark.parametrize("text, rest, social", [("Levian, buka spotify", "buka spotify", ""), ("hai levian tolong buka spotify", "tolong buka spotify", ""), ("buka spotify dong, levian", "buka spotify dong", ""),
+                                                ("buka folder levian", "buka folder levian", ""), ("levian!", "", "sapaan"), ("malam", "malam", "sapaan"), ("oke makasih ya levian", "oke makasih ya", "terima kasih"),
+                                                ("eh bukain word", "eh bukain word", ""), ("levelnya susah", "levelnya susah", "")])
+def test_it_answers_to_its_name(text, rest, social):
+    assert called(text) == (rest, social)
+
+
+def test_greeting_mentions_what_is_due(ctx):
+    levian = engine(ctx, Guess("tanya", confidence=UNSURE))
+    assert "Tidak ada tugas" in levian.command("halo levian")["message"]
+    ctx.memory.add_task("Laporan", "", ctx.now() + timedelta(hours=5))
+    assert "Laporan" in levian.command("levian")["details"][0]

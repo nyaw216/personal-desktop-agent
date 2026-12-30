@@ -14,7 +14,7 @@ import onnx
 from onnx import numpy_helper
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from nyala.router.classifier import E5
+from levian.router.classifier import E5
 
 FILE = "model_qint8_avx512_vnni.onnx"
 TABLE = "embeddings.word_embeddings.weight_quantized"

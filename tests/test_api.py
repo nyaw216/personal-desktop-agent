@@ -3,19 +3,19 @@ import socket
 import pytest
 from fastapi.testclient import TestClient
 
-from nyala import runtime as runtime_module
-from nyala.api import create_app
-from nyala.privacy import egress
-from nyala.runtime import Runtime
-from nyala.shell import autostart
+from levian import runtime as runtime_module
+from levian.api import create_app
+from levian.privacy import egress
+from levian.runtime import Runtime
+from levian.shell import autostart
 
-GOOD = {"x-nyala-token": "rahasia-sesi"}
+GOOD = {"x-levian-token": "rahasia-sesi"}
 
 
 @pytest.fixture
 def key_store(monkeypatch):
     store = {}
-    for module in ("nyala.runtime.keyring", "nyala.api.keyring"):
+    for module in ("levian.runtime.keyring", "levian.api.keyring"):
         monkeypatch.setattr(f"{module}.get_password", lambda s, u: store.get((s, u)))
         monkeypatch.setattr(f"{module}.set_password", lambda s, u, p: store.__setitem__((s, u), p))
         monkeypatch.setattr(f"{module}.delete_password", lambda s, u: store.pop((s, u)))
@@ -32,7 +32,7 @@ def app(tmp_path, monkeypatch, key_store):
     rt.memory.close()
 
 
-@pytest.mark.parametrize("headers", [{}, {"x-nyala-token": "salah"}, {**GOOD, "host": "jahat.example"}, {**GOOD, "host": "127.0.0.1:9999"}, {**GOOD, "origin": "https://jahat.example"},
+@pytest.mark.parametrize("headers", [{}, {"x-levian-token": "salah"}, {**GOOD, "host": "jahat.example"}, {**GOOD, "host": "127.0.0.1:9999"}, {**GOOD, "origin": "https://jahat.example"},
                                      {**GOOD, "origin": "null"}, {**GOOD, "origin": "http://127.0.0.1:9999"}, {**GOOD, "sec-fetch-site": "cross-site"}])
 def test_other_websites_cannot_reach_the_api(app, headers):
     _, client = app
@@ -101,7 +101,7 @@ def test_private_mode_runs_every_command_without_any_outside_connection(app, mon
 
 
 def test_broken_settings_file_is_set_aside_not_erased(tmp_path):
-    from nyala.config import Settings
+    from levian.config import Settings
     (tmp_path / "config.json").write_text("{rusak", encoding="utf-8")
     assert Settings(tmp_path)["brain_mode"] == "privat"
     assert (tmp_path / "config.rusak.json").read_text(encoding="utf-8") == "{rusak"

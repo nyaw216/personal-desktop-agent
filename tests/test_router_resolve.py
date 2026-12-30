@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from nyala.contracts import Catalog, Command, Entry, Guess, Question
-from nyala.router.resolve import resolve
+from levian.contracts import Catalog, Command, Entry, Guess, Question
+from levian.router.resolve import resolve
 
 KAMIS = datetime(2026, 12, 31, 19, 0)
 RAW = json.loads((Path(__file__).parents[1] / "evals/data/catalog.json").read_text(encoding="utf-8"))
@@ -71,15 +71,15 @@ def test_yakin_rendah_dari_lokal_hanya_menawarkan():
 
 @pytest.mark.parametrize("text", ["", "a" * 5000, "buka " * 1000, "🔥🔥🔥", "jam 99:99", "\x00\n\t", "İİİ jam 8"])
 def test_masukan_aneh_tidak_melempar(text):
-    from nyala.contracts import LABELS
+    from levian.contracts import LABELS
     for action in LABELS:
         assert isinstance(resolve(Guess(action, text, text), text, CAT, KAMIS), (Command, Question))
         assert isinstance(resolve(Guess(action), text, Catalog(), KAMIS), (Command, Question))
 
 
 def test_everyday_words_are_not_mistaken_for_project_names():
-    from nyala.contracts import Entry
-    from nyala.router.resolve import match
+    from levian.contracts import Entry
+    from levian.router.resolve import match
 
     folders = [("proyek", Entry("a", "tugas akhir")), ("proyek", Entry("b", "tugas-besar")), ("app", Entry("c", "Files"))]
     assert match("ada tugas apa", folders) == [] and match("cari file laporan", folders) == []
@@ -87,8 +87,8 @@ def test_everyday_words_are_not_mistaken_for_project_names():
 
 
 def test_exact_name_beats_a_name_that_only_differs_by_punctuation():
-    from nyala.contracts import Entry
-    from nyala.router.resolve import match
+    from levian.contracts import Entry
+    from levian.router.resolve import match
 
     apps = [("app", Entry("a", "Notepad++")), ("app", Entry("b", "Notepad"))]
     assert [e.id for _, e in match("buka notepad dong", apps)[0][2]] == ["b"]
@@ -96,8 +96,8 @@ def test_exact_name_beats_a_name_that_only_differs_by_punctuation():
 
 
 def test_open_followed_by_a_known_name_is_certain_unless_more_words_follow():
-    from nyala.contracts import Catalog, Entry
-    from nyala.router.classifier import buka_pasti
+    from levian.contracts import Catalog, Entry
+    from levian.router.classifier import buka_pasti
 
     catalog = Catalog(app=[Entry("d", "DiskPulse"), Entry("x", "Excel"), Entry("s", "Spotify")])
     assert buka_pasti("buka diskpulse dong aku mau bersihin storage", catalog).target == "diskpulse"

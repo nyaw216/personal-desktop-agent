@@ -1,0 +1,121 @@
+"""Kontrak bersama: daftar aksi, tebakan router/otak, dan perintah yang sudah dipastikan isinya.
+
+Semua mesin (pengenal lokal, model lokal, Haiku) mengeluarkan bentuk yang sama: aksi + target + waktu.
+Target dan waktu masih berupa kata-kata user; `router.resolve` yang mencocokkannya ke benda nyata.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Literal
+
+Permission = Literal["hijau", "kuning"]
+Kind = Literal["app", "game", "matkul", "proyek", "mode", "situs"]
+
+
+@dataclass(frozen=True)
+class ActionSpec:
+    description: str
+    """Dibaca model. Satu kalimat, menyebut batas dengan aksi yang mirip."""
+    kinds: tuple[Kind, ...] = ()
+    """Jenis benda yang boleh menjadi target. Kosong: target berupa teks bebas atau tidak ada."""
+    target: Literal["wajib", "opsional", "tidak"] = "wajib"
+    time: Literal["wajib", "opsional", "tidak"] = "tidak"
+    permission: Permission = "hijau"
+
+
+ACTIONS: dict[str, ActionSpec] = {
+    "buka_app": ActionSpec("Membuka satu atau beberapa aplikasi. Target: nama aplikasi, pisahkan dengan koma.", ("app",)),
+    "tutup_app": ActionSpec("Menutup aplikasi yang sedang jalan. Target: nama aplikasi, pisahkan dengan koma.", ("app",), permission="kuning"),
+    "jalankan_mode": ActionSpec(
+        "Menyiapkan sekumpulan app untuk satu kegiatan. Target salah satu: main (main game tanpa menyebut judul), ngoding, nugas, "
+        "bersih (bersihkan storage), presentasi, kuis (siapkan layar kuis), kemarin (buka lagi yang terakhir terbuka).", ("mode",)),
+    "main_game": ActionSpec("Menjalankan satu game yang judulnya disebut. Target: judul game.", ("game",)),
+    "buka_proyek": ActionSpec("Melanjutkan tugas mata kuliah atau proyek kode. Target: nama mata kuliah atau proyek.", ("matkul", "proyek")),
+    "buka_file": ActionSpec("Membuka satu file yang disebut. Target: kata-kata pada nama file."),
+    "buka_situs": ActionSpec("Membuka situs di browser. Target: nama situs.", ("situs",)),
+    "cek_tugas": ActionSpec("Menyebutkan tugas, kuis, atau tenggat yang sudah dicatat. Target: mata kuliah bila disebut.", ("matkul",), "opsional", "opsional"),
+    "tambah_tugas": ActionSpec("Mencatat tugas atau kuis baru yang punya tenggat. Target: nama tugasnya. Waktu: tenggatnya.", time="wajib"),
+    "tandai_selesai": ActionSpec("Menandai satu tugas sudah selesai atau dikumpulkan. Target: nama tugasnya."),
+    "cek_laptop": ActionSpec("Memeriksa kenapa laptop atau game lemot, panas, atau berat, termasuk suhu, RAM, dan sisa disk.", target="tidak"),
+    "ingatkan": ActionSpec("Memasang pengingat pada waktu tertentu. Target: hal yang diingatkan. Waktu: kapan.", time="wajib"),
+    "catat": ActionSpec("Menyimpan catatan atau ide tanpa tenggat. Target: isi catatannya."),
+    "cari_file": ActionSpec("Mencari letak file atau materi, belum tahu file yang mana. Target: kata kuncinya."),
+    "status_git": ActionSpec("Memeriksa pekerjaan yang belum disimpan, di-commit, atau di-push sebelum laptop dimatikan.", target="tidak"),
+    "rapikan_downloads": ActionSpec("Mengusulkan folder untuk file baru di Downloads.", target="tidak"),
+    "serahkan_ke_claude": ActionSpec("Tugas berat: membuat, menulis ulang, memperbaiki kode, atau riset. Target: permintaan utuhnya.", permission="kuning"),
+}
+
+REFUSALS: dict[str, str] = {
+    "tanya": "Maksudnya belum jelas atau bisa berarti beberapa hal.",
+    "tidak_bisa": "Jelas maksudnya, tetapi tidak ada aksinya: mengirim pesan, membaca email, belanja, menghapus file, mengobrol, cuaca, dan lain-lain.",
+}
+LABELS: tuple[str, ...] = (*ACTIONS, *REFUSALS)
+
+MODES: dict[str, tuple[str, ...]] = {
+    "main": ("main", "main game", "gaming", "ngegame", "mabar"),
+    "ngoding": ("ngoding", "coding", "vibecoding", "vibecode", "koding"),
+    "nugas": ("nugas", "ngerjain tugas", "belajar", "kuliah"),
+    "bersih": ("bersih", "bersihin storage", "bersih bersih", "free up storage", "storage penuh"),
+    "presentasi": ("presentasi", "presentasi kelas", "sidang", "present"),
+    "kuis": ("kuis", "quiz", "ujian online", "workspace kuis"),
+    "kemarin": ("kemarin", "seperti kemarin", "yang terakhir", "sesi terakhir"),
+}
+
+
+@dataclass(frozen=True)
+class Guess:
+    """Keluaran mesin mana pun, sebelum isinya dipastikan."""
+    action: str
+    target: str = ""
+    time: str = ""
+    confidence: float = 1.0
+    source: Literal["lokal", "otak", "haiku", "klik"] = "lokal"
+
+
+@dataclass(frozen=True)
+class Item:
+    kind: Kind
+    id: str
+    label: str
+
+
+@dataclass(frozen=True)
+class Command:
+    """Aksi yang isinya sudah pasti dan siap dijalankan."""
+    action: str
+    items: tuple[Item, ...] = ()
+    text: str = ""
+    when: datetime | None = None
+    source: str = "lokal"
+
+
+@dataclass(frozen=True)
+class Question:
+    """Isinya belum pasti. Levian bertanya, tidak menebak."""
+    message: str
+    options: tuple[Command, ...] = ()
+    refused: bool = False
+    """True bila memang di luar kemampuan, bukan sekadar kurang jelas."""
+
+
+@dataclass(frozen=True)
+class Entry:
+    id: str
+    label: str
+    aliases: tuple[str, ...] = ()
+
+
+@dataclass
+class Catalog:
+    """Benda yang benar-benar ada di laptop ini, diisi `sources/`. Untuk uji: `evals/data/catalog.json`."""
+    app: list[Entry] = field(default_factory=list)
+    game: list[Entry] = field(default_factory=list)
+    matkul: list[Entry] = field(default_factory=list)
+    proyek: list[Entry] = field(default_factory=list)
+    situs: list[Entry] = field(default_factory=list)
+    mode: list[Entry] = field(default_factory=lambda: [Entry(k, k, v) for k, v in MODES.items()])
+
+    def of(self, kind: Kind) -> list[Entry]:
+        return getattr(self, kind)

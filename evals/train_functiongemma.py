@@ -21,10 +21,10 @@ os.environ.setdefault("USE_HUB_KERNELS", "NO")  # jangan unduh dan jalankan kern
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
-from nyala.contracts import LABELS, Guess
+from levian.contracts import LABELS, Guess
 
 DATA = Path(__file__).parent / "data" / "train.jsonl"
-MODELS = Path(os.environ.get("LOCALAPPDATA", ".")) / "NYALA-dev" / "models"
+MODELS = Path(os.environ.get("LOCALAPPDATA", ".")) / "Levian-dev" / "models"
 ALAT = "cuda" if torch.cuda.is_available() else "cpu"
 BATAS_DETIK = 7 * 60
 
