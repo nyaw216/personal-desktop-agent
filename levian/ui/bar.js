@@ -39,9 +39,9 @@ export function bar(akar) {
   keluaran.addEventListener('focusout', () => setTimeout(aturTutup));
   input.addEventListener('input', () => clearTimeout(timerTutup));
 
-  let ajakan = input.placeholder;
-  window.addEventListener('blur', () => { ajakan = input.placeholder; input.placeholder = 'Alt+Spasi untuk mengetik lagi'; wadah.classList.add('lepas'); aturTutup(); });
-  window.addEventListener('focus', () => { input.placeholder = ajakan; wadah.classList.remove('lepas'); aturTutup(); });
+  const ajakan = input.placeholder;
+  window.addEventListener('blur', () => { input.dataset.lepas = ''; input.placeholder = 'Alt+Spasi untuk mengetik lagi'; wadah.classList.add('lepas'); aturTutup(); });
+  window.addEventListener('focus', () => { delete input.dataset.lepas; input.placeholder = input.dataset.ajakan ?? ajakan; wadah.classList.remove('lepas'); aturTutup(); });
 
   tombol.addEventListener('click', () => { perintah.kirim(input.value); input.focus(); });
   document.addEventListener('keydown', (e) => {

@@ -21,6 +21,12 @@ export function buatPerintah({ input, keluaran, wadah, onUbah }) {
   const riwayat = [];
   let posisi = 0;
 
+  // Bar yang kehilangan fokus memasang petunjuknya sendiri (`lepas`); ajakan ini menunggu sampai fokus kembali.
+  function ajak(teks) {
+    input.dataset.ajakan = teks;
+    if (!('lepas' in input.dataset)) input.placeholder = teks;
+  }
+
   function setSibuk(nilai) {
     sibuk = nilai;
     wadah.toggleAttribute('data-sibuk', nilai);
@@ -51,7 +57,7 @@ export function buatPerintah({ input, keluaran, wadah, onUbah }) {
         if (!input.value) input.value = teksTerakhir;
         input.select();
       } else input.value = '';
-      input.placeholder = hasil.status === 'konfirmasi' || hasil.options?.length === 1 && hasil.status === 'pilih' ? 'Ketik "ya" atau "batal"' : AJAKAN;
+      ajak(hasil.status === 'konfirmasi' || hasil.options?.length === 1 && hasil.status === 'pilih' ? 'Ketik "ya" atau "batal"' : AJAKAN);
       tampil(gambar(hasil));
     } catch (err) {
       clearTimeout(tunda);
@@ -92,7 +98,7 @@ export function buatPerintah({ input, keluaran, wadah, onUbah }) {
 
   function bersih() {
     balasan = null;
-    input.placeholder = AJAKAN;
+    ajak(AJAKAN);
     tampil(null);
   }
 
