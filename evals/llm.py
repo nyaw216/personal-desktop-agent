@@ -1,6 +1,6 @@
 """Menjalankan otak AI pada kalimat uji atau sampel latih, memakai kode produksi yang sama.
 
-python -m evals.llm <model|haiku> <uji|latih[:biji]> <folder model> <llama-server.exe> <keluaran.json>
+python -m evals.llm <model|haiku|gemini> <uji|latih[:biji]> <folder model> <llama-server.exe> <keluaran.json>
 """
 
 from __future__ import annotations
@@ -15,6 +15,7 @@ from pathlib import Path
 from levian.brain import models
 from levian.brain.local import LocalBrain
 from levian.privacy.gateway import Gateway
+from levian.privacy.providers import ALL as PROVIDERS
 from levian.router.train import muat_katalog
 from levian.runtime import read_key
 
@@ -37,11 +38,11 @@ def vram() -> int:
     return int(out.stdout.split()[0])
 
 
-class Haiku:
-    """Haiku lewat gerbang privasi yang sama dengan app: kalimat disamarkan dulu, biaya dicatat, berhenti di US$1."""
+class Outside:
+    """AI luar lewat gerbang privasi yang sama dengan app: kalimat disamarkan dulu, biaya dicatat, berhenti di US$1."""
 
-    def __init__(self, log: Path) -> None:
-        self.gateway, self.catalog = Gateway(log, private=lambda: False, limit_usd=lambda: 1.0, key=read_key), muat_katalog()
+    def __init__(self, provider: str, log: Path) -> None:
+        self.gateway, self.catalog = Gateway(log, private=lambda: False, limit_usd=lambda: 1.0, key=read_key, chosen=lambda: provider), muat_katalog()
 
     def understand(self, text: str, timeout: float) -> dict[str, str]:
         return self.gateway.understand(text, self.catalog)
@@ -52,8 +53,8 @@ class Haiku:
 
 def main() -> None:
     name, which, folder, engine, target = sys.argv[1:]
-    if name == "haiku":
-        brain, load, used = Haiku(Path(target).with_suffix(".db")), 0.0, 0
+    if name in PROVIDERS:
+        brain, load, used = Outside(name, Path(target).with_suffix(".db")), 0.0, 0
     else:
         before = vram()
         brain = LocalBrain(Path(folder), models.ALL[name], engine=Path(engine))

@@ -25,6 +25,8 @@ Aksi dan isinya benar ≥ 90%, salah jalan ≤ 2%, jawaban < 4 detik. Yang lulus
 | Gemma 4 E2B sendirian | 95,3% | 4,0% | 18,7% | 470 / 581 | 3,8 | 1614 MB | tidak |
 | Qwen 3.5 2B, setelah pengenal | 92,7% | 4,0% | 22,0% | 7 / 182 | 5,4 | 1356 MB | tidak |
 | Qwen 3.5 2B sendirian | 83,3% | 8,0% | 27,3% | 154 / 210 | 5,4 | 1356 MB | tidak |
+| Gemini 3.5 Flash-Lite (API), setelah pengenal | 94,0% | 3,3% | 22,7% | 7 / 3699 | – | – | tidak |
+| Gemini 3.5 Flash-Lite (API) sendirian | 86,7% | 7,3% | 24,7% | 1077 / 6077 | – | – | tidak |
 | Haiku 5.5 | belum diukur | | | | | | |
 
 Dua kombinasi lulus: FunctionGemma dan Qwen 3.5 4B, sama-sama di belakang pengenal cepat. Otak AI dipanggil untuk 24% kalimat; sisanya selesai di pengenal cepat dalam ±7 ms.
@@ -39,11 +41,14 @@ Dua kombinasi lulus: FunctionGemma dan Qwen 3.5 4B, sama-sama di belakang pengen
 | **Qwen 3.5 4B** | **95,5%** | **0,0%** | 12 / 339 |
 | Gemma 4 E4B | 95,5% | 3,0% | 12 / 707 |
 | Gemma 4 E2B | 92,5% | 4,5% | 12 / 450 |
+| Gemini 3.5 Flash-Lite (API, paket gratis) | 89,6% | 4,5% | 8 / 5300 |
 | FunctionGemma 270M, dilatih khusus | 89,6% | 6,0% | 12 / 828 |
 
 **Yang dipakai: Qwen 3.5 4B di belakang pengenal cepat.** Hanya kombinasi itu yang lulus kedua batas di dua set. FunctionGemma unggul tipis di 150 kalimat pertama, tetapi jatuh di kalimat baru: gaya kalimat latihnya mirip set uji pertama. Tiga kesalahan Qwen di set baru semuanya bertanya balik, bukan salah jalan. Di set baru otak AI lebih sering dipanggil, 34%.
 
 Biaya per 100 perintah: Rp0, karena semuanya jalan di laptop. Haiku belum diukur karena belum ada kunci API. Perintahnya: `python -m evals.llm haiku uji …`.
+
+Gemini diukur lewat paket gratis pada 31 Desember 2026, dengan kalimat yang sudah disamarkan. Waktunya termasuk jaringan. Gemini 3.8 Flash tidak bisa diukur: paket gratisnya berhenti setelah 20 permintaan. Karena belum ada AI luar yang lulus batas salah jalan, jawaban AI luar selalu menunggu satu klik sebelum Levian membuka atau mencatat sesuatu.
 
 ## Yang perlu dibaca hati-hati
 
