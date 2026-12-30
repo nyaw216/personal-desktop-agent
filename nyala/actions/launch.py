@@ -14,7 +14,6 @@ from nyala.contracts import Command, Item
 from nyala.sources import laptop, study, win
 from nyala.sources.apps import App
 
-_EXPLORER = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "explorer.exe")
 _WAIT = 12.0
 _PROTECTED = frozenset(n + ".exe" for n in (
     "smss csrss wininit winlogon services lsass svchost msmpeng mpdefendercoreservice securityhealthservice smartscreen dwm explorer fontdrvhost sihost "
@@ -30,7 +29,10 @@ def _spawn(*arguments: str) -> None:
 
 
 def _open(app: App) -> None:
-    _spawn(_EXPLORER, f"shell:AppsFolder\\{app.id}")
+    try:
+        os.startfile(f"shell:AppsFolder\\{app.id}")  # sekitar 0,4 detik lebih cepat daripada lewat explorer.exe
+    except OSError:
+        raise ActionError(f"Windows menolak membuka {app.name}.") from None
 
 
 def alive(apps: list[App]) -> dict[str, str]:
@@ -51,7 +53,7 @@ def alive(apps: list[App]) -> dict[str, str]:
 def _wait_alive(apps: list[App]) -> dict[str, str]:
     deadline, state = time.monotonic() + _WAIT, alive(apps)
     while time.monotonic() < deadline and any(state.get(a.id) != "jendela" for a in apps):
-        time.sleep(0.25)
+        time.sleep(0.05)
         state = alive(apps)
     return state
 

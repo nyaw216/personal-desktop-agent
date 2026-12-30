@@ -84,3 +84,12 @@ def test_everyday_words_are_not_mistaken_for_project_names():
     folders = [("proyek", Entry("a", "tugas akhir")), ("proyek", Entry("b", "tugas-besar")), ("app", Entry("c", "Files"))]
     assert match("ada tugas apa", folders) == [] and match("cari file laporan", folders) == []
     assert match("lanjut tugas akhir", folders)[0][2][0][1].id == "a"
+
+
+def test_exact_name_beats_a_name_that_only_differs_by_punctuation():
+    from nyala.contracts import Entry
+    from nyala.router.resolve import match
+
+    apps = [("app", Entry("a", "Notepad++")), ("app", Entry("b", "Notepad"))]
+    assert [e.id for _, e in match("buka notepad dong", apps)[0][2]] == ["b"]
+    assert [e.id for _, e in match("buka notepad++", apps)[0][2]] == ["a"]

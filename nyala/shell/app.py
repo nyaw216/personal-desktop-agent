@@ -60,6 +60,10 @@ class Bridge:
         if name == "settings":
             self._shell.open_settings()
 
+    def quit(self) -> None:
+        self._ours()
+        threading.Thread(target=self._shell.quit, daemon=True).start()  # tidak menutup jendela dari dalam panggilannya sendiri
+
     def open_link(self, name: str) -> None:
         self._ours()
         if name in _LINKS:

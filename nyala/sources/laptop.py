@@ -149,7 +149,9 @@ def diagnose(s: State) -> tuple[str, list[str], str | None]:
     if s.hogs:
         details.append("RAM terbanyak: " + ", ".join(f"{n} {gb:.1f} GB" for n, gb in s.hogs))
     text = "; ".join(causes)
-    message = f"Kemungkinan penyebabnya: {text}." if causes else "Suhu, RAM, dan bebannya wajar. Kalau yang patah-patah gamenya, FrameCraft bisa mengukurnya."
+    warm = (s.zone_c or 0) >= 88 or (s.gpu_c or 0) >= 80
+    calm = "Laptopnya sedang panas, tapi RAM dan bebannya wajar. Beri ruang di bawahnya supaya udaranya lewat." if warm else calm
+    message = f"Kemungkinan penyebabnya: {text}." if causes else calm
     return message, details, close
 
 

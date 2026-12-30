@@ -172,7 +172,8 @@ export function settings(akar) {
       h('p', { class: 'redup', text: 'Dibuka di browser saat mode nugas, ngoding, dan kuis. NYALA tidak membaca isinya.' }),
       sakelar(otomatis, 'Nyala otomatis', 'NYALA ikut jalan saat kamu masuk Windows.'),
       sakelar(desktop, 'Panel di desktop', 'Panel kecil menempel di atas wallpaper.'),
-      pintasan, simpanan),
+      pintasan, simpanan,
+      h('div', { class: 'aksi' }, tombolHapus('Matikan NYALA', 'Pengingat tidak akan muncul sampai NYALA dibuka lagi.', 'Ya, matikan', () => panggil('quit')))),
     bagian('kiriman', 'Yang dikirim hari ini', kiriman));
 
   const bara = ikon('nyala', 'bara');

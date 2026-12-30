@@ -2,7 +2,7 @@
 
 Semua `/api/*` wajib header `X-Nyala-Token`. Mutasi wajib `Content-Type: application/json`. Galat: `{code, friendly_reason, suggested_action}`.
 
-Jembatan: `window.pywebview.api.get_session_config()` → `{token, version}`; `.hide()` menutup bar, kartu, atau setelan; `.resize(tinggi)` menyesuaikan tinggi bar (64–560); `.open_view(name)` membuka `settings`; `.open_link(name)` untuk `claude_console` atau `model_license`.
+Jembatan: `window.pywebview.api.get_session_config()` → `{token, version}`; `.hide()` menutup bar, kartu, atau setelan; `.resize(tinggi)` menyesuaikan tinggi bar (64–560); `.open_view(name)` membuka `settings`; `.quit()` mematikan NYALA; `.open_link(name)` untuk `claude_console` atau `model_license`.
 Halaman: `/?view=panel|bar|card|settings`. Shell memanggil `window.nyala.refresh()` (data berubah) dan `window.nyala.focus()` (bar dibuka).
 
 | Route | Isi |

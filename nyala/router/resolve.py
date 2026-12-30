@@ -86,7 +86,14 @@ def match(text: str, entries: list[tuple[str, Entry]]):
                         if _KATA.findall(a.lower())[:n] == awal and len(_KATA.findall(a)) > n}
                 if len(kena) > 1:
                     return [(tok[i][1], tok[i + n - 1][2], list(kena.values()))]
-    return [(tok[i][1], tok[j - 1][2], isi) for (i, j), (_, isi) in sorted(pakai.items())]
+    return [(tok[i][1], tok[j - 1][2], _tepat(text, tok[i][1], tok[j - 1][2], isi)) for (i, j), (_, isi) in sorted(pakai.items())]
+
+
+def _tepat(text: str, awal: int, akhir: int, isi: list) -> list:
+    """Notepad dan Notepad++ sama setelah tanda bacanya hilang: menangkan yang namanya persis seperti yang ditulis."""
+    tertulis = re.match(r"\S*", text[akhir:])[0].rstrip("?!.,") if len(isi) > 1 else ""
+    persis = [x for x in isi if x[1].label.lower() == text[awal:akhir].lower() + tertulis]
+    return persis if len(isi) > 1 and len(persis) == 1 else isi
 
 
 def _asing(text: str, hasil) -> str | None:

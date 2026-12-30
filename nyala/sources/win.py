@@ -16,6 +16,11 @@ u32.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
 u32.GetWindowTextLengthW.argtypes = u32.IsWindowVisible.argtypes = [wintypes.HWND]
 u32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
 u32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+_k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+_k32.OpenProcess.restype = wintypes.HANDLE
+_k32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+_k32.QueryFullProcessImageNameW.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD)]
+_k32.CloseHandle.argtypes = [wintypes.HANDLE]
 _dwm = ctypes.WinDLL("dwmapi")
 
 
@@ -44,12 +49,32 @@ def windows() -> list[Window]:
     return found
 
 
+_denied: dict[int, str] = {}
+"""Lokasi exe milik proses admin dan layanan. Membacanya lambat, jadi hanya sekali per proses."""
+
+
 def processes() -> dict[int, str]:
     """pid → lokasi exe, huruf kecil. Proses yang tidak boleh dibaca dilewati."""
-    found = {}
-    for p in psutil.process_iter(["exe"]):
-        if p.info["exe"]:
-            found[p.pid] = os.path.normcase(p.info["exe"])
+    found, buffer, pids = {}, ctypes.create_unicode_buffer(1024), psutil.pids()
+    for pid in set(_denied).difference(pids):
+        _denied.pop(pid, None)
+    for pid in pids:
+        handle = _k32.OpenProcess(0x1000, False, pid)  # hanya hak melihat nama
+        if not handle:
+            if pid not in _denied:
+                try:
+                    _denied[pid] = os.path.normcase(psutil.Process(pid).exe())
+                except psutil.Error:
+                    _denied[pid] = ""
+            if _denied.get(pid):
+                found[pid] = _denied[pid]
+            continue
+        try:
+            size = wintypes.DWORD(len(buffer))
+            if _k32.QueryFullProcessImageNameW(handle, 0, buffer, ctypes.byref(size)):
+                found[pid] = os.path.normcase(buffer.value)
+        finally:
+            _k32.CloseHandle(handle)
     return found
 
 
