@@ -13,3 +13,4 @@ engine/
 *.log
 config.json
 .env*
+.coverage

@@ -114,7 +114,7 @@ def create_app(token: str, port: int, runtime: Runtime) -> FastAPI:
         return runtime.home()
 
     def answered(reply: dict[str, Any]) -> dict[str, Any]:
-        if reply["status"] == "selesai" and runtime.settings["first_run"]:
+        if reply["status"] == "selesai" and reply["id"] and runtime.settings["first_run"]:  # sapaan belum dihitung sudah mencoba
             runtime.settings.update(first_run=False)
         runtime.wake()
         runtime.on_change()

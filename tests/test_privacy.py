@@ -68,6 +68,11 @@ def google(tmp_path):
     return Gateway(tmp_path / "db.sqlite", private=lambda: False, limit_usd=lambda: 3.0, key=lambda _: "kunci-uji", chosen=lambda: "gemini")
 
 
+def _leaked(secret: str, text: str) -> bool:
+    """Bentuk aslinya dan bentuk yang sudah dinormalkan: angka Devanagari bocor juga bila keluar sebagai ASCII."""
+    return secret.lower() in text.lower() or red.normalize(secret).lower() in text.lower()
+
+
 def test_fixture_is_fifty():
     assert len(LEAKS) == 50 and all(secret in text for text, secret in LEAKS)
 
@@ -78,7 +83,7 @@ def test_personal_data_never_reaches_the_wire(gate, wire, text, secret):
         gate.understand(text, CATALOG)
     except Blocked:
         pass
-    assert secret.lower() not in "".join(wire.sent).lower()
+    assert not _leaked(secret, "".join(wire.sent))
 
 
 @pytest.mark.parametrize("text,secret", LEAKS)
@@ -87,7 +92,7 @@ def test_the_second_provider_is_behind_the_same_gate(google, wire, text, secret)
         google.understand(text, CATALOG)
     except Blocked:
         pass
-    assert secret.lower() not in "".join(wire.sent).lower()
+    assert not _leaked(secret, "".join(wire.sent))
 
 
 def test_file_contents_never_go_where_they_may_be_trained_on(google, wire):
@@ -187,7 +192,7 @@ def test_key_never_lands_in_database_or_error(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("text,secret", [x for x in LEAKS[:36]])
 def test_scrub_removes_red_data_before_storage(text, secret):
-    assert secret.lower() not in red.scrub(text).lower()
+    assert not _leaked(secret, red.scrub(text))
 
 
 @pytest.mark.parametrize("text", ["ingetin jam 8 ada kelas", "tubes nlp dikumpul jumat jam 23.59", "tgl 31-12-2026 presentasi", "buka spotify sm discord", "catat ide tubes: pakai dataset 5000 baris", "besok jam 08.30 kelas online"])
@@ -204,7 +209,7 @@ def test_only_known_hosts_and_no_redirects():
         egress.loopback(8080, "@evil.example/", {})
 
 
-NETWORK = {"httpx", "requests", "urllib.request", "http.client", "aiohttp", "websockets", "anthropic", "openai", "socket", "ftplib", "smtplib", "urllib3", "huggingface_hub"}
+NETWORK = {"httpx", "requests", "urllib", "urllib.request", "http.client", "aiohttp", "websockets", "anthropic", "openai", "socket", "ftplib", "smtplib", "urllib3", "huggingface_hub"}
 
 
 def test_only_privacy_package_touches_the_network():
@@ -219,7 +224,9 @@ def test_only_privacy_package_touches_the_network():
             names = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module, *(f"{node.module}.{a.name}" for a in node.names)] if isinstance(node, ast.ImportFrom) and node.module else []
             if isinstance(node, ast.Call) and getattr(node.func, "id", getattr(node.func, "attr", "")) in {"__import__", "import_module"}:
                 names.append("impor dinamis")
-            found += [(rel, n) for n in names if n in NETWORK or n.split(".")[0] in NETWORK or n == "impor dinamis"]
+            if isinstance(node, ast.Attribute) and node.attr in {"post_ai", "open_connection", "create_connection"} or isinstance(node, ast.Constant) and node.value in ("curl", "curl.exe", "bitsadmin", "certutil"):
+                found.append((rel, "jalan memutar ke jaringan"))
+            found += [(rel, n) for n in names if not n.startswith("urllib.parse") and (n in NETWORK or n.split(".")[0] in NETWORK or n == "impor dinamis")]
     # Soket pendengar loopback milik server lokal; bukan sambungan keluar.
     assert [f for f in found if f != ("levian/shell/app.py", "socket")] == []
 

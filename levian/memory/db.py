@@ -55,6 +55,7 @@ class Memory:
 
     def finish_task(self, task_id: int) -> bool:
         with self._lock:
+            self._db.execute("UPDATE cards SET state='selesai' WHERE source LIKE ?", (f"tenggat-{int(task_id)}-%",))
             return self._db.execute("UPDATE tasks SET done_at=? WHERE id=? AND done_at IS NULL", (datetime.now().isoformat(), task_id)).rowcount == 1
 
     # Kartu dan pengingat

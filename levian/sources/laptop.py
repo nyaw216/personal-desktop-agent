@@ -122,6 +122,10 @@ def read(seconds: float = 0.4) -> State:
                  zone, hogs=top(ram, 0.3), busy=top(busy, 5), **card)
 
 
+def _koma(gb: float) -> str:
+    return f"{gb:.1f}".replace(".", ",")
+
+
 def answer(s: State, question: str) -> str:
     """Pertanyaan yang menyebut bendanya dijawab dengan angkanya. Kosong bila keluhannya umum."""
     q = question.lower()
@@ -130,8 +134,8 @@ def answer(s: State, question: str) -> str:
     if re.search(r"\b(?:baterai|batre|batere|battery|dicas|ngecas)", q) and s.battery is not None:
         return f"Baterai {s.battery}%, {'sedang dicas' if s.plugged else 'tidak dicas'}."
     if re.search(r"\b(?:ram|memori)(?:ku|nya)?\b", q):
-        most = ", ".join(f"{n} {gb:.1f} GB" for n, gb in s.hogs)
-        return f"RAM terpakai {s.ram:.0f}%, sisa {s.ram_free_gb:.1f} GB." + (f" Terbanyak: {most}." if most else "")
+        most = ", ".join(f"{n} {_koma(gb)} GB" for n, gb in s.hogs)
+        return f"RAM terpakai {s.ram:.0f}%, sisa {_koma(s.ram_free_gb)} GB." + (f" Terbanyak: {most}." if most else "")
     if re.search(r"\b(?:suhu|temperatur|temp|derajat)", q) and (s.gpu_c is not None or s.zone_c is not None):
         return " ".join(([f"GPU {s.gpu_c}°C."] if s.gpu_c is not None else []) + ([f"Badan laptop sekitar {s.zone_c:.0f}°C."] if s.zone_c is not None else []))
     return ""
@@ -146,7 +150,7 @@ def diagnose(s: State) -> tuple[str, list[str], str | None]:
     if (s.zone_c or 0) >= 95:
         causes.append(f"badan laptop panas (sekitar {s.zone_c:.0f}°C)")
     if s.ram >= 88:
-        causes.append(f"RAM hampir penuh, sisa {s.ram_free_gb:.1f} GB")
+        causes.append(f"RAM hampir penuh, sisa {_koma(s.ram_free_gb)} GB")
         close = s.hogs[0][0] if s.hogs else None
     if s.cpu >= 85:
         causes.append(f"prosesor bekerja {s.cpu:.0f}%" + (f", paling banyak oleh {s.busy[0][0]}" if s.busy else ""))
@@ -156,14 +160,14 @@ def diagnose(s: State) -> tuple[str, list[str], str | None]:
         causes.append(f"disk C sisa {s.disk_free_gb:.0f} GB")
     if s.plugged is False:
         causes.append("sedang memakai baterai, jadi performanya dibatasi")
-    details = [f"Prosesor {s.cpu:.0f}% · RAM {s.ram:.0f}% (sisa {s.ram_free_gb:.1f} GB)"]
+    details = [f"Prosesor {s.cpu:.0f}% · RAM {s.ram:.0f}% (sisa {_koma(s.ram_free_gb)} GB)"]
     if s.gpu_c is not None:
         details.append(f"GPU {s.gpu:.0f}%, {s.gpu_c}°C · memori GPU {s.vram:.0f}%")
     if s.zone_c is not None:
         details.append(f"Suhu badan laptop sekitar {s.zone_c:.0f}°C (perkiraan)")
     details.append(f"Disk C sisa {s.disk_free_gb:.0f} GB")
     if s.hogs:
-        details.append("RAM terbanyak: " + ", ".join(f"{n} {gb:.1f} GB" for n, gb in s.hogs))
+        details.append("RAM terbanyak: " + ", ".join(f"{n} {_koma(gb)} GB" for n, gb in s.hogs))
     text = "; ".join(causes)
     warm = (s.zone_c or 0) >= 88 or (s.gpu_c or 0) >= 80
     calm = "Laptopnya sedang panas, tapi RAM dan bebannya wajar. Beri ruang di bawahnya supaya udaranya lewat." if warm else "Laptopnya terlihat wajar. Tidak ada yang membebani sekarang."

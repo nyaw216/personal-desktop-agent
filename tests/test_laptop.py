@@ -19,7 +19,7 @@ def test_every_condition_gets_a_plain_answer(change, says, closes):
     assert says in message and details and close == closes
 
 
-@pytest.mark.parametrize("question, says", [("sisa disk berapa", "Disk C sisa 200 GB"), ("ram ku kepake sama apa aja", "Terbanyak: Chrome 2.1 GB"), ("batreku tinggal berapa", "Baterai 40%, sedang dicas"),
+@pytest.mark.parametrize("question, says", [("sisa disk berapa", "Disk C sisa 200 GB"), ("ram ku kepake sama apa aja", "Terbanyak: Chrome 2,1 GB"), ("batreku tinggal berapa", "Baterai 40%, sedang dicas"),
                                             ("suhunya berapa sekarang", "GPU 55°C"), ("kok ngelag", "")])
 def test_named_part_is_answered_directly(question, says):
     reply = answer(replace(CALM, **CARD, battery=40), question)

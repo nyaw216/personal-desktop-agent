@@ -1,6 +1,6 @@
 """Menjalankan otak AI pada kalimat uji atau sampel latih, memakai kode produksi yang sama.
 
-python -m evals.llm <model|haiku|gemini> <uji|latih[:biji]> <folder model> <llama-server.exe> <keluaran.json>
+python -m evals.llm <model|haiku|gemini> <uji|baru|mandiri|latih[:biji]> <folder model> <llama-server.exe> <keluaran.json>
 """
 
 from __future__ import annotations
@@ -23,8 +23,8 @@ DATA = Path(__file__).with_name("data")
 
 
 def cases(which: str) -> list[dict]:
-    rows = [json.loads(line) for line in (DATA / {"uji": "test.jsonl", "baru": "baru.jsonl"}.get(which, "train.jsonl")).read_text(encoding="utf-8").splitlines() if line.strip()]
-    if which in ("uji", "baru"):
+    rows = [json.loads(line) for line in (DATA / f"{ {'uji': 'test'}.get(which, 'train' if which.startswith('latih') else which) }.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+    if not which.startswith("latih"):
         return rows
     groups: dict[str, list[dict]] = {}
     for row in rows:

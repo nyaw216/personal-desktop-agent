@@ -98,6 +98,8 @@ class Question:
     options: tuple[Command, ...] = ()
     refused: bool = False
     """True bila memang di luar kemampuan, bukan sekadar kurang jelas."""
+    needs: str = ""
+    """Yang masih kurang: "waktu", "isi", "mode", atau "nama". Jawaban berikutnya boleh hanya melengkapi itu."""
 
 
 @dataclass(frozen=True)

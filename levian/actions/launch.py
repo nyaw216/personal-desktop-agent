@@ -7,6 +7,7 @@ import os
 import subprocess
 import time
 from ctypes import wintypes
+from dataclasses import replace
 
 from levian.actions.base import ActionError, Context, Outcome, Preview, names, register, with_message
 from levian.config import safe_url
@@ -87,6 +88,7 @@ def check_open(ctx: Context, cmd: Command, outcome: Outcome) -> Outcome | None:
         parts.append(f"{names(hidden)} jalan, tapi jendelanya belum terlihat.")
     if missing:
         parts.append(f"{names(missing)} belum berhasil terbuka.")
+        outcome = replace(outcome, partial=True)
     return with_message(outcome, " ".join(parts)) if fresh or hidden else None
 
 

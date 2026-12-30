@@ -11,7 +11,8 @@ export function bar(akar) {
   const { input, tombol } = komposer();
   const keluaran = h('div', { class: 'keluaran', 'aria-live': 'polite' });
   const wadah = h('main', { class: 'bar' },
-    h('div', { class: 'komposer' }, bara, input, privat, h('kbd', { class: 'petunjuk', text: 'Esc' }), tombol),
+    h('div', { class: 'komposer' }, bara, input, privat, h('kbd', { class: 'petunjuk', text: 'Esc' }), tombol,
+      h('button', { type: 'button', class: 'tombol-ikon', 'aria-label': 'Setelan', title: 'Setelan', onclick: () => { panggil('open_view', 'settings'); sembunyi(); } }, ikon('atur'))),
     keluaran);
   akar.replaceChildren(wadah);
 
@@ -29,7 +30,7 @@ export function bar(akar) {
     const b = perintah?.balasan;
     // App yang baru dibuka mengambil fokus. Bar tidak boleh diam di layar seolah masih menerima ketikan.
     const lepas = !document.hasFocus();
-    if (document.hidden || b?.status !== 'selesai' || (b.details?.length && !lepas) || input.value) return;
+    if (document.hidden || b?.status !== 'selesai' || b.options?.length || (b.details?.length && !lepas) || input.value) return;
     if (keluaran.matches(':hover') || keluaran.contains(document.activeElement)) return;
     timerTutup = setTimeout(() => { sembunyi(); perintah.bersih(); }, b.details?.length ? JEDA_BACA : JEDA_TUTUP);
   }

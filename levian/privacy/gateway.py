@@ -108,6 +108,16 @@ class Gateway:
                 raise Unavailable(f"{to.label} tidak bisa dihubungi.") from None
             raise
 
+    def handed_over(self, text: str) -> None:
+        """Serahan ke Claude Code dijalankan user di jendelanya sendiri, tanpa samaran. Tetap dicatat supaya halaman kiriman lengkap."""
+        if self._private() or red.find(text):
+            raise Blocked("Kalimat ini tidak boleh keluar dari laptop.")
+        self._record("serahkan ke Claude Code", text, 0.0)
+
+    def prune(self) -> None:
+        with self._db() as c:
+            c.execute("DELETE FROM outbox WHERE at<?", (f"{datetime.now():%Y-%m-%d}",))
+
     def _record(self, purpose: str, body: str, usd: float) -> int:
         now = datetime.now()
         with self._db() as c:
@@ -126,9 +136,8 @@ class Gateway:
 
     def outbox(self) -> list[dict[str, Any]]:
         """Isi persis kiriman hari ini. Yang lebih lama dibuang."""
-        today = f"{datetime.now():%Y-%m-%d}"
+        self.prune()
         with self._db() as c:
-            c.execute("DELETE FROM outbox WHERE at<?", (today,))
             return [dict(zip(("id", "at", "purpose", "body", "usd"), r)) for r in c.execute("SELECT * FROM outbox ORDER BY id")]
 
     def clear_outbox(self) -> int:
