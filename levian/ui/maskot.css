@@ -1,0 +1,102 @@
+/* Levian. Bentuk dan warnanya di sini, perilakunya di maskot.js. */
+.levian {
+  --lv-kulit: light-dark(#3f8fc4, #5aa9dc); --lv-gelap: light-dark(#2a6f9f, #3a84b6); --lv-perut: light-dark(#dff1f8, #d5ecf6);
+  --lv-tinta: #10222f; --lv-pipi: #ff9d7c;
+  width: 96px; height: 96px; flex: none; overflow: visible;
+}
+.lv-kulit { fill: var(--lv-kulit); }
+.lv-kulit-gelap { fill: var(--lv-gelap); }
+.lv-perut { fill: var(--lv-perut); }
+.lv-lipit { fill: none; stroke: var(--lv-gelap); stroke-width: 1.8; stroke-linecap: round; opacity: .45; }
+.lv-tangkai { fill: none; stroke: var(--lv-gelap); stroke-width: 4; stroke-linecap: round; }
+.lv-pendar { fill: #ff8d4f; opacity: .28; }
+.lv-lidah { fill: #ff8d4f; }
+.lv-inti { fill: #ffd98f; }
+.lv-pipi { fill: var(--lv-pipi); opacity: .55; }
+.lv-mata-buka ellipse { fill: var(--lv-tinta); }
+.lv-kilau { fill: #fff; }
+.lv-mata-garis path, .lv-alis path, .lv-mulut-senyum, .lv-mulut-sedih { fill: none; stroke: var(--lv-tinta); stroke-width: 3.2; stroke-linecap: round; }
+.lv-mulut-senyum, .lv-mulut-sedih { stroke-width: 2.6; }
+.lv-mulut-lebar, .lv-mulut-o { fill: var(--lv-tinta); }
+.lv-gelembung circle { fill: none; stroke: var(--lv-kulit); stroke-width: 2; }
+.lv-tanda-tidur path { fill: none; stroke: var(--redup); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.lv-benda rect { fill: var(--bara-samar); stroke: var(--bara); stroke-width: 2; }
+
+/* Bagian yang hanya muncul pada rupa tertentu. */
+.lv-mata-garis, .lv-alis, .lv-mulut-lebar, .lv-mulut-o, .lv-mulut-sedih, .lv-gelembung, .lv-tanda-tidur, .lv-benda { display: none; }
+.levian:is([data-rupa="senang"], [data-rupa="tidur"]) .lv-mata-buka,
+.levian:is([data-rupa="senang"], [data-rupa="tanya"], [data-rupa="pikir"], [data-rupa="maaf"], [data-rupa="waspada"]) .lv-mulut-senyum { display: none; }
+.levian[data-rupa="senang"] :is(.lv-mata-senang, .lv-mulut-lebar),
+.levian[data-rupa="tidur"] :is(.lv-mata-tidur, .lv-tanda-tidur),
+.levian[data-rupa="tanya"] :is(.lv-alis-tanya, .lv-mulut-o),
+.levian[data-rupa="pikir"] :is(.lv-gelembung, .lv-mulut-o),
+.levian[data-rupa="kerja"] .lv-benda,
+.levian[data-rupa="maaf"] .lv-mulut-sedih,
+.levian[data-rupa="waspada"] :is(.lv-mulut-o, .lv-alis-cemas),
+.levian[data-rupa="maaf"] .lv-alis-cemas { display: inline; }
+
+.levian * { transform-box: fill-box; }
+.lv-badan, .lv-mata { transform-origin: 50% 60%; }
+.lv-mata-buka { transform: translate(var(--lx, 0), var(--ly, 0)); transition: transform .18s ease-out; }
+.levian[data-rupa="simak"] .lv-mata-buka { transform: translate(2px, 2px) scale(1.06); }
+.levian[data-rupa="pikir"] .lv-mata-buka { transform: translate(3px, -4px); }
+.levian[data-rupa="maaf"] .lv-mata-buka { transform: translate(0, 3px) scaleY(.8); }
+.levian[data-rupa="tanya"] .lv-badan { transform: rotate(-7deg); }
+.levian[data-gerak="kedip"] .lv-mata-buka { transform: scaleY(.08); transition-duration: .07s; }
+.levian[data-gerak="lirik"] .lv-mata-buka { transform: translateX(4px); }
+.lv-badan { transition: transform .22s cubic-bezier(.3, 1.4, .5, 1); }
+
+/* Lentera = otak: padam saat istirahat, redup saat menyiapkan. */
+.levian[data-lentera="padam"] .lv-pendar, .levian[data-rupa="tidur"] .lv-pendar { opacity: 0; }
+.levian[data-lentera="padam"] .lv-lidah, .levian[data-rupa="tidur"] .lv-lidah { fill: var(--lv-gelap); }
+.levian[data-lentera="padam"] .lv-inti, .levian[data-rupa="tidur"] .lv-inti { fill: var(--lv-kulit); }
+.levian[data-lentera="hangat"] .lv-pendar { opacity: .12; }
+.levian:is([data-rupa="pikir"], [data-rupa="kerja"], [data-rupa="waspada"]) .lv-lidah { fill: #ff8d4f; }
+.levian:is([data-rupa="pikir"], [data-rupa="kerja"], [data-rupa="waspada"]) .lv-inti { fill: #ffd98f; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .levian[data-rupa]:not([data-rupa="diam"], [data-rupa="tidur"], [data-rupa="tanya"], [data-rupa="maaf"]) { animation: lv-layang 1.8s ease-in-out infinite; }
+  .levian:is([data-rupa="pikir"], [data-rupa="kerja"]) .lv-pendar { animation: lv-denyut .9s ease-in-out infinite; transform-origin: center; }
+  .levian[data-rupa="pikir"] .lv-gelembung circle { animation: lv-gelembung 1.2s ease-out infinite; transform-origin: center; }
+  .levian[data-rupa="pikir"] .lv-gelembung circle:nth-child(2) { animation-delay: .2s; }
+  .levian[data-rupa="pikir"] .lv-gelembung circle:nth-child(3) { animation-delay: .4s; }
+  .levian[data-rupa="kerja"] .lv-benda rect { animation: lv-benda .8s ease-in-out infinite alternate; transform-origin: center; }
+  .levian[data-rupa="kerja"] .lv-benda rect:nth-child(2) { animation-delay: .25s; }
+  .levian[data-rupa="kerja"] .lv-benda rect:nth-child(3) { animation-delay: .5s; }
+  .levian[data-rupa="senang"] .lv-badan { animation: lv-lompat .5s cubic-bezier(.3, 1.4, .5, 1) 1; }
+  .levian:is([data-rupa="senang"], [data-gerak="kibas"]) .lv-ekor { animation: lv-kibas .4s ease-in-out 3 alternate; transform-origin: 0 100%; }
+  .levian:is([data-rupa="senang"], [data-rupa="waspada"]) .lv-sirip { animation: lv-kibas .3s ease-in-out 4 alternate; transform-origin: 50% 0; }
+}
+@keyframes lv-layang { 50% { transform: translateY(-5px); } }
+@keyframes lv-denyut { 50% { opacity: .6; transform: scale(1.25); } }
+@keyframes lv-gelembung { from { opacity: 0; transform: translateY(8px) scale(.5); } 60% { opacity: 1; } to { opacity: 0; transform: translateY(-6px); } }
+@keyframes lv-benda { to { transform: translateY(-6px) rotate(14deg); } }
+@keyframes lv-lompat { 40% { transform: translateY(-10px) scale(1.04, .98); } }
+@keyframes lv-kibas { from { transform: rotate(-8deg); } to { transform: rotate(12deg); } }
+
+/* Balon bicara */
+.adegan { display: flex; align-items: flex-start; gap: var(--j3); flex: 0 1 auto; min-height: 0; }
+.adegan > .sapa { flex: none; border: 0; background: none; border-radius: 50%; padding: 0; line-height: 0; }
+.adegan .levian { width: 104px; height: 104px; }
+.balon { position: relative; flex: 1; min-width: 0; min-height: 0; max-height: 100%; display: flex; flex-direction: column; margin-top: var(--j3); }
+.ucapan, .balon .balasan, .balon .galat, .balon .menunggu { border: 1px solid var(--garis); border-radius: 16px; background: var(--muka); padding: var(--j3) var(--j4); }
+.balon::before { content: ""; position: absolute; left: -7px; top: 34px; width: 13px; height: 13px; background: var(--balon-isi, var(--muka)); border: solid var(--balon-garis, var(--garis)); border-width: 0 0 1px 1px; transform: rotate(45deg); z-index: 1; }
+.balon:has([data-status="gagal"], .galat) { --balon-isi: var(--buruk-samar); --balon-garis: var(--buruk); }
+.balon:has([data-status="konfirmasi"]) { --balon-isi: var(--bara-samar); --balon-garis: var(--bara); }
+.balon .balasan:is([data-status="konfirmasi"], [data-status="gagal"]), .balon .galat { background: var(--balon-isi); border-color: var(--balon-garis); }
+.balon .balasan[data-status="ditolak"] { border-style: solid; border-color: var(--garis); background: var(--muka); }
+.balon .menunggu { color: var(--redup); }
+.ucapan h1 { font-size: 18px; }
+.ucapan .status { margin: 0; min-height: 28px; padding: 0; max-width: 100%; }
+.balon .keluaran:not(:empty) + .ucapan { display: none; }
+.balon .keluaran { min-height: 0; }
+
+.panel-atas { display: flex; align-items: center; gap: var(--j2); min-height: 32px; margin: -4px -6px -4px 0; }
+.panel-atas p { flex: 1; font-size: 13px; }
+.panel .isi { flex: 1 1 0; }
+[data-balasan-luas] .adegan { flex: 1 1 auto; }
+[data-balasan-luas] .isi { display: none; }
+
+.bar .levian { width: 50px; height: 50px; margin: 0 var(--j1) 0 -4px; }
+.kartu .levian { width: 76px; height: 76px; }
+.setelan-kepala .levian { width: 32px; height: 32px; }

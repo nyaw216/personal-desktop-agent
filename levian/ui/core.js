@@ -89,16 +89,8 @@ export function ikon(nama, kelas = '') {
     if (k) p.setAttribute('class', k);
     svg.append(p);
   };
-  if (nama === 'nyala') {
-    tambah('M12.5 2.5c.3 3.6 6.5 6 6.5 11.7a7 7 0 0 1-14 0c0-2.7 1.3-4.6 2.8-6 .1 1.9.9 2.9 2.1 3.2-.7-3.3.4-6.5 2.6-8.9z', 'lidah');
-    tambah('M12 13c.3 1.7 2.7 2.5 2.7 4.7a2.7 2.7 0 0 1-5.4 0c0-1.6 1.2-2.8 2.7-4.7z', 'inti');
-  } else tambah(JALUR[nama]);
+  tambah(JALUR[nama]);
   return svg;
-}
-
-// Bara = status otak: menyala bila siap, hanya garis bila menyiapkan, abu bila mati.
-export function setBara(svg, state) {
-  svg.dataset.bara = state === 'siap' ? 'siap' : state === 'memuat' || state === 'mengunduh' ? 'hangat' : 'padam';
 }
 
 export function galatKotak(err, cobaLagi) {

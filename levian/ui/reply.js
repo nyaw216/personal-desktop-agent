@@ -8,12 +8,13 @@ const STATUS = {
   pilih: ['Pilih salah satu', 'daftar'],
   ditolak: ['Tidak dijalankan', 'lewati'],
 };
+const RUPA = { selesai: ['senang', 2600], gagal: ['maaf'], ditolak: ['maaf', 4000], konfirmasi: ['tanya'], pilih: ['tanya'] };
 const YA = /^(?:ya+|iya+|y|yes|yoi|yup|oke?|okay|sip|gas+|boleh|lanjut|setuju|betul|bener)(?:\s+(?:dong|deh|aja|ingat|lanjut|gas))*[\s.!]*$/i;
 const TIDAK = /^(?:g|ga+|gak|ngga+k?|engga+k?|tidak|jangan|batal(?:in)?|no|nope)(?:\s+(?:jadi|usah|dulu|deh|dong))*[\s.!]*$/i;
 const SUMBER = { lokal: 'di laptop', otak: 'di laptop', klik: 'di laptop', haiku: 'lewat Haiku', gemini: 'lewat Gemini' };
 
 // Alur satu perintah, dipakai panel dan bar. `keluaran` adalah wilayah aria-live yang tetap ada.
-export function buatPerintah({ input, keluaran, wadah, onUbah }) {
+export function buatPerintah({ input, keluaran, wadah, onUbah, sosok }) {
   let balasan = null;
   let sibuk = false;
   let teksTerakhir = '';
@@ -44,6 +45,7 @@ export function buatPerintah({ input, keluaran, wadah, onUbah }) {
     const fokusDiKeluaran = keluaran.contains(document.activeElement);
     setSibuk(true);
     if (fokusDiKeluaran) input.focus();
+    sosok?.rupa(path === '/api/choose' ? 'kerja' : 'pikir');
     tunda = setTimeout(() => {
       balasan = null;
       tampil(h('p', { class: 'menunggu', text: 'Sedang dikerjakan…' }));
@@ -53,6 +55,7 @@ export function buatPerintah({ input, keluaran, wadah, onUbah }) {
       clearTimeout(tunda);
       setSibuk(false);
       balasan = hasil;
+      sosok?.rupa(...(RUPA[hasil.status] ?? ['diam']));
       if (hasil.status === 'gagal' || hasil.status === 'ditolak') {
         if (!input.value) input.value = teksTerakhir;
         input.select();
@@ -64,6 +67,7 @@ export function buatPerintah({ input, keluaran, wadah, onUbah }) {
       setSibuk(false);
       balasan = null;
       if (!input.value) input.value = teksTerakhir;
+      sosok?.rupa('maaf');
       tampil(galatKotak(err, () => minta(path, body)));
     }
   }
@@ -98,6 +102,7 @@ export function buatPerintah({ input, keluaran, wadah, onUbah }) {
 
   function bersih() {
     balasan = null;
+    sosok?.rupa('diam');
     ajak(AJAKAN);
     tampil(null);
   }
@@ -136,6 +141,8 @@ export function buatPerintah({ input, keluaran, wadah, onUbah }) {
           h('kbd', { text: String(i + 1) }), h('span', { text: o.label }))))) : null),
       aksi.length ? h('div', { class: 'aksi' }, aksi) : null);
   }
+
+  input.addEventListener('input', () => { if (!sibuk) sosok?.rupa(input.value ? 'simak' : 'diam'); });
 
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.isComposing) {

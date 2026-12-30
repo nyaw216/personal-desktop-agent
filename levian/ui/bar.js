@@ -1,22 +1,22 @@
-import { api, h, ikon, setBara, panggil } from './core.js';
+import { api, h, ikon, panggil } from './core.js';
+import { maskot, LENTERA } from './maskot.js';
 import { buatPerintah, komposer } from './reply.js';
 
 const JEDA_TUTUP = 1600;
 const JEDA_BACA = 6000;
 
 export function bar(akar) {
-  const bara = ikon('nyala', 'bara');
-  setBara(bara, 'siap');
+  const sosok = maskot();
   const privat = h('span', { class: 'lencana', hidden: true, title: 'Mode Privat: tidak ada yang keluar dari laptop' }, ikon('gembok'), 'Privat');
   const { input, tombol } = komposer();
   const keluaran = h('div', { class: 'keluaran', 'aria-live': 'polite' });
   const wadah = h('main', { class: 'bar' },
-    h('div', { class: 'komposer' }, bara, input, privat, h('kbd', { class: 'petunjuk', text: 'Esc' }), tombol),
+    h('div', { class: 'komposer' }, sosok.el, input, privat, h('kbd', { class: 'petunjuk', text: 'Esc' }), tombol),
     keluaran);
   akar.replaceChildren(wadah);
 
   let timerTutup;
-  const perintah = buatPerintah({ input, keluaran, wadah, onUbah: aturTutup });
+  const perintah = buatPerintah({ input, keluaran, wadah, sosok, onUbah: aturTutup });
 
   function sembunyi() {
     clearTimeout(timerTutup);
@@ -62,11 +62,10 @@ export function bar(akar) {
   async function refresh() {
     try {
       const data = await api('GET', '/api/home');
-      setBara(bara, data.brain.state);
-      bara.setAttribute('title', data.brain.label);
+      sosok.lentera(LENTERA[data.brain.state] ?? 'padam');
       privat.hidden = !data.private;
     } catch {
-      setBara(bara, 'mati');
+      sosok.lentera('padam');
     }
   }
 

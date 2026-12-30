@@ -1,4 +1,5 @@
 import { api, h, ikon, panggil, galatKotak } from './core.js';
+import { maskot } from './maskot.js';
 
 export function card(akar) {
   const wadah = h('main', { class: 'kartu-jendela', 'aria-live': 'polite' });
@@ -19,8 +20,10 @@ export function card(akar) {
           wadah.replaceChildren(galatKotak(err, refresh));
         }
       });
+      const sosok = maskot();
+      sosok.rupa(k.urgent ? 'waspada' : 'simak', 6000);
       wadah.replaceChildren(h('article', { class: k.urgent ? 'kartu mendesak' : 'kartu' },
-        ikon(k.urgent ? 'awas' : 'nyala', k.urgent ? '' : 'bara'),
+        sosok.el,
         h('div', { class: 'kartu-teks' },
           h('h1', { text: k.title, title: k.title }),
           h('p', { title: k.body }, k.urgent && h('strong', { text: 'Mendesak. ' }), k.body)),

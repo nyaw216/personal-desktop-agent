@@ -22,7 +22,7 @@ from levian.privacy.red import scrub
 from levian.runtime import Runtime
 from levian.shell import native
 
-SIZES = {"panel": (460, 420), "bar": (640, 64), "card": (360, 112), "settings": (720, 640)}
+SIZES = {"panel": (460, 470), "bar": (640, 64), "card": (360, 112), "settings": (720, 640)}
 _LINKS = {"google_ai_studio": "https://aistudio.google.com/apikey", "claude_console": "https://platform.claude.com/settings/keys", "model_license": "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF"}
 _BACK = "#171412"
 log = logging.getLogger("levian")

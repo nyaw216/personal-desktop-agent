@@ -1,4 +1,5 @@
 import { api, h, ikon, panggil, galatKotak } from './core.js';
+import { maskot } from './maskot.js';
 
 const OTAK = [
   ['privat', 'Privat', 'Semua dikerjakan di laptop. Tidak ada yang keluar.'],
@@ -205,10 +206,9 @@ export function settings(akar) {
     bagian('rutinitas', 'Rutinitas', rutinitas),
     bagian('kiriman', 'Yang dikirim hari ini', kiriman));
 
-  const bara = ikon('nyala', 'bara');
-  bara.dataset.bara = 'siap';
+  const sosok = maskot();
   akar.replaceChildren(h('div', { class: 'setelan' },
-    h('header', { class: 'setelan-kepala' }, bara, h('h1', { text: 'Setelan Levian' }), kabar),
+    h('header', { class: 'setelan-kepala' }, sosok.el, h('h1', { text: 'Setelan Levian' }), kabar),
     h('nav', { 'aria-label': 'Bagian setelan' }, tautan.map(([id, t]) => h('a', { href: `#${id}`, text: t }))),
     h('main', {}, galat, isi)));
   isi.hidden = true;

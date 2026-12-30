@@ -1,12 +1,13 @@
-import { api, h, ikon, setBara, panggil, bridge, galatKotak } from './core.js';
+import { api, h, ikon, panggil, bridge, galatKotak } from './core.js';
+import { maskot, LENTERA } from './maskot.js';
 import { buatPerintah, komposer } from './reply.js';
 
 const CONTOH = ['ada tugas mepet?', 'kok laptopku ngelag?', 'buka spotify'];
+const SAHUTAN = ['Hei, geli!', 'Aku di sini kok.', 'Butuh apa? Ketik saja.', 'Lenteraku masih nyala.', 'Yuk, mau ngapain?'];
 const JAM = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit' });
 
 export function panel(akar) {
-  const bara = ikon('nyala', 'bara');
-  setBara(bara, 'memuat');
+  const sosok = maskot();
   const sapaan = h('h1', { text: 'Halo.' });
   const tanggal = h('span', {});
   const jam = h('time', {});
@@ -18,18 +19,19 @@ export function panel(akar) {
   const { input, tombol } = komposer();
 
   const wadah = h('main', { class: 'panel' },
-    h('header', { class: 'kepala' },
-      bara,
-      h('div', { class: 'kepala-teks' }, sapaan, h('p', { class: 'redup' }, tanggal, jam)),
+    h('header', { class: 'panel-atas' },
+      h('p', { class: 'redup' }, tanggal, jam), privat,
       h('button', { type: 'button', class: 'tombol-ikon', 'aria-label': 'Setelan', title: 'Setelan', onclick: bukaSetelan }, ikon('atur'))),
-    h('div', { class: 'status-baris' }, otak, privat),
-    h('div', { class: 'isi' }, hal, keluaran),
+    h('div', { class: 'adegan' },
+      h('button', { type: 'button', class: 'sapa', 'aria-label': 'Sapa Levian', onclick: disapa }, sosok.el),
+      h('div', { class: 'balon' }, keluaran, h('div', { class: 'ucapan' }, sapaan, otak))),
+    h('div', { class: 'isi' }, hal),
     chip,
     h('div', { class: 'komposer' }, input, tombol));
   akar.replaceChildren(wadah);
 
   const perintah = buatPerintah({
-    input, keluaran, wadah,
+    input, keluaran, wadah, sosok,
     onUbah(b, ada) {
       wadah.toggleAttribute('data-ada-balasan', ada);
       const luas = !!b && (['konfirmasi', 'pilih'].includes(b.status) || b.details?.length > 0 || b.message.length > 90);
@@ -40,6 +42,28 @@ export function panel(akar) {
   wadah.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { perintah.tutup(); input.focus(); }
   });
+
+  // Disentuh: menyahut sebentar, lalu kembali ke sapaan semula.
+  let salam = 'Halo.';
+  let kembali;
+  function disapa() {
+    sosok.rupa('senang', 1800);
+    if (perintah.balasan) return;
+    clearTimeout(kembali);
+    sapaan.textContent = SAHUTAN[Math.floor(Math.random() * SAHUTAN.length)];
+    kembali = setTimeout(() => { sapaan.textContent = salam; }, 3000);
+    input.focus();
+  }
+
+  // Sepuluh menit tidak disentuh, ia tidur; kursor atau ketikan membangunkannya.
+  let kantuk;
+  function bangun() {
+    clearTimeout(kantuk);
+    sosok.dasar('diam');
+    kantuk = setTimeout(() => sosok.dasar('tidur'), 600000);
+  }
+  for (const e of ['pointermove', 'keydown', 'focusin']) wadah.addEventListener(e, bangun, { passive: true });
+  bangun();
 
   function bukaSetelan() {
     if (bridge()?.open_view) panggil('open_view', 'settings');
@@ -89,10 +113,10 @@ export function panel(akar) {
     try {
       const data = await api('GET', '/api/home');
       if (ini !== urutan) return;
-      sapaan.textContent = data.greeting;
-      sapaan.title = data.greeting;
+      salam = data.greeting;
+      sapaan.textContent = salam;
       tanggal.textContent = `${data.date_text} · `;
-      setBara(bara, data.brain.state);
+      sosok.lentera(LENTERA[data.brain.state] ?? 'padam');
       otak.textContent = data.brain.label;
       otak.title = `${data.brain.label}. Buka setelan`;
       privat.hidden = !data.private;
@@ -100,7 +124,8 @@ export function panel(akar) {
       chip.replaceChildren(...data.chips.map((c) => h('button', { type: 'button', class: 'chip', text: c.label, title: c.text, onclick: () => { input.focus(); perintah.kirim(c.text); } })));
     } catch (err) {
       if (ini !== urutan) return;
-      setBara(bara, 'mati');
+      sosok.lentera('padam');
+      sosok.rupa('maaf');
       hal.replaceChildren(galatKotak(err, () => { hal.replaceChildren(); refresh(); }));
     }
   }
