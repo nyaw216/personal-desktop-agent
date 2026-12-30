@@ -1,4 +1,4 @@
-"""Kesalahan yang ditemukan peninjau. Tiap test gagal di versi sebelum perbaikannya."""
+"""Kesalahan yang ditemukan peninjau. Sebagian besar gagal di versi sebelum perbaikannya; sisanya menjaga supaya kalimat wajar tidak ikut ditolak."""
 import shutil
 import threading
 import time
@@ -234,7 +234,8 @@ def test_schedules_are_not_red(text):
 
 
 def test_overlapping_secrets_leave_nothing_behind():
-    assert red.scrub("password wifi 12345678 rumahbiru77").count("rumah") == red.scrub("x 0812-3456-7890@contoh.com y").count("contoh") == 0
+    assert red.scrub("password wifi 12345678 rumahbiru77") == "[disembunyikan]"
+    assert red.scrub("x 0812-3456-7890@contoh.com y") == "x [disembunyikan] y"
 
 
 @pytest.mark.parametrize("word", ["2024_skripsi_DewiLestari", "3siti_aminah", "99budi"])
