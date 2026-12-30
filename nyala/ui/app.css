@@ -212,3 +212,5 @@ progress::-webkit-progress-value { background: var(--bara); border-radius: 99px;
   [data-sibuk] .komposer::after { width: 100%; }
 }
 @media (forced-colors: active) { .pilihan input[role="switch"] { appearance: auto; width: 18px; height: 18px; } }
+
+.pilihan:has(input:disabled) { opacity: .6; cursor: not-allowed; }

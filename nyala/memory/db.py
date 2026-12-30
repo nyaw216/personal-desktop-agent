@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS cards(id INTEGER PRIMARY KEY, at TEXT NOT NULL, title
 CREATE TABLE IF NOT EXISTS history(id INTEGER PRIMARY KEY, at TEXT NOT NULL, text TEXT NOT NULL, action TEXT NOT NULL, status TEXT NOT NULL, source TEXT NOT NULL, ms INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS corrections(id INTEGER PRIMARY KEY, at TEXT NOT NULL, text TEXT NOT NULL, wrong TEXT NOT NULL, right TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions(boot TEXT PRIMARY KEY, at TEXT NOT NULL, apps TEXT NOT NULL, project TEXT NOT NULL DEFAULT '');
+CREATE TABLE IF NOT EXISTS choices(text TEXT PRIMARY KEY, at TEXT NOT NULL, action TEXT NOT NULL, item TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS moves(id INTEGER PRIMARY KEY, batch TEXT NOT NULL, source TEXT NOT NULL, target TEXT NOT NULL);
 """
 
@@ -41,7 +42,7 @@ class Memory:
 
     def prune(self, now: datetime | None = None) -> None:
         limit = ((now or datetime.now()) - timedelta(days=RETENTION_DAYS)).isoformat()
-        for table, column in (("history", "at"), ("corrections", "at"), ("sessions", "at"), ("cards", "at"), ("tasks", "done_at")):
+        for table, column in (("history", "at"), ("corrections", "at"), ("choices", "at"), ("sessions", "at"), ("cards", "at"), ("tasks", "done_at")):
             self._run(f"DELETE FROM {table} WHERE {column} IS NOT NULL AND {column}<?", limit)
 
     # Tugas
@@ -84,6 +85,19 @@ class Memory:
         """Aksi yang pernah kamu pilih untuk kalimat yang persis sama."""
         rows = self._run("SELECT right FROM corrections WHERE text=? ORDER BY id DESC LIMIT 1", scrub(text))
         return rows[0]["right"] if rows else None
+
+    def remember_choice(self, text: str, action: str, item: str) -> None:
+        self._run("INSERT INTO choices VALUES(?,?,?,?) ON CONFLICT(text) DO UPDATE SET at=excluded.at,action=excluded.action,item=excluded.item",
+                  scrub(text.lower()), datetime.now().isoformat(timespec="seconds"), action, item)
+
+    def choice(self, text: str) -> tuple[str, str] | None:
+        """Benda yang pernah kamu pilih saat kalimat yang sama bermakna ganda."""
+        rows = self._run("SELECT action,item FROM choices WHERE text=?", scrub(text.lower()))
+        return (rows[0]["action"], rows[0]["item"]) if rows else None
+
+    def forget_choice(self, text: str) -> bool:
+        with self._lock:
+            return self._db.execute("DELETE FROM choices WHERE text=?", (scrub(text.lower()),)).rowcount == 1
 
     # Sesi terakhir
     def save_session(self, boot: str, apps: list[str], project: str) -> None:

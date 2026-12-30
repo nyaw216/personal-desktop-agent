@@ -53,6 +53,8 @@ export function settings(akar) {
     return [r, h('label', { class: 'pilihan' }, r, h('span', {}, h('strong', { text: judul }), h('small', { text: akibat })))];
   });
 
+  const butuhKunci = h('p', { class: 'redup', text: 'Otomatis dan Haiku bisa dipilih setelah kunci Haiku diisi di bawah.' });
+
   const model = h('div', { class: 'blok' });
   let kunciModel = '';
   function gambarModel(m) {
@@ -119,6 +121,7 @@ export function settings(akar) {
 
   const batas = h('input', { type: 'number', id: 'batas', name: 'batas', min: '0', step: '0.5', inputmode: 'decimal', class: 'angka',
     onchange: () => { if (batas.value !== '' && Number(batas.value) >= 0) simpan(batas, { limit_usd: Number(batas.value) }); else muat(); } });
+  batas.addEventListener('wheel', () => batas.blur(), { passive: true });  // menggulir halaman tidak boleh mengubah batas biaya
   const pakai = h('progress', { max: '1', value: '0', 'aria-label': 'Pemakaian bulan ini' });
   const pakaiTeks = h('p', { class: 'redup angka' });
 
@@ -153,7 +156,7 @@ export function settings(akar) {
   const tautan = [['otak', 'Otak'], ['model', 'Model di laptop'], ['haiku', 'Kunci Haiku'], ['umum', 'Umum'], ['kiriman', 'Yang dikirim']];
 
   const isi = h('div', { class: 'setelan-isi' },
-    bagian('otak', 'Otak', h('fieldset', {}, h('legend', { class: 'sr', text: 'Pilih otak' }), radio.map(([, l]) => l))),
+    bagian('otak', 'Otak', h('fieldset', {}, h('legend', { class: 'sr', text: 'Pilih otak' }), radio.map(([, l]) => l)), butuhKunci),
     bagian('model', 'Model di laptop', model),
     bagian('haiku', 'Kunci Haiku',
       h('label', { for: 'kunci', text: 'Kunci API' }),
@@ -179,8 +182,7 @@ export function settings(akar) {
   const bara = ikon('nyala', 'bara');
   bara.dataset.bara = 'siap';
   akar.replaceChildren(h('div', { class: 'setelan' },
-    h('header', { class: 'setelan-kepala pywebview-drag-region' }, bara, h('h1', { text: 'Setelan NYALA' }), kabar,
-      h('button', { type: 'button', class: 'tombol-ikon', 'aria-label': 'Tutup setelan', title: 'Tutup', onclick: () => panggil('hide') }, ikon('silang'))),
+    h('header', { class: 'setelan-kepala' }, bara, h('h1', { text: 'Setelan NYALA' }), kabar),
     h('nav', { 'aria-label': 'Bagian setelan' }, tautan.map(([id, t]) => h('a', { href: `#${id}`, text: t }))),
     h('main', {}, galat, isi)));
   isi.hidden = true;
@@ -201,7 +203,11 @@ export function settings(akar) {
     }
     kerangka.hidden = true;
     isi.hidden = false;
-    for (const [r] of radio) r.checked = r.value === data.brain_mode;
+    for (const [r] of radio) {
+      r.checked = r.value === data.brain_mode;
+      r.disabled = r.value !== 'privat' && !data.haiku.has_key && !r.checked;  // keluar dari Privat butuh langkah sadar: memasang kunci
+    }
+    butuhKunci.hidden = data.haiku.has_key;
     gambarModel(data.model);
     const { has_key: ada, month_usd: bulan, limit_usd: maks } = data.haiku;
     kunci.placeholder = ada ? 'Tersimpan. Isi untuk ganti.' : 'Tempel kunci di sini…';

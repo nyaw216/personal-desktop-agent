@@ -38,6 +38,8 @@ class _Pending:
     expires: float
     wrong: str = ""
     """Aksi yang ditebak keliru; terisi bila pilihan ini adalah koreksi user."""
+    twin: bool = False
+    """Salah satu dari beberapa benda bernama mirip: pilihannya diingat untuk kalimat yang sama."""
 
 
 @dataclass
@@ -73,6 +75,8 @@ class Engine:
             return self._reply("ditolak", "Pilihan itu sudah kedaluwarsa. Ketik ulang perintahnya, ya.")
         if entry.wrong:
             self.ctx.memory.correct(entry.text, entry.wrong, entry.command.action)
+        if entry.twin and ACTIONS[entry.command.action].permission == "hijau":
+            self.ctx.memory.remember_choice(entry.text, entry.command.action, entry.command.items[0].id)
         return self._guard(entry.text, lambda started: self._execute(entry.command, entry.text, started, entry.approved))
 
     def cancel(self, token: str) -> dict[str, Any]:
@@ -85,6 +89,8 @@ class Engine:
         past = self._past.get(reply_id)
         if past is None:
             return self._reply("ditolak", "Jawaban itu sudah terlalu lama. Ketik ulang perintahnya, ya.")
+        if self.ctx.memory.forget_choice(past.text):
+            return self.command(past.text)  # pilihan lama dilupakan, jadi pertanyaannya muncul lagi
         options = [o for o in self._nearest(past.text) if o[1].action != past.action][:3]
         if not options:
             return self._reply("pilih", "Maaf, salah tangkap. Coba tulis dengan kata lain.")
@@ -141,8 +147,13 @@ class Engine:
         if isinstance(found, Command):
             return self._execute(found, text, started, approved=False)
         if found.options:
+            twin = len(found.options) > 1 and all(len(c.items) == 1 and c.items[0].kind != "mode" for c in found.options)
+            if twin and (known := self.ctx.memory.choice(text)):
+                again = next((c for c in found.options if (c.action, c.items[0].id) == known), None)
+                if again:
+                    return self._execute(again, text, started, approved=False)
             options = [(self._label(c), c) for c in found.options[:3]]
-            return self._reply("pilih", found.message, options=self._offer(options, text), text=text, started=started, source=guess.source)
+            return self._reply("pilih", found.message, options=self._offer(options, text, twin=twin), text=text, started=started, source=guess.source)
         return self._reply("ditolak" if found.refused else "pilih", found.message, text=text, started=started, source=guess.source)
 
     def _nearest(self, text: str) -> list[tuple[str, Command]]:
@@ -166,14 +177,14 @@ class Engine:
         what = ", ".join(i.label for i in cmd.items) or cmd.text
         return f"{TITLES[cmd.action]}: {what[:60]}" if what else TITLES[cmd.action]
 
-    def _offer(self, options: list[tuple[str, Command]] | tuple[tuple[str, Command], ...], text: str, approved: bool = False, wrong: str = "") -> list[dict[str, str]]:
+    def _offer(self, options: list[tuple[str, Command]] | tuple[tuple[str, Command], ...], text: str, approved: bool = False, wrong: str = "", twin: bool = False) -> list[dict[str, str]]:
         result = []
         with self._lock:
             now = time.monotonic()
             self._pending = {k: v for k, v in self._pending.items() if v.expires > now}
             for label, command in options:
                 token = secrets.token_urlsafe(18)
-                self._pending[token] = _Pending(command, text, approved, now + _TOKEN_LIFE, wrong)
+                self._pending[token] = _Pending(command, text, approved, now + _TOKEN_LIFE, wrong, twin)
                 result.append({"label": label, "token": token})
         return result
 

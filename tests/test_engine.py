@@ -5,7 +5,7 @@ import pytest
 from nyala.actions import launch, work
 from nyala.actions.base import register
 from nyala.brain.local import LocalUnavailable
-from nyala.contracts import ACTIONS, Command, Guess, Item
+from nyala.contracts import ACTIONS, Command, Entry, Guess, Item
 from nyala.engine import Engine
 from nyala.privacy.gateway import Unavailable
 from nyala.sources.win import Window
@@ -229,3 +229,19 @@ def test_upcoming_quiz_offers_the_quiz_layout(ctx):
     ctx.memory.add_task("kuis basdat", "", ctx.now() + timedelta(days=1))
     out = work.list_tasks(ctx, Command("cek_tugas"))
     assert [label for label, _ in out.options] == ["Siapkan layar kuis"]
+
+
+def test_choice_between_similar_names_is_remembered_until_corrected(ctx, nothing_real, monkeypatch):
+    from nyala.sources.apps import App
+
+    ctx.apps |= {k: App(k, n, rf"c:\apps\{k}\{k}.exe", rf"c:\apps\{k}") for k, n in (("w", "Hunter Wilds"), ("r", "Hunter Rise"))}
+    ctx.catalog.app += [Entry("w", "Hunter Wilds", ("hunter",)), Entry("r", "Hunter Rise", ("hunter",))]
+    monkeypatch.setattr(launch, "alive", lambda apps: {a.id: "jendela" for a in apps})
+    nyala = engine(ctx, Guess("buka_app", "hunter", confidence=SURE))
+    first = nyala.command("buka hunter")
+    assert first["status"] == "pilih" and len(first["options"]) == 2
+    nyala.choose(first["options"][1]["token"])
+    second = nyala.command("Buka hunter")
+    assert second["status"] == "selesai" and "Hunter Rise" in second["message"]
+    assert nyala.correct(second["id"])["status"] == "pilih"
+    assert nyala.command("buka hunter")["status"] == "pilih"
