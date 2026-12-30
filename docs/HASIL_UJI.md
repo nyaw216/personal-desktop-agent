@@ -52,7 +52,7 @@ Gemini diukur lewat paket gratis pada 31 Desember 2026, dengan kalimat yang suda
 
 ## Kalimat liar
 
-Dua set di atas masih terlalu rapi. Tiga penulis lain, yang tidak melihat kode pencocokan, menulis kalimat yang lebih berantakan: salah ketik parah, curhat dulu baru minta, campur Jawa dan Inggris, ralat di tengah kalimat, larangan, dan jebakan. Versi lama langsung jatuh:
+Dua set di atas masih terlalu rapi. Tiga penulis otomatis yang terpisah, tanpa melihat kode pencocokan, menulis kalimat yang lebih berantakan: salah ketik parah, curhat dulu baru minta, campur Jawa dan Inggris, ralat di tengah kalimat, larangan, dan jebakan. Versi lama langsung jatuh:
 
 | Set, otak Qwen 3.5 4B di belakang pengenal cepat | Kalimat | Versi lama: benar / salah jalan | Sekarang: benar / salah jalan |
 |---|---|---|---|
