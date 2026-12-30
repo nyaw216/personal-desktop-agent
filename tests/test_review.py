@@ -292,8 +292,10 @@ def test_the_named_thing_decides_what_is_opened(text, guess, action, item):
 
 @pytest.mark.parametrize("text, guess, offered", [
     ("pengen nambang diamond", Guess("main_game", "Minecraft", source="otak"), ["main_game"]),  # masuk akal, tetapi namanya tidak disebut
+    ("nyalain diskrod", Guess("buka_app", "dskord", source="otak"), ["buka_app"]),
     ("DISCORD DISCORD", Guess("tutup_app", "Discord", source="otak"), ["buka_app", "tutup_app"]),
     ("gemini dong", Guess("tanya", source="otak"), ["buka_situs"]),
+    ("udahan ah discordnya", Guess("tanya", source="otak"), ["tutup_app", "buka_app"]),
     ("jgn gemini dong", Guess("tanya", source="otak"), []),
 ])
 def test_what_was_not_said_waits_for_one_click(text, guess, offered):

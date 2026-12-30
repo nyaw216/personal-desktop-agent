@@ -222,6 +222,9 @@ def _tawarkan(text: str, catalog: Catalog, source: str) -> Question:
     """Tidak jelas mau apa, tetapi bendanya disebut: tawarkan membukanya, daripada hanya bertanya balik."""
     benda = {(k, e.id): (k, e) for k in _AKSI for e in catalog.of(k) if source != "lokal" and _disebut(text, e)}
     if 1 <= len(benda) <= 3 and not _LARANG.search(text):
+        if len(benda) == 1 and _MENUTUP.search(text) and next(iter(benda))[0] == "app":  # "udahan ah discordnya"
+            item = (_item(*next(iter(benda.values()))),)
+            return Question("Mau ditutup atau dibuka?", (Command("tutup_app", item, source=source), Command("buka_app", item, source=source)))
         return Question("Aku belum yakin. Maksudmu ini?", tuple(Command(_AKSI[k], (_item(k, e),), source=source) for k, e in benda.values()))
     return Question("Maksudnya yang mana? Coba sebut nama app, game, atau tugasnya.")
 
@@ -271,6 +274,9 @@ def _isi(guess: Guess, action: str, text: str, catalog: Catalog, now: datetime) 
                 bagian, dari = target[awal:akhir], awal
                 awal = sela.end() if sela else akhir
                 if bagian.strip() and not any(s < akhir and dari < e for s, e, _ in kena):  # "Interaksi Manusia dan Komputer" itu satu nama
+                    dekat = [(k, e) for k, e in pool if _disebut(bagian, e)]
+                    if 1 <= len(dekat) <= 3:
+                        return Question(f"Aku tidak menemukan \"{bagian.strip()[:40]}\". Maksudmu ini?", tuple(Command(action if action == "tutup_app" else _AKSI[k], (_item(k, e),), source=kirim) for k, e in dekat))
                     return Question(_HILANG.format(bagian.strip()[:40]), needs="nama")
         hasil = match(sumber, pool)
         if not hasil:
