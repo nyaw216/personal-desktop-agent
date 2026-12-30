@@ -285,6 +285,13 @@ class Engine:
         better = self._think(text)
         if better is not None:
             return self._act_on(resolve(better, text, self.ctx.catalog, now), text, started, better)
+        if plain := _PLAIN.match(text):  # kata pertamanya sudah menyebut aksinya, jadi tidak perlu otak
+            action = "catat" if plain[1].lower().startswith(("cat", "note")) else "ingatkan"
+            return self._act_on(resolve(Guess(action, *isian(action, text, self.ctx.catalog), 1.0), text, self.ctx.catalog, now), text, started, guess)
+        if guess.action in ACTIONS and guess.confidence >= 0.2:
+            lacking = resolve(replace(guess, confidence=1.0), text, self.ctx.catalog, now)
+            if isinstance(lacking, Question) and lacking.needs in ("waktu", "isi"):
+                return self._act_on(lacking, text, started, guess)  # tanpa otak pun, "ingetin minum obat" cukup dijawab "Kapan?"
         if offer := self._offer_lesson(text, started):
             return offer
         options, why = self._nearest(text)[:3], (f"AI luar tidak terpakai. {self._outside_error}",) if self._outside_error else ()
@@ -380,7 +387,7 @@ class Engine:
         done, failed = self._run_steps(extra["steps"]) if extra else ([], [])
         shown = checked or outcome
         first = checked.message if checked else outcome.failed or "Sudah kucoba, tapi belum berhasil."
-        asks = checked and checked.options and checked.proof is None and cmd.action == "tandai_selesai"
+        asks = checked and checked.options and checked.message.endswith("?")
         status = "pilih" if asks else "selesai" if checked and not checked.partial and not failed else "gagal"
         return self._reply(status, " ".join((first, *done, *failed)), shown.details,
                            options=self._offer(checked.options, text) if checked else None, text=text, started=started, source=cmd.source, action=cmd.action)
@@ -412,6 +419,7 @@ _ABILITIES = (
 )
 _DEED = re.compile(r"\b(?:di)?(?:buka|tutup|hapus|kirim|pesan|pesen|beli|bayar|transfer|ingat|inget|catat|unduh|download|install|uninstall|mati|matiin|restart|shutdown|cari|cek|close|open|jangan)(?:in|kan|i)?\b", re.I)
 """Perintah yang gagal dikenali bukan kegiatan yang perlu diajari."""
+_PLAIN = re.compile(r"(?:(?:tolong|tlg|eh)\s+)?(ing[ae]t(?:in|kan)|catat|catet|note)\b", re.I)
 _OTHER_DEED = re.compile(r"(?:(?:tolong|tlg|coba)\s+)?(?:tutup|close|mati|main|cek|cari|catat|ingat|inget|lanjut|rapi|ada\b|apa\b|kenapa|kok\b|jangan|ga\s?jadi|gak\s?jadi)", re.I)
 _THANKS = re.compile(r"(?:(?:oke?|sip|wah|mantap)[\s,]+)?(?:makasih|makasi|terima ?kasih|thanks|thank you|thx|tq)(?:\s+(?:ya+|yak|banyak|banget|bgt|bro))*[\s!.?]*", re.I)
 
