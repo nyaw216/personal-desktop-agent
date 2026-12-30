@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import threading
+import time
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -27,6 +28,7 @@ from nyala.sources import apps, laptop, study, win
 log = logging.getLogger("nyala")
 _SERVICE = "NYALA_ANTHROPIC"
 _USER = "api"
+_IDLE_SECONDS = 300
 _DAYS = ("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu")
 _MONTHS = ("Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember")
 
@@ -49,6 +51,7 @@ class Runtime:
         self.hotkey, self.hotkey_ok = "Alt+Spasi", False
         self._loose: list[tuple[str, int, int]] = []
         self._game = False
+        self._used, self._warming = time.monotonic(), threading.Lock()
         self._stop, self._wake = threading.Event(), threading.Event()
         self._threads: list[threading.Thread] = []
         self._showing: int | None = None
@@ -96,6 +99,8 @@ class Runtime:
             try:
                 self._game = self._detect_game()
                 self.brain.rest()
+                if time.monotonic() - self._used > _IDLE_SECONDS:
+                    self.engine.router.lepas()
                 self._watch_deadlines()
                 if self._game and minutes % 2 == 0:
                     self._watch_heat()
@@ -109,6 +114,23 @@ class Runtime:
             wait = 60.0 if upcoming is None else min(60.0, max(1.0, (upcoming - datetime.now()).total_seconds()))
             self._wake.wait(wait)
             self._wake.clear()
+
+    def warm(self) -> None:
+        """Dipanggil saat bar dibuka: menyiapkan otak selagi user mengetik. Dengan baterai, model besar menunggu sampai benar-benar perlu."""
+        self._used = time.monotonic()
+
+        def work_() -> None:
+            if not self._warming.acquire(blocking=False):
+                return
+            try:
+                self.engine.router.predict("halo", self.ctx.catalog, datetime.now())
+                battery = psutil.sensors_battery()
+                if self.settings["brain_mode"] != "haiku" and (battery is None or battery.power_plugged) and self.brain.state == "mati" and not self.gaming():
+                    self.brain.warm()
+            finally:
+                self._warming.release()
+
+        threading.Thread(target=work_, name="nyala-hangat", daemon=True).start()
 
     def wake(self) -> None:
         self._wake.set()

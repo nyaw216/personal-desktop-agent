@@ -136,6 +136,7 @@ class Shell:
             native.place(handle, left + (right - left - int(width * s)) // 2, top + int((bottom - top) * 0.24), width, height, topmost=True)
             self.windows["bar"].show()
             native.bring_forward(handle)
+        self.runtime.warm()
         self._tell("bar", "focus")
 
     def resize_bar(self, height: int) -> None:

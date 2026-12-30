@@ -26,7 +26,7 @@ from nyala.contracts import LABELS, Guess
 DATA = Path(__file__).parent / "data" / "train.jsonl"
 MODELS = Path(os.environ.get("LOCALAPPDATA", ".")) / "NYALA-dev" / "models"
 ALAT = "cuda" if torch.cuda.is_available() else "cpu"
-BATAS_DETIK = 12 * 60
+BATAS_DETIK = 7 * 60
 
 
 def minta(text: str) -> str:
@@ -79,7 +79,9 @@ def latih(dasar: Path, rows: list[dict], epoch: int, nilai: list[dict] | None, m
         p = tok(minta(r["text"])).input_ids
         j = tok(jawab(r), add_special_tokens=False).input_ids + [akhir]
         contoh.append((p + j, [-100] * len(p) + j))
-    opt = torch.optim.AdamW(model.parameters(), lr=1e-4, weight_decay=0.01)
+    # tabel embedding (262 ribu kata, 2/3 parameter) dibekukan: gradien dan state optimizernya tidak muat
+    model.get_input_embeddings().weight.requires_grad_(False)
+    opt = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], lr=1e-4, weight_decay=0.01, fused=ALAT == "cuda")
     langkah = (len(contoh) + 15) // 16 * epoch
     jadwal = torch.optim.lr_scheduler.OneCycleLR(opt, 1e-4, total_steps=langkah, pct_start=0.1)
     riwayat = []
@@ -105,7 +107,7 @@ def latih(dasar: Path, rows: list[dict], epoch: int, nilai: list[dict] | None, m
             opt.zero_grad()
             total += loss.item() * len(batch)
         ket = f"epoch {e + 1}/{epoch} loss={total / len(contoh):.4f} t={time.time() - mulai:.0f}s"
-        if nilai and e + 1 in (6, 9, 12):
+        if nilai and e + 1 in (8, 12):
             model.eval()
             hasil = [keluaran(model, tok, r["text"]) for r in nilai]
             akurasi = sum(d["aksi"] == r["action"] for (d, _), r in zip(hasil, nilai)) / len(nilai)
@@ -120,7 +122,7 @@ def latih(dasar: Path, rows: list[dict], epoch: int, nilai: list[dict] | None, m
 def main() -> None:
     mulai = time.time()
     if ALAT == "cuda":
-        torch.cuda.set_per_process_memory_fraction(0.8)  # lebih baik gagal daripada meluber ke RAM
+        torch.cuda.set_per_process_memory_fraction(0.85)  # lebih baik gagal daripada meluber ke RAM
     models = Path(sys.argv[1]) if len(sys.argv) > 1 else MODELS
     rows = [json.loads(b) for b in DATA.read_text(encoding="utf-8").splitlines()]
     asli = [r for r in rows if not r.get("aug")]

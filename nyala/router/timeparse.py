@@ -43,12 +43,12 @@ def has_clock(text: str) -> bool:
 
 def parse(text: str, now: datetime) -> datetime | None:
     try:
-        return _parse(text, now.replace(second=0, microsecond=0))
+        return _parse(text, now.replace(second=0, microsecond=0), bool(now.second or now.microsecond))
     except (ValueError, OverflowError):  # tanggal mustahil atau angka raksasa
         return None
 
 
-def _parse(text: str, now: datetime) -> datetime | None:
+def _parse(text: str, now: datetime, lewat: bool) -> datetime | None:
     hari = jam = None
     menit = 0
     periode = None
@@ -57,7 +57,7 @@ def _parse(text: str, now: datetime) -> datetime | None:
             n = {"se": 1, "setengah": 0.5}.get(m[1].lower()) or int(m[1])
             satuan = m[2].lower()
             if satuan in ("menit", "mnt"):
-                return now + timedelta(minutes=n)
+                return now + timedelta(minutes=n + lewat)  # menit yang sedang berjalan tidak dihitung, supaya tidak muncul terlalu cepat
             if satuan == "jam":
                 return now + timedelta(hours=n)
             hari = now.date() + timedelta(days=int(n * (7 if satuan == "minggu" else 1)))

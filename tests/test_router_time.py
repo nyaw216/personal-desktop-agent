@@ -37,3 +37,9 @@ def test_bukan_waktu(teks):
 
 def test_angka_raksasa_tidak_meledak():
     assert parse("999999999999999999 hari lagi", KAMIS) is None
+
+
+def test_minutes_from_now_never_fire_early():
+    now = datetime(2026, 12, 31, 1, 49, 34)
+    assert parse("ingetin 1 menit lagi", now) == datetime(2026, 12, 31, 1, 51)
+    assert parse("ingetin 10 menit lagi", now.replace(second=0)) == datetime(2026, 12, 31, 1, 59)

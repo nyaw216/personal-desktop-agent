@@ -6,13 +6,14 @@ from __future__ import annotations
 
 import math
 import re
+import threading
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
 import numpy as np
 
-from nyala.contracts import ACTIONS, Catalog, Guess
+from nyala.contracts import ACTIONS, MODES, Catalog, Guess
 
 from . import timeparse
 from .resolve import THRESHOLD, match
@@ -68,12 +69,20 @@ class E5:
     """multilingual-e5-small ONNX; dimuat saat pertama dipakai."""
 
     def __init__(self, folder: Path, berkas: str):
-        self.folder, self.berkas, self.sesi = folder, berkas, None
+        self.folder, self.berkas, self.sesi, self.kunci = folder, berkas, None, threading.Lock()
 
     def ada(self) -> bool:
         return (self.folder / "tokenizer.json").is_file() and (self.folder / "onnx" / self.berkas).is_file()
 
+    def lepas(self) -> None:
+        with self.kunci:
+            self.sesi = self.tok = None
+
     def embed(self, text: str) -> np.ndarray:
+        with self.kunci:
+            return self._embed(text)
+
+    def _embed(self, text: str) -> np.ndarray:
         if self.sesi is None:
             import onnxruntime as ort
             from tokenizers import Tokenizer
@@ -116,6 +125,11 @@ class Router:
                 self._e5 = e5
                 self.engine = engine or str(self._w["pilihan"])
 
+    def lepas(self) -> None:
+        """Bebaskan RAM e5. Dimuat lagi sendiri (sekitar 0,25 detik) saat kalimat berikutnya datang."""
+        if self._e5:
+            self._e5.lepas()
+
     def _tfidf(self, text: str, catalog: Catalog) -> tuple[np.ndarray, np.ndarray]:
         """(indeks fitur, nilai) untuk satu kalimat."""
         if bool(self._t["topeng"]):
@@ -150,6 +164,9 @@ class Router:
         text = text.strip()[:MAKS_HURUF]
         if not self.ready or not re.search(r"\w", text):
             return Guess("tanya", confidence=0.0)
+        # Nama mode persis, termasuk tombol di panel, tidak perlu ditebak. Kata benda tunggal seperti "kuis" tetap ditebak.
+        if (m := _MODE.fullmatch(text.lower())) and text.lower() not in _RANCU:
+            return Guess("jalankan_mode", m[1], "", 1.0, "lokal")
         p, ambang = self.proba(text, catalog)
         i = int(p.argmax())
         action, q = self.labels[i], float(p[i])
@@ -158,6 +175,11 @@ class Router:
         target, waktu = isian(action, text, catalog)
         return Guess(action, target, waktu, min(yakin, 1.0), "lokal")
 
+
+_RANCU = {"kuis", "quiz", "kuliah", "belajar", "presentasi", "present", "sidang", "kemarin", "bersih"}
+_MODE = re.compile(r"(?:(?:aku|gw|gue)\s+)?(?:(?:mau|mo|ayo|yuk|mode|mulai|lanjut|saatnya|waktunya|siapin)\s+)*("
+                   + "|".join(sorted((re.escape(a) for v in MODES.values() for a in v), key=len, reverse=True))
+                   + r")(?:\s+(?:dong|yuk|nih|aja|dulu|ah|lagi))*[.!]?")
 
 _AWAL = {
     "buka_file": r"(?:buka(?:in|kan)?|open|tampilkan|liat(?:in)?)|(?:file|dokumen|berkas)(?:\s+yang\s+namanya)?",

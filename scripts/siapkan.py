@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from nyala import config
 from nyala.privacy import egress
+from scripts.ringkas_e5 import ringkas
 
 _LLAMA = ("https://github.com/ggml-org/llama.cpp/releases/download/b13837/llama-b13837-bin-win-vulkan-x64.zip", "ec871399ee85e862c5c4062e423d11ecbaeefb13707724241fae65d44aad5ccd")
 _E5 = "https://huggingface.co/intfloat/multilingual-e5-small/resolve/614241f622f53c4eeff9890bdc4f31cfecc418b3/"
@@ -48,8 +49,12 @@ def _fetch(url: str, target: Path, sha256: str, local: Path | None) -> None:
 def main() -> None:
     source = Path(sys.argv[1]) if len(sys.argv) > 1 else None
     data = config.data_dir()
-    for name, sha256 in _E5_FILES.items():
-        _fetch(_E5 + name, data / "models/e5-small" / name, sha256, source and source / "models/e5-small" / name)
+    small = data / "models/e5-small"
+    if not (small / "onnx/model_qint8_avx512_vnni.onnx").is_file():
+        with tempfile.TemporaryDirectory() as folder:
+            for name, sha256 in _E5_FILES.items():
+                _fetch(_E5 + name, Path(folder) / name, sha256, source and source / "models/e5-small" / name)
+            ringkas(Path(folder), small)
     engine = data / "engine"
     if not (engine / "llama-server.exe").is_file():
         with tempfile.TemporaryDirectory() as folder:

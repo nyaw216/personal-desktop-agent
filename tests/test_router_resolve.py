@@ -75,3 +75,12 @@ def test_masukan_aneh_tidak_melempar(text):
     for action in LABELS:
         assert isinstance(resolve(Guess(action, text, text), text, CAT, KAMIS), (Command, Question))
         assert isinstance(resolve(Guess(action), text, Catalog(), KAMIS), (Command, Question))
+
+
+def test_everyday_words_are_not_mistaken_for_project_names():
+    from nyala.contracts import Entry
+    from nyala.router.resolve import match
+
+    folders = [("proyek", Entry("a", "tugas akhir")), ("proyek", Entry("b", "tugas-besar")), ("app", Entry("c", "Files"))]
+    assert match("ada tugas apa", folders) == [] and match("cari file laporan", folders) == []
+    assert match("lanjut tugas akhir", folders)[0][2][0][1].id == "a"

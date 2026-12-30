@@ -18,6 +18,9 @@ SAMBUNG = {"sama", "sm", "ama", "dan", "and", "&", "+", ",", "plus", "serta", "n
 PENGISI = set("""aku gw gue saya ku dong donk deh ya yak nih ni sih lah kah aja ajah doang dulu dl bentar sebentar
 juga jg sekalian sekali yang yg itu ini tadi tolong tlg pls plis please bro min cuy bgt banget buka bukain open
 tutup close app aplikasi nya the mau pengen pgn lagi lg""".split())
+# Kata sehari-hari yang sendirian tidak pernah dianggap nama, walaupun ada folder atau app yang namanya mirip.
+UMUM = set("""tugas tugasku kuis ujian file file2 berkas dokumen gambar foto riset new baru test tes print lag proyek project
+kuliah kelas kampus catatan laptop komputer folder data kerja game main lagi mana apa""".split())
 _KERJA = {"buka", "bukain", "open", "tutup", "close", "matiin", "jalanin", "nyalain"}
 _LARANG = re.compile(r"\b(jangan(?!\s+(lupa|sampai|sampe|ampe))|ga\s?usah|gak\s?usah|nggak usah|ga\s?jadi|gak\s?jadi|batal(in|kan)?)\b", re.I)
 # Aksi yang kata "jangan"-nya bisa jadi bagian dari isi.
@@ -60,7 +63,7 @@ def match(text: str, entries: list[tuple[str, Entry]]):
             for n in {len(kata), 1}:
                 for i in range(len(tok) - n + 1):
                     potong = "".join(t[0] for t in tok[i:i + n])
-                    skor = _mirip(potong, rapat)
+                    skor = 0.0 if jenis != "mode" and potong in UMUM else _mirip(potong, rapat)
                     if skor:
                         calon.append((skor, len(rapat), i, i + n, jenis, e))
     calon.sort(key=lambda c: (-c[0], -c[1], c[2]))
@@ -77,7 +80,7 @@ def match(text: str, entries: list[tuple[str, Entry]]):
         for n in (3, 2, 1):
             for i in range(len(tok) - n + 1):
                 awal = [t[0] for t in tok[i:i + n]]
-                if len("".join(awal)) < 5:
+                if len("".join(awal)) < 5 or UMUM.issuperset(awal):
                     continue
                 kena = {(k, e.id): (k, e) for k, e in entries for a in e.aliases
                         if _KATA.findall(a.lower())[:n] == awal and len(_KATA.findall(a)) > n}
