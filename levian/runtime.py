@@ -16,7 +16,7 @@ import psutil
 from levian import config
 from levian.actions import launch, work
 from levian.actions.base import Context
-from levian.brain import models
+from levian.brain import models, prompt
 from levian.brain.local import LocalBrain
 from levian.contracts import Entry
 from levian.engine import Engine, greeting
@@ -46,6 +46,7 @@ class Runtime:
         self.brain = LocalBrain(folder / "models", models.CHOSEN, busy=self.gaming)
         self.gateway = Gateway(folder / "levian-kiriman.db", private=self.ctx.private, limit_usd=lambda: float(self.settings["limit_usd"]), key=read_key,
                                chosen=lambda: self.settings["cloud"] if self.settings["cloud"] in _SERVICES else "haiku")
+        self.brain.names = lambda: prompt.names(self.ctx.catalog)
         self.ctx.sent = self.gateway.handed_over
         self.engine = Engine(self.ctx, Router(config.ROOT / "levian/router/model/e5" if (config.ROOT / "levian/router/model/e5").is_dir() else folder / "models"), self.brain, self.gateway)
         self.on_card: Callable[[bool], None] = lambda visible: None

@@ -12,7 +12,7 @@ import sys
 import time
 from pathlib import Path
 
-from levian.brain import models
+from levian.brain import models, prompt
 from levian.brain.local import LocalBrain
 from levian.privacy.gateway import Gateway
 from levian.privacy.providers import ALL as PROVIDERS
@@ -58,6 +58,8 @@ def main() -> None:
     else:
         before = vram()
         brain = LocalBrain(Path(folder), models.ALL[name], engine=Path(engine))
+        catalog = muat_katalog()
+        brain.names = lambda: prompt.names(catalog)
         started = time.perf_counter()
         brain._start()
         load, used = time.perf_counter() - started, vram() - before

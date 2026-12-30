@@ -53,6 +53,8 @@ class LocalBrain:
         self._cancel, self._stopping = threading.Event(), threading.Event()
         self._downloading = False
         self.error = ""
+        self.names: Callable[[], str] = lambda: ""
+        """Daftar benda di laptop, ditambahkan ke perintah sistem. Tidak keluar dari loopback."""
 
     @property
     def path(self) -> Path:
@@ -105,7 +107,7 @@ class LocalBrain:
 
     def _ask(self, text: str, timeout: float) -> dict[str, str]:
         status, reply = egress.loopback(self._port, "/v1/chat/completions", {
-            "messages": [{"role": "system", "content": prompt.system()}, {"role": "user", "content": text}],
+            "messages": [{"role": "system", "content": prompt.system() + self.names()}, {"role": "user", "content": text}],
             "temperature": 0, "max_tokens": 160, "cache_prompt": True, "chat_template_kwargs": {"enable_thinking": False},
             "response_format": {"type": "json_schema", "json_schema": {"name": "aksi", "strict": True, "schema": prompt.SCHEMA}},
         }, timeout, self._key)

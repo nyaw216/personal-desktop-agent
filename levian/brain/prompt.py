@@ -5,7 +5,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Any
 
-from levian.contracts import ACTIONS, LABELS, REFUSALS
+from levian.contracts import ACTIONS, LABELS, REFUSALS, Catalog
 
 SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -26,6 +26,13 @@ _EXAMPLES = (
     ("bales chat dia dong", "tidak_bisa", "", ""),
     ("laporan jarkom udah kukumpul", "tandai_selesai", "laporan jarkom", ""),
     ("lanjutin tugas statistika", "buka_proyek", "statistika", ""),
+    ("setengah jam lagi panggil aku ya, lagi jemur sepatu", "ingatkan", "jemur sepatu", "setengah jam lagi"),
+    ("ms word minimize eh tutup aja deh, udah selesai nulis", "tutup_app", "ms word", ""),
+    ("capek bgt tapi modul statistika belum kesentuh, yuk", "buka_proyek", "statistika", ""),
+    ("pdf kalkulus bab 3 tolong bukain", "buka_file", "kalkulus bab 3", ""),
+    ("ada yang harus kukumpul ga sih", "cek_tugas", "", ""),
+    ("isiin presensi kelas pagi dong", "tidak_bisa", "", ""),
+    ("jgn nyalain zoom dulu", "tanya", "", ""),
     ("buka yang itu", "tanya", "", ""),
     ("tadi zoomnya putus putus parah", "tanya", "", ""),
 )
@@ -49,6 +56,27 @@ def system() -> str:
         "- jalankan_mode hanya untuk kegiatan (main, ngoding, nugas); bila nama app disebut -> buka_app; bila judul game disebut -> main_game.\n"
         "- Lemot, patah-patah, panas, berisik -> cek_laptop. Sudah aman di-commit, di-push, atau disimpan belum -> status_git.\n"
         "- Memasang atau mengunduh sesuatu, berita, cuaca, membalas orang, membaca email, menghapus -> tidak_bisa.\n"
-        "- Lebih baik memilih tanya daripada menebak.\n\n"
+        "- Permintaan boleh tidak langsung, dibungkus curhat, candaan, bahasa daerah, atau Inggris. Ambil inti permintaannya.\n"
+        "- Bila user meralat di tengah kalimat (eh, ga jadi, ... aja), yang terakhir yang berlaku.\n"
+        "- Menyudahi, mematikan, atau keluar dari app -> tutup_app. Mencoret atau menghapus dari daftar tugas karena sudah beres -> tandai_selesai.\n"
+        "- Slide, pdf, ppt, atau dokumen tertentu -> buka_file; menanyakan letaknya -> cari_file. Minta dipanggil atau dibangunkan nanti -> ingatkan.\n"
+        "- Mengisi absen, mengumpulkan tugas, atau mengerjakan ujian atas nama user -> tidak_bisa.\n"
+        "- Kalimat yang melarang sesuatu dibuka atau dijalankan -> tanya.\n"
+        "- Bila tindakan atau bendanya tetap tidak jelas -> tanya, jangan menebak.\n\n"
         f"Contoh:\n{examples}"
     )
+
+
+def names(catalog: Catalog) -> str:
+    """Daftar benda di laptop ini, HANYA untuk otak lokal: isinya nama folder kuliah dan proyek, jadi tidak pernah ikut ke AI luar."""
+    rows = []
+    for title, entries in (("App", catalog.app), ("Game", catalog.game), ("Situs", catalog.situs), ("Mata kuliah", catalog.matkul), ("Proyek", catalog.proyek)):
+        shown = [e.label + (f" ({', '.join(nick)})" if (nick := [a for a in e.aliases if a.lower() != e.label.lower()][:3]) else "") for e in entries[:120]]
+        if shown:
+            rows.append(f"{title}: {'; '.join(shown)}"[:2500])
+    if not rows:
+        return ""
+    return ("\n\nYang ada di laptop ini, dengan sebutan lainnya dalam kurung:\n" + "\n".join(rows)
+            + "\nBila yang dimaksud user ada di daftar, walaupun disebut dengan julukan, singkatan, atau salah ketik, tulis nama resminya di target, dipisah koma bila lebih dari satu. "
+              "Nama yang tidak ada di daftar disalin apa adanya, jangan diganti dengan yang mirip. "
+              "Isi tugas, pengingat, catatan, dan nama file selalu disalin dari kalimat user, tidak diganti nama resmi.")

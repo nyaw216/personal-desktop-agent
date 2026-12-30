@@ -8,11 +8,11 @@ import pytest
 
 from levian import routines
 from levian.actions import launch, work
-from levian.contracts import Command, Entry, Guess, Item
+from levian.contracts import Catalog, Command, Entry, Guess, Item, Question
 from levian.engine import called
 from levian.privacy import red
 from levian.privacy.redact import Mask
-from levian.router.resolve import match
+from levian.router.resolve import match, resolve
 from tests.test_brain import machine  # noqa: F401
 from tests.test_engine import SURE, UNSURE, engine
 from tests.test_runtime import rt  # noqa: F401
@@ -252,3 +252,46 @@ def test_laptop_question_label_does_not_echo_the_sentence(ctx):
 
 
 
+
+
+# Kalimat yang lebih liar
+
+CAT = Catalog(
+    app=[Entry("chrome", "Google Chrome", ("chrome", "browser")), Entry("ppt", "Microsoft PowerPoint", ("ppt",)), Entry("discord", "Discord")],
+    game=[Entry("1", "Minecraft")], situs=[Entry("gemini", "Gemini"), Entry("lms", "LMS")],
+    matkul=[Entry("imk", "Interaksi Manusia dan Komputer", ("imk",)), Entry("sisop", "Sistem Operasi", ("sisop",))], proyek=[Entry("kasir", "kasirku")])
+NOW = datetime(2026, 12, 31, 19, 0)
+
+
+@pytest.mark.parametrize("text, guess, action, item", [
+    ("bukain gemini di browser", Guess("buka_app", "gemini"), "buka_situs", "gemini"),
+    ("ngoding kasirku lagi", Guess("jalankan_mode", "ngoding"), "buka_proyek", "kasir"),
+    ("buka tubes sisop", Guess("buka_app", "tubes sisop"), "buka_proyek", "sisop"),
+    ("lanjut tugas interaksi manusia dan komputer", Guess("buka_proyek", "Interaksi Manusia dan Komputer"), "buka_proyek", "imk"),
+    ("maenkrap kuy", Guess("main_game", "Minecraft", source="otak"), "main_game", "1"),
+])
+def test_the_named_thing_decides_what_is_opened(text, guess, action, item):
+    found = resolve(guess, text, CAT, NOW)
+    assert (found.action, [i.id for i in found.items]) == (action, [item])
+
+
+def test_a_document_is_not_the_program_that_opens_it():
+    assert resolve(Guess("buka_app", "ppt"), "bukain ppt kelompok 4", CAT, NOW).action == "buka_file"
+    assert resolve(Guess("buka_app", "ppt"), "bukain ppt dong", CAT, NOW).action == "buka_app"
+
+
+@pytest.mark.parametrize("text, action", [("jgn buka discord", "buka_app"), ("gausah buka discord", "buka_app"), ("submitin tugas imk", "tandai_selesai")])
+def test_bans_and_handing_in_run_nothing(text, action):
+    assert isinstance(resolve(Guess(action, "discord" if "discord" in text else "tugas imk"), text, CAT, NOW), Question)
+
+
+def test_names_on_this_laptop_are_only_for_the_local_model(ctx, monkeypatch, tmp_path):
+    """Nama folder kuliah dan proyek ikut ke otak lokal, tidak pernah ke AI luar."""
+    from levian.brain import prompt
+    from levian.privacy import egress
+    from levian.privacy.gateway import Gateway
+    assert "toko" in prompt.names(ctx.catalog) and "NLP" in prompt.names(ctx.catalog)
+    sent = []
+    monkeypatch.setattr(egress, "post_ai", lambda body, key, to: sent.append(body.decode()) or {"content": [{"type": "text", "text": '{"aksi":"tanya","target":"","waktu":""}'}], "usage": {"input_tokens": 1, "output_tokens": 1}, "stop_reason": "end_turn"})
+    Gateway(tmp_path / "g.db", private=lambda: False, limit_usd=lambda: 3.0, key=lambda _: "x").understand("lanjut yang kemarin", ctx.catalog)
+    assert sent and "toko" not in sent[0] and "Yang ada di laptop ini" not in sent[0]
