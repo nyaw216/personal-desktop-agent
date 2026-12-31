@@ -200,6 +200,12 @@ def test_quiz_mode_without_lms_address_opens_nothing(ctx, nothing_real):
     assert reply["status"] == "ditolak" and "belum diisi" in reply["message"] and nothing_real == []
 
 
+def test_mode_reply_names_the_mode_so_the_opened_apps_make_sense(ctx, monkeypatch):
+    monkeypatch.setattr(launch, "alive", lambda apps: {a.id: "jendela" for a in apps})
+    said = engine(ctx, Guess("jalankan_mode", "main", confidence=SURE)).command("mode main")["message"]
+    assert said.startswith("Mode ") and all(name in said for name in ("Steam", "Discord", "Spotify"))
+
+
 def test_correction_is_remembered_for_the_same_sentence(ctx):
     ctx.memory.correct("gas biasa", "cek_laptop", "cek_tugas")
     assert engine(ctx, Guess("cek_laptop", confidence=SURE)).command("gas biasa")["message"].startswith("Tidak ada tugas")
