@@ -177,6 +177,8 @@ class _Turn:
     emit: Emit = _silent
     source: str = "lokal"
     meaning: str = ""
+    hard: bool = False
+    """Soalnya bertahap, jadi otaknya berpikir dulu. User diberi tahu bahwa ini lebih lama."""
     skip: tuple[str, ...] | None = None
     found: str = ""
     """Hasil pemeriksaan di giliran ini, tanpa isi berkas. Nama yang ada di sini boleh dipakai otak."""
@@ -702,6 +704,9 @@ class Engine(Learning, Scheduling, Reminding):
         """Pikiran yang sedang ditulis otak, diteruskan ke layar begitu utuh."""
         if self._halt.is_set():
             raise _Halted
+        if not self._turn.hard and prompt.HARD.search(raw):
+            self._turn.hard = True
+            self._turn.emit({"type": "rumit"})
         if '"langkah"' in raw and not self._turn.meaning:
             self._turn.meaning = prompt.partial(raw, "maksud")
             self._turn.emit({"type": "paham", "meaning": self._turn.meaning})

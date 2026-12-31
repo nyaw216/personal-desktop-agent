@@ -31,6 +31,8 @@ _ROOM = 20_480
 """Token. Perintah sistem dan nama benda di laptop sekitar 10 ribu; sisanya untuk obrolan, isi berkas, dan jawaban."""
 _SLACK = 5 * 2**30
 """Ruang disk yang tetap disisakan untuk Windows setelah model terunduh."""
+_DEEP = 800
+"""Token untuk berpikir sebelum menjawab soal bertahap, sekitar 20 detik di GPU laptop."""
 _WORDS = 1400
 """Token untuk satu jawaban. Cukup untuk rencana belajar tiga minggu."""
 
@@ -61,6 +63,10 @@ class Model:
 
 class LocalUnavailable(Exception):
     pass
+
+
+class _Hard(Exception):
+    """Otak menandai soalnya bertahap."""
 
 
 def engine_path() -> Path:
@@ -148,7 +154,7 @@ class LocalBrain:
             self._port, self._running = 20000 + secrets.randbelow(29000), model
             self._process = subprocess.Popen(
                 [str(self._engine), "-m", str(self.folder / model.file), "--host", "127.0.0.1", "--port", str(self._port), "-ngl", "99", "-c", str(_ROOM), "-np", "1",
-                 "--no-webui", "--jinja", "--reasoning-budget", str(model.think), "--log-disable", *model.run, *place],
+                 "--no-webui", "--jinja", "--reasoning-budget", str(model.think or (_DEEP if model.sharp else 0)), "--log-disable", *model.run, *place],
                 env={**_clean_environment(), "LLAMA_API_KEY": self._key}, cwd=self._engine.parent, creationflags=subprocess.CREATE_NO_WINDOW,
                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             self._job = _tie_to_us(self._process)
@@ -165,14 +171,24 @@ class LocalBrain:
         return False
 
     def _ask(self, text: str, timeout: float, heard: Callable[[str], None] = lambda raw: None) -> Plan:
-        return prompt.read(self._write(text, prompt.SHARP_SCHEMA if self.sharp else prompt.LOCAL_SCHEMA, timeout, heard), "otak")
+        if not self.sharp:
+            return prompt.read(self._write(text, prompt.LOCAL_SCHEMA, timeout, heard), "otak")
 
-    def _write(self, text: str, schema: dict[str, Any], timeout: float, heard: Callable[[str], None] = lambda raw: None) -> Any:
+        def wary(raw: str) -> None:
+            heard(raw)
+            if not self._running.think and prompt.HARD.search(raw):
+                raise _Hard
+        try:
+            return prompt.read(self._write(text, prompt.SHARP_SCHEMA, timeout, wary), "otak")
+        except _Hard:  # jawaban cepatnya dibuang sebelum sempat ditulis, lalu soal yang sama dipikirkan dulu
+            return prompt.read(self._write(text, prompt.SHARP_SCHEMA, timeout, heard, _DEEP), "otak")
+
+    def _write(self, text: str, schema: dict[str, Any], timeout: float, heard: Callable[[str], None] = lambda raw: None, think: int = 0) -> Any:
         """Perintah sistemnya selalu sama, supaya cache yang sudah hangat tetap terpakai untuk pertanyaan jenis apa pun."""
-        raw, deadline = "", time.monotonic() + _LONGEST
+        raw, deadline, think = "", time.monotonic() + _LONGEST, think or self._running.think
         for piece in egress.loopback_stream(self._port, "/v1/chat/completions", {
             "messages": [{"role": "system", "content": prompt.system(self.sharp) + self.names()}, {"role": "user", "content": text}],
-            "temperature": 0, "max_tokens": _WORDS + self._running.think, "cache_prompt": True, "chat_template_kwargs": {"enable_thinking": bool(self._running.think)},
+            "temperature": 0, "max_tokens": _WORDS + think, "cache_prompt": True, "chat_template_kwargs": {"enable_thinking": bool(think)},
             "response_format": {"type": "json_schema", "json_schema": {"name": "rencana", "strict": True, "schema": schema}},
         }, timeout, self._key):
             raw += piece

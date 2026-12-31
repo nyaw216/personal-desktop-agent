@@ -1,5 +1,6 @@
 import json
 import threading
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -197,3 +198,48 @@ def test_a_full_disk_is_reported_before_downloading(in_two_parts):
     state["free"] = 20_000_000
     fetch(brain)
     assert fetched == [] and "ruang" in brain.error and brain.state == "belum_ada"
+
+
+@pytest.fixture
+def sharp(machine, monkeypatch):
+    """Otak tajam yang mencatat permintaannya; `says` jawaban untuk tiap permintaan setelah pemanasan."""
+    brain, started, _ = machine
+    brain.model = replace(models.CHOSEN, sharp=True)
+    brain.warm()
+    asked, says = [], []
+
+    def stream(port, path, payload, *_):
+        asked.append(payload)
+        return iter(says.pop(0))
+    monkeypatch.setattr(local.egress, "loopback_stream", stream)
+    return brain, started, asked, says
+
+
+HARD = ('{"maksud": "Hitung peluangnya.", "rumit": true, ', '"langkah": [], "jawab": "Ngawur, 1/2."}')
+SURE = ("", "", '{"maksud": "Hitung peluangnya.", "rumit": true, "langkah": [], "jawab": "Peluangnya 5/14."}')
+
+
+def test_a_many_step_question_is_thought_through_before_it_is_answered(sharp):
+    brain, _, asked, says = sharp
+    says += [HARD, SURE]
+    heard = []
+    assert brain.plan("5 bola merah 3 biru, peluang ambil 2 merah?", heard=heard.append).say == "Peluangnya 5/14."
+    assert [a["chat_template_kwargs"]["enable_thinking"] for a in asked] == [False, True]
+    assert asked[1]["max_tokens"] > asked[0]["max_tokens"] and not any("Ngawur" in h for h in heard)
+
+
+def test_an_ordinary_request_is_answered_without_thinking(sharp):
+    brain, _, asked, says = sharp
+    says += [('{"maksud": "Buka Spotify.", "rumit": false, "langkah": [{"aksi": "buka_app", "target": "spotify"}], ', '"jawab": "Siap."}')]
+    assert brain.plan("buka spotify").steps[0].target == "spotify" and len(asked) == 1
+    assert asked[0]["chat_template_kwargs"]["enable_thinking"] is False
+
+
+def test_only_a_sharp_brain_is_given_room_to_think(machine):
+    brain, started, _ = machine
+    brain.warm()
+    assert started[-1][started[-1].index("--reasoning-budget") + 1] == "0"
+    brain.unload()
+    brain.model = replace(models.CHOSEN, sharp=True)
+    brain.warm()
+    assert int(started[-1][started[-1].index("--reasoning-budget") + 1]) > 0

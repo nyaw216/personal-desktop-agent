@@ -102,6 +102,7 @@ export function proses() {
     kejadian(k) {
       clearTimeout(lama);
       if (k.type === 'pikir') kabar.textContent = 'Lagi kupikirkan.';
+      else if (k.type === 'rumit') kabar.textContent = 'Soalnya bertahap, jadi kuhitung pelan-pelan dulu. Bisa sampai setengah menit.';
       else if (k.type === 'paham' && k.meaning) kabar.textContent = `Kutangkap: ${k.meaning}`;
       else if (k.type === 'langkah') isi.replaceChildren(langkah(k.steps));
       else if (k.type === 'jawab') {

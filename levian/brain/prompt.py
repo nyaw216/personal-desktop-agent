@@ -43,9 +43,9 @@ def _loose() -> dict[str, Any]:
 
 LOCAL_SCHEMA = _loose()
 SHARP_SCHEMA = _loose()
-"""Otak tajam menulis dulu fakta yang ia pakai. Tanpa itu ia langsung menebak tanggal dan nama yang sebenarnya sudah tertulis di keadaan."""
-SHARP_SCHEMA["properties"] = {k: v for k, v in (("maksud", {"type": "string"}), ("dasar", {"type": "string"}), *SHARP_SCHEMA["properties"].items())}
-SHARP_SCHEMA["required"] = ["maksud", "dasar", "langkah", "jawab"]
+"""Otak tajam menandai dulu apakah soalnya bertahap, supaya hanya soal begitu yang memakan waktu berpikir."""
+SHARP_SCHEMA["properties"] = {k: v for k, v in (("maksud", {"type": "string"}), ("rumit", {"type": "boolean"}), *SHARP_SCHEMA["properties"].items())}
+SHARP_SCHEMA["required"] = ["maksud", "rumit", "langkah", "jawab"]
 
 _SCENE = "[Keadaan]\nApp terbuka: Google Chrome, Word, Steam, Discord\nTadi Levian membuka: Steam, Discord\n[Obrolan]\nUser: mau mabar\nLevian: Steam dan Discord sudah kubuka.\n[Pesan]\n"
 _EXAMPLES: tuple[tuple[str, dict[str, Any]], ...] = (
@@ -129,11 +129,13 @@ def cut_short(say: str) -> bool:
     return len(last.split()) > 4 and bool(re.search(r"(?:[^\W\d_]|[,(:])$", last))
 
 
-GROUNDS = (
-    "\n\nSesudah maksud, isi dasar: catatan singkat untuk dirimu sendiri, tidak dilihat user. Salin fakta yang menentukan jawabanmu dari [Ingatan], [Obrolan], [Keadaan], atau [Hasil]: tugas dan sisa waktunya, tanggal untuk nama hari yang disebut, nama file, angka dan rumusnya. "
-    "Faktanya belum ada: tulis apa yang harus dibaca, dicari, atau dihitung dulu. Hitungan bertahap (antrean, giliran, konversi) dikerjakan urut di sini sebelum menulis jawab. Perintah sederhana: kosongkan.\n"
-    "Contoh: \"demo hari Senin = 2027-01-04; ralat: ruangnya lab 2, bukan lab 3\". \"bobot nilai ada di catatan nlp.md, belum dibaca -> baca_file\"."
+HARD_RULE = (
+    "\n\nSesudah maksud, isi rumit. true hanya bila jawabannya soal yang harus dihitung atau dinalar beberapa tahap dan hasil satu tahap dipakai di tahap berikutnya: soal hitungan kuliah atau sekolah, antrean dan giliran, "
+    "peluang, bunga bertingkat, menelusuri jalannya kode, teka-teki logika, atau membandingkan hasil beberapa hitungan. Kamu akan diberi waktu berpikir untuk itu. "
+    "false untuk semua yang lain: membuka atau menutup sesuatu, satu hitungan sederhana, jadwal, mengingat, menulis, merangkum, menjelaskan, dan mengobrol."
 )
+HARD = re.compile(r'"rumit"\s*:\s*true')
+"""Tanda di jawaban yang sedang ditulis bahwa soalnya bertahap. Otak yang langsung menjawab soal begini sering salah di tengah jalan."""
 
 
 _EXACT = (
@@ -186,7 +188,7 @@ _MEMORY = (
 @lru_cache(2)
 def system(sharp: bool = False) -> str:
     actions = "\n".join(f"- {k}: {v}" for k, v in _CHOICES.items())
-    examples = "\n\n".join(f"{t if t.startswith('[') else '[Pesan]' + chr(10) + t}\n-> {json.dumps(a, ensure_ascii=False)}" for t, a in _EXAMPLES)
+    examples = "\n\n".join(f"{t if t.startswith('[') else '[Pesan]' + chr(10) + t}\n-> {json.dumps({'maksud': a['maksud'], 'rumit': False} | a if sharp else a, ensure_ascii=False)}" for t, a in _EXAMPLES)
     return (
         "Kamu Levian, asisten pribadi yang tinggal di laptop user: hangat, cekatan, jujur, dan berpikir bersama user, bukan sekadar pembuka app. Kamu membaca keadaan laptop, obrolan sebelumnya, dan pesan user (bahasa Indonesia santai, sering disingkat, salah ketik, "
         "campur bahasa daerah atau Inggris), lalu menulis rencana.\n\n"
@@ -246,7 +248,7 @@ def system(sharp: bool = False) -> str:
         "- Keluhan yang bisa diringankan dari laptop (berisik, silau, lemot, buru-buru mau presentasi): langsung kerjakan yang ringan dan mudah dibatalkan (kecilkan suara, buka halaman setelannya, buka bahannya), bukan hanya menasihati.\n"
         "- Bila tindakan atau bendanya tetap tidak jelas -> langkah kosong dan bertanya. Jangan menebak.\n\n"
         f"Contoh:\n{examples}"
-        f"{GROUNDS + _EXACT + _MEMORY if sharp else ''}"
+        f"{HARD_RULE + _EXACT + _MEMORY if sharp else ''}"
     )
 
 
