@@ -18,6 +18,9 @@ _CALLED = re.compile(r"\b(?:di)?(?:sebut|nyebut|panggil|manggil|juluk\w*)\w*\s+(
 _TELLS = re.compile(r"\b(?:bukan|bkn|udu|dudu|maksud\w*|arti\w*|(?:bi|ngomo?)\w*ng|blg|skrg|sekarang|saiki|sebut\w*|nyebut)\b", re.I)
 _QUIZ = re.compile(r"\b(?:kuis|quiz|ujian|uts|uas|tes|test)\w*", re.I)
 _STUDY = re.compile(r"\b(?:belajar|blajar|sinau|latihan|review|materi|catat\w*|catet\w*|persiapan|paham\w*|mudeng)\b", re.I)
+_CHANGES = re.compile(r"\b(?:oper|ganti\w*|tukar\w*|tuker\w*|ijol\w*|pindah\w*|ngilang|keluar|mundur|diundur|batal|(?:skrg|sekarang|saiki)\s+(?:jd|jadi|dadi|aku|gw|gue)|(?:jd|jadi|dadi)\s+(?:bagian|tugas|punya)\w*)\b", re.I)
+"""Yang dulu diceritakan sekarang berubah."""
+_STAY_OPEN = re.compile(r"\b(\w{2,}?)(?:-?(?:nya|ne|e))?\s+(?:ga|gak|gk|nggak|ora|ra|jangan|jgn|ojo)\s?(?:usah|perlu)?\s+(?:di)?tutup\w*", re.I)
 _REVISES = re.compile(r"\b(?:revisi|ralat|ubah|(?:ga|gak|gk|nggak|ora|ra)\s?(?:usah|perlu)\s+(?:ikut|di\w+)|(?:ga|gak|nggak|ora)\s+ikut\s+lagi)\b", re.I)
 _CLAIMS = re.compile(r"\b(?:sudah|udah|barusan)?\s*ku(?:update|perbarui|ubah|ganti|revisi|catat|ingat|simpan)\w*", re.I)
 _OPEN_IT = re.compile(r"\bbuk(?:a(?:in|kan|en|no)?|akin)\b", re.I)
@@ -96,6 +99,15 @@ def asks(text: str) -> bool:
     return bool(re.search(r"\bngapain\b|\b(?:apa|opo)(?:\s+(?:aja|saja|sih|to|ya|yang|yg))?\s*\?*\s*$|\bisi(?:nya|ne)\s+(?:apa|opo)\b", text, re.I))
 
 
+def _outdated(plan: Plan, facts: dict[int, str]) -> list[int]:
+    """Ingatan yang membahas hal yang sama dengan yang mau disimpan, tetapi tidak ikut diganti."""
+    words = lambda t: {w for w in _flat(t).split() if len(w) > 3}  # noqa: E731
+    new = [s for s in plan.steps if s.action == "ingat" and not NAMED.search(s.target)]
+    if not new or any("#" in s.using for s in new):
+        return []
+    return [n for n, t in facts.items() if not NAMED.match(t) and any(len(words(t) & words(s.target)) >= 2 for s in new)][-4:]
+
+
 def _about(last: Taught, text: str) -> bool:
     """Yang direvisi memang perintah buatan itu, bukan tugas atau hal lain."""
     said = set(_flat(text).split())
@@ -120,6 +132,11 @@ def notes(plan: Plan, text: str, facts: dict[int, str], last: Taught | None, rea
     for step in plan.steps:
         if step.action == "ingat" and (lost := _dropped(step, facts, text)):
             result.append(f"Bagian ini tidak disinggung user, jadi harus tetap tertulis persis sama di isi barunya: {'; '.join(lost[:6])}. Orang baru hanya mewarisi bagian orang yang ia gantikan.")
+    if _CHANGES.search(text) and (old := _outdated(plan, facts)):
+        result.append(f"Ingatan lama tentang hal yang sama: {'; '.join(f'#{n} {facts[n]}' for n in old)}. Yang isinya sudah tidak berlaku harus diganti: tulis keadaan barunya yang utuh dengan isian dengan: nomor lamanya. Yang masih benar biarkan.")
+    for out in _STAY_OPEN.finditer(text):
+        if any(re.search(rf"\bbuka\b[^;]*\b{re.escape(out[1])}\b", _content(s), re.I) for s in saving) and not (last and re.search(rf"\bbuka\b[^;]*\b{re.escape(out[1])}\b", last.inside, re.I)):
+            result.append(f"{out[1]} tidak usah ditutup artinya dihapus dari bagian tutup saja. Jangan memindahkannya ke bagian buka.")
     known = _flat(" ".join((*facts.values(), *(f"{s.target} {s.using}" for s in plan.steps if s.action in ("ingat", LESSON)))))
     fresh = _flat(" ".join(f"{s.target} {s.using}" for s in plan.steps if s.action in ("ingat", LESSON)))
     if not _ASKS.search(text) and (missing := [n for m in _CALLED.finditer(text) if (m[1] or _TELLS.search(text)) and (n := _flat(m[1] or m[2])) not in (fresh if m[1] else known)]):

@@ -14,7 +14,7 @@ KEBUT = doubts.Taught("mode kebut", "Discord, Spotify")
 
 
 def _notes(text, *planned, last=KEBUT, say="", facts=None):
-    return " ".join(doubts.notes(Plan(steps=planned, say=say), text, facts or {}, last))
+    return " ".join(doubts.notes(Plan(steps=planned, say=say), text, facts or {}, last, known=[last] if last else []))
 
 
 @pytest.mark.parametrize("said", [
@@ -148,3 +148,26 @@ def test_the_part_that_asked_for_opening_is_quoted():
 def test_giving_up_on_a_file_just_read_is_sent_back(say):
     assert "baca_file" in " ".join(doubts.notes(Plan(say=say), "brarti tugas+kuis brp persen", {}, None, "catatan nlp.md"))
     assert not doubts.notes(Plan(say=say), "brarti tugas+kuis brp persen", {}, None)
+
+
+def test_a_change_points_at_the_old_memories(sharp, ctx):  # noqa: F811
+    for fact in ("Bagian Raka di presentasi manpro adalah slide risiko.", "Dimas yang mengatur jadwal presentasi manpro.", "Adik Raka bernama Dita"):
+        ctx.memory.add_fact(fact, NOW)
+    new = "Presentasi manpro: jadwal bagian Raka, slide risiko bagian Sekar"
+    e = sharp(([("ingat", new)], ""), ([("ingat", new, {"dengan": "#1, #2"})], ""))
+    e.command("plot twist. dimas ngilang cok, jadwal skrg jd bagianku. risiko tak oper ke Sekar")
+    assert _facts(ctx) == ["Adik Raka bernama Dita", new]
+
+
+def test_a_new_story_about_the_same_course_is_just_added(sharp, ctx):  # noqa: F811
+    ctx.memory.add_fact("Dosen basdat Pak Budi suka memberi kuis dadakan", NOW)
+    e = sharp(([("ingat", "Ruang kelas basdat Pak Budi di gedung E")], ""))
+    e.command("eh kelas basdat pak budi tu di gedung E ya, inget")
+    assert len(e.brain.heard) == 1 and len(_facts(ctx)) == 2
+
+
+def test_no_longer_closing_it_does_not_mean_opening_it():
+    last = doubts.Taught("bapak kos", "tutup Steam, Discord; buka Word")
+    said = "revisi sandi td itu. discord ga usah ditutup, liyane tetep"
+    assert "bagian buka" in _notes(said, Guess(LESSON, "bapak kos", using="tutup Steam; buka Word, Discord"), last=last)
+    assert not _notes(said, Guess(LESSON, "bapak kos", using="tutup Steam; buka Word"), last=last)
