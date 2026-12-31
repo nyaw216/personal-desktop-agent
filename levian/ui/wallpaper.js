@@ -103,7 +103,7 @@ async function periksa() {
     const b = await api('GET', '/api/home');
     sesi = baru;
     input.disabled = tombol.disabled = false;
-    input.placeholder = 'Klik di sini, lalu ketik';
+    input.placeholder = b.name ? `Mau ngapain, ${b.name}? Klik di sini, lalu ketik` : 'Klik di sini, lalu ketik';
     beranda(b);
     keterangan(b);
     air.denyut();

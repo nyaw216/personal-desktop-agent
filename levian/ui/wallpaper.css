@@ -16,7 +16,7 @@ body { background: linear-gradient(#0a2a3d, #061a28 46%, var(--dasar)); user-sel
 .muka h1 { margin-top: var(--j3); font-size: clamp(30px, 4.4vh, 46px); letter-spacing: -.02em; }
 .muka .penting { margin-top: var(--j3); }
 .muka .contoh { justify-content: center; margin-top: var(--j3); }
-.chip { background: var(--muka); border-color: var(--garis); color: var(--redup); min-height: 36px; padding-inline: var(--j4); }
+.chip { max-width: none; background: var(--muka); border-color: var(--garis); color: var(--redup); min-height: 36px; padding-inline: var(--j4); }
 .chip:hover:enabled { color: var(--teks); }
 
 /* Obrolan */
