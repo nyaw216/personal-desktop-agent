@@ -20,7 +20,7 @@ from levian.contracts import Entry
 DOCUMENTS = {".pdf", ".docx", ".doc", ".pptx", ".ppt", ".xlsx", ".xls", ".csv", ".md", ".txt", ".ipynb", ".drawio"}
 OPENABLE = DOCUMENTS | {f".{s}" for s in (
     "rtf odt ods odp xlsm xlsb tsv tex bib epub mobi pub vsdx mpp one pages numbers key json xml yaml yml toml log srt vtt html htm "
-    "png jpg jpeg gif webp bmp tif tiff heic svg raw cr2 nef arw dng mp4 mov mkv avi webm wmv m4v mp3 wav flac m4a aac ogg wma mid "
+    "png jpg jpeg gif webp bmp tif tiff heic svg raw cr2 cr3 raf orf rw2 nef arw dng mp4 mov mkv avi webm wmv m4v mp3 wav flac m4a aac ogg wma mid "
     "ai psd psb eps indd idml xd fig sketch cdr afdesign afphoto afpub kra clip procreate blend skp dwg dxf rvt stl obj fbx step "
     "prproj aep drp veg kdenlive mlt aup3 flp als sav dta zip rar 7z").split()}
 """Berkas kerja dari berbagai pekerjaan. Yang bisa menjalankan sesuatu (exe, bat, lnk, js, py, dan sejenisnya) sengaja tidak ada."""
@@ -233,15 +233,28 @@ def search(query: str, files: list[File], limit: int = 5) -> list[File]:
     wanted, numbers = words(bare), _numbers(bare)
     wanted = wanted or ([] if numbers else query.lower().split())
     scored = []
+    chapters = [re.compile(rf"{m[1]}[\W_]*0*{m[2]}(?!\d)", re.I) for m in re.finditer(r"\b(bab|modul|kelas|semester|pertemuan)\s*(\d+)", bare, re.I)]
     for f in files:
         name, folder, above = f.path.stem.lower(), f.path.parent.name.lower(), _above(f.path)
-        numbered = numbers & _numbers(name) or (numbers & _numbers(folder) if wanted else set())
+        numbered = numbers & _numbers(name) or (numbers & _numbers(folder) if wanted or any(c.search(folder) for c in chapters) else set())
         hits = sum(2 if w in name else 1 if w in folder else 0.5 if w in above else 0 for w in wanted) + sum(w in name for w in _plain_words(bare)) + 2 * len(numbered)
         matched = sum(w in name or w in folder or w in above for w in wanted) + len(numbered)
         if matched and matched >= (len(wanted) + len(numbers)) / 2:
             scored.append((matched, hits, f.modified, f))
     best = max((s[0] for s in scored), default=0)
-    return [s[3] for s in sorted((s for s in scored if s[0] == best), key=lambda s: s[:3], reverse=True)[:limit]]
+    ranked = [s[3] for s in sorted((s for s in scored if s[0] == best), key=lambda s: (s[1], s[3].suffix not in _NOTES, s[2]), reverse=True)]
+    return (ranked or [f for f in files if _joined(query, f)])[:limit]
+
+
+_NOTES = {".txt", ".md", ".log"}
+"""Catatan kecil di samping dokumennya: hanya menang bila namanya memang lebih cocok."""
+
+
+def _joined(query: str, file: File) -> bool:
+    """"kertaskerjacashopname": folder dan nama file diketik menyatu."""
+    tight = lambda s: re.sub(r"[\W_]+", "", s).lower()  # noqa: E731
+    typed, stem = re.sub(r"^(?:tolong)?(?:buka|cari|lihat|liat)(?:in|kan)?(?=\w{6})", "", tight(query)), tight(file.path.stem)
+    return len(query.split()) == 1 and len(typed) >= 6 and typed in (stem, tight(file.path.parent.name) + stem)
 
 
 def _plain_words(text: str) -> list[str]:
@@ -259,7 +272,7 @@ def exactly(query: str, file: File) -> bool:
 def named(query: str, file: File) -> bool:
     """Setiap kata yang bermakna ada di nama file atau foldernya. "laporan akhir" tidak boleh membuka "modul 7 routing"."""
     wanted, name = words(query) or [w for w in query.lower().split() if len(w) > 1], f"{file.path.parent.name} {file.path.name}".lower()
-    return bool(wanted) and all(w in name for w in wanted)
+    return bool(wanted) and all(w in name for w in wanted) or _joined(query, file)
 
 
 def first_page(path: Path) -> str:

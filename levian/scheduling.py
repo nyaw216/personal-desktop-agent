@@ -22,11 +22,11 @@ _PLAN_WORD = r"(?:jadwal|agenda|timeline|time ?table|rencana|planning|plan)"
 _ALREADY = re.compile(r"\b(?:(?:yang|yg|udah|udh|sudah|telah|pernah|barusan|tadi|saya|aku|gue|gw|kamu|anda|lu|lo)\s+)+(?:di|ku|kau)?jadwal(?:in|kan)\b", re.I)
 """Jadwal yang sudah dibuat: "tugas yang telah saya jadwalkan"."""
 _ARRANGE = re.compile(rf"\b(?:di|men)?jadwal(?:in|kan)\b|\b(?:susun|atur|bikin|buat|membuat|menyusun|mengatur|merancang|rancang|rapi|tata|ubah|ganti|geser|revisi|perbarui|update)(?:in|kan)?\b(?:\s+\w+){{0,3}}?\s+{_PLAN_WORD}(?:ku|nya)?\b|\breschedule\b|\b(?:di)?(?:atur|susun|bagi)(?:in|kan)?\s+ulang\b|\b(?:enak|baik|mending|bagus|harus|sebaik)(?:nya)?\b.{{0,30}}\b(?:di|ke|ku)?(?:kerja|garap)\w*\b.{{0,12}}\bkapan\b|\bkapan\b.{{0,20}}\b(?:enak|baik|sebaik|harus)(?:nya)?\b.{{0,20}}\b(?:di|ke|ku)?(?:nger|ker|gar)\w+|\b(?:bagi|atur)(?:in|kan)?\s+waktu(?:ku|nya)?\b|\bjadwal\w*\s+ulang\b", re.I)
-_MINE = r"\b(?:jadwal(?:ku|nya)|jadwal(?=\s*(?:$|[?.!,]|(?:ada|aku|gue|gw|saya|hari|minggu ini|besok|lusa|malam|malem|senin|selasa|rabu|kamis|jum'?at|sabtu|dong|ya|sih|apa|gimana|ke ?depan|sekarang|tugas|belajar|ngerjain|pengerjaan)\b)))"
+_MINE = r"\b(?:jadwal(?:ku|nya)|jadwal(?=\s*(?:$|[?.!,]|(?:ada|aku|gue|gw|saya|hari|minggu ini|besok|lusa|malam|malem|senin|selasa|rabu|kamis|jum'?at|sabtu|dong|ya|sih|apa|gimana|ke ?depan|sekarang|tugas|belajar|ngerjain|pengerjaan|(?:kegiatan|acara|agenda)(?:ku|nya)?|(?:ibu|bapak|bunda|ayah)\s+(?:hari|minggu|besok|lusa|senin|selasa|rabu|kamis|jum'?at|sabtu))\b)))"
 _SHOW = re.compile(rf"\b(?:lihat|liat|tampil(?:in|kan)|cek|gimana|apa|mana|show|tunjuk(?:in|kan)|buka(?:in)?)\b.*{_MINE}|^\s*{_MINE}|{_MINE}.*\b(?:apa|gimana|mana)\b|"
                    r"\b(?:hari ini|malam ini|malem ini|besok|sekarang|abis ini|habis ini)\b.*\b(?:ngerjain|kerjain|garap|belajar)\b.*\b(?:apa|mana)\b|\b(?:ngerjain|kerjain|garap)\s+(?:yang )?(?:apa|mana)\b.*\b(?:hari ini|malam ini|malem ini|besok|sekarang|dulu)\b", re.I)
 _PARTS = re.compile(r"[,;.\n]+(?=\s|$)|\b(?:terus|trus|trs|tolong|sekalian|dan tolong)\b", re.I)
-_PAPER = re.compile(r"\b(?:gantt|tabel|excel|word|pdf|file|spreadsheet|folder|di google|di internet|kereta|bola|bus|pesawat|film|bioskop|sholat|salat|imsak(?:iyah)?)\b", re.I)
+_PAPER = re.compile(r"\b(?:gantt|tabel|excel|word|pdf|file|spreadsheet|folder|di google|di internet|kereta|bola|bus|pesawat|film|bioskop|sholat|salat|imsak(?:iyah)?)\b|\b(?:di|dalam|dari)\s+(?:dokumen|berkas)\b", re.I)
 """Jadwal yang bukan pembagian waktu user: dokumen, jadwal bola, jadwal kereta."""
 _ACCEPT = re.compile(r"(?:(?:oke?|ya+|sip+|nah|gas|udah)[\s,]+)*(?:pak[ae]i?|simp[ae]n|save|terapkan|cocok|mantap|pas|bagus|deal|fix)(?:in|kan)?(?:[\s,]+(?:itu|ini|yang|jadwal(?:nya)?|aja|dong|deh|ya|banget|udah|tuh|semua(?:nya)?))*[\s.!]*", re.I)
 _ADDS = re.compile(r"\b(?:di)?(?:tambah|catat|catet|masuk|tulis|ingat|inget|input)(?:in|kan)?\b|\b(?:buka|tutup)(?:in|kan)?\b", re.I)
@@ -253,6 +253,8 @@ class Scheduling:
         """"Bikin jadwal besok, jam 9 sampai 12 riset" padahal belum ada tugas: yang dimaksud satu acara, bukan membagi waktu."""
         if re.search(r"\b(?:semua(?:nya)?|seluruh(?:nya)?|tugasku|tugas(?:-tugas)?\s+(?:yang|saya|aku|gue|gw))\b", text, re.I):
             return False
+        if (rules := planner.read(text, self.ctx.now())).off or rules.weekly:
+            return False  # "malam ini mau istirahat" itu syarat, bukan acara
         busy = [t for t in self.ctx.memory.tasks() if t["due"] > self.ctx.now().isoformat() and not planner.is_event(t["title"], t["lasts"])]
         spare = re.sub(r"\W+", " ", "".join(c if not any(a <= n < b for a, b, *_ in timeparse.find(text)) else " " for n, c in enumerate(_ARRANGE.sub(lambda m: " " * len(m[0]), text))))
         return not busy and timeparse.has_clock(text) and bool(set(study.words(spare)) - PENGISI - _NO_NAME) and not self._new_work(text)

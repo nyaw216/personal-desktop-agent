@@ -159,7 +159,7 @@ def test_the_brain_only_nudges_the_estimate(week):
 
 def test_nothing_to_plan_is_said_plainly(ctx):
     _, (reply,) = talk(ctx, "jadwalin semua tugasku")
-    assert reply["status"] == "ditolak" and "Belum ada tugas" in reply["message"]
+    assert reply["status"] == "ditolak" and "Daftar tugasmu masih kosong" in reply["message"]
 
 
 def test_too_much_work_is_admitted(ctx):

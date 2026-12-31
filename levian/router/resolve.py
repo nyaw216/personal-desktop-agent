@@ -209,6 +209,10 @@ _SAJA = re.compile(r"\b(?:aja|ajah|aj|saja)\b", re.I)
 _MENUTUP = re.compile(r"\b(?:di|ke)?(?:tut+u?p|ttp|close|klos|mati|kill|exit|keluar|quit|stop|udah|sudah|bungkus|bubar|singkir|end|hilang|ilang|cabut|kelar|selesai|berhenti|brenti|off|beres|minggir|usir|diem|diam)", re.I)
 
 
+_PENDEK = frozenset("dr tp yg dg dgn jg jd sm sy sd tb td kl bs bg lg gw gk gt hp pc tv km kg gb mb pm wk pt cv rt rw nb wa ya dl ny kk".split())
+"""Dua huruf yang di chat berarti kata lain, jadi tidak pernah dianggap singkatan nama app."""
+
+
 def _disebut(text: str, item: Entry) -> bool:
     """Apakah nama itu benar ada di kalimat, walau salah ketik parah ("yutub") atau disingkat ("vsc")."""
     if match(text, [("app", item)]):
@@ -223,7 +227,7 @@ def _disebut(text: str, item: Entry) -> bool:
         for k in calon:
             if len(bagian) > 1 and k == "".join(b[0] for b in bagian):
                 return True
-            if len(k) >= 3 and k[0] == rapat[0] and not re.search(r"[aiueo\d]", k) and _urut(k, rapat):
+            if (len(k) >= 3 or len(k) == 2 and k not in _PENDEK) and k[0] == rapat[0] and not re.search(r"[aiueo\d]", k) and _urut(k, rapat):
                 return True  # singkatan huruf mati: "cmd" untuk Command Prompt
             if len(k) >= 3 and k[0] == rapat[0] and (SequenceMatcher(None, k, rapat).ratio() >= (0.65 if len(rapat) > 4 else 0.8) or len(k) * 3 >= len(rapat) and _urut(k, rapat)):
                 return True

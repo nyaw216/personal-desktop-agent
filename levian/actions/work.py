@@ -60,6 +60,10 @@ def _may_open(app: Any, suffix: str) -> bool:
     return not _RUNNERS.fullmatch(Path(app.exe.replace("\\", "/")).stem) and (suffix not in study.CODE or bool(_CODE_EDITORS.search(app.name)))
 
 
+class _NoReader(ActionError):
+    """Filenya ada, tapi Windows tidak punya app untuk jenis itu."""
+
+
 def _open_file(ctx: Context, path: Path, using: Item | None = None) -> str:
     """Catatan untuk user bila dibuka dengan cara lain. Kode selalu ditampilkan di editor, tidak pernah dijalankan."""
     suffix = path.suffix.lower()
@@ -84,7 +88,7 @@ def _open_file(ctx: Context, path: Path, using: Item | None = None) -> str:
         os.startfile(path)
     except OSError as error:
         if getattr(error, "winerror", 0) == 1155:
-            raise ActionError(f"Windows belum punya app untuk membuka {suffix}. Pasang dulu app pembacanya, atau minta aku menunjukkan foldernya.") from error
+            raise _NoReader(f"{path.name} ada, tapi laptop ini belum punya app untuk membuka {suffix}. Pasang dulu app pembacanya. Sementara itu foldernya bisa kubuka.") from error
         raise
     return note
 
@@ -134,6 +138,14 @@ def has_file(ctx: Context, name: str) -> bool:
     return any(f.path.name.lower() == name.lower() for f in _files(ctx))
 
 
+def file_called(ctx: Context, name: str) -> str:
+    """Lokasi file yang namanya jelas disebut, walau tanpa kata "file". Kosong bila tidak pasti."""
+    if len(study.words(name)) < 2 and len(name) < 8:
+        return ""
+    found = [f for f in study.search(name, _files(ctx)) if study.named(name, f) and study.exactly(name, f)]
+    return str(found[0].path) if found else ""
+
+
 _KINDS = ((r"pdf", (".pdf",)), (r"pptx?|slides?|powerpoint", (".ppt", ".pptx")), (r"docx?|word", (".doc", ".docx")), (r"xlsx?|excel|spreadsheet", (".xls", ".xlsx")))
 _ANY_FILE = re.compile(r"\b(?:file|berkas|dokumen|materi|bahan|semua|apa|apa aja|slides?|pptx?|pdf|docx?|xlsx?|word|excel|powerpoint|nya)\b", re.I)
 
@@ -169,6 +181,9 @@ def _instead(ctx: Context, root: Path, inside: list[study.File], rest: str) -> O
 
 def find_file(ctx: Context, cmd: Command) -> Outcome:
     found, rest, root, inside = _look(ctx, cmd.text)
+    if not found and (path := _any_kind(cmd.text)):
+        ctx.last_file = path
+        return Outcome(f"{path.name} ada di folder {path.parent.name}.", options=(_home_of(path),), proof=None)
     if not found and root:
         return _instead(ctx, root, inside, rest)
     if not found and (places := study.find_folders(cmd.text, "", study.folders([(r, 3) for r in {*(p.parent for p in ctx.courses.values()), *(study.spot(n) for n in ("Desktop", "Downloads", "Documents"))}]), {}, 5)):
@@ -176,6 +191,7 @@ def find_file(ctx: Context, cmd: Command) -> Outcome:
         return Outcome(f"Tidak ada file bernama \"{cmd.text}\", tapi ada foldernya. Mau kubuka?", tuple(f"{p.name}, di {p.parent.name}" for p in places), options, proof=None)
     if not found:
         return Outcome(f"Tidak ada file yang cocok dengan \"{cmd.text}\" di Documents, Desktop, atau Downloads.", proof=[])
+    ctx.last_file = found[0].path
     rows = tuple(f"{f.path.name}, di {f.path.parent.name}" for f in found)
     options = tuple((f.path.name, Command("buka_file", text=str(f.path), source="klik")) for f in found[:3])
     return Outcome(f"Ketemu {len(found)} yang paling cocok." if len(found) > 1 else "Ini yang paling cocok.", rows, options, proof=found)
@@ -185,12 +201,21 @@ def check_found(ctx: Context, cmd: Command, outcome: Outcome) -> Outcome | None:
     return outcome if all(f.path.exists() for f in outcome.proof or ()) else None
 
 
+def _any_kind(text: str) -> Path | None:
+    """File bernama persis begitu, apa pun jenisnya. Hanya untuk ditunjukkan letaknya."""
+    if not re.search(r"\.\w{1,6}$", text.strip()):
+        return None
+    name = Path(text.strip()).name.lower()
+    return next((f.path for n in ("Downloads", "Desktop", "Documents") for f in study.scan(study.spot(n)) if f.path.name.lower() == name), None)
+
+
+def _home_of(path: Path) -> tuple[str, Command]:
+    return f"Buka folder {path.parent.name}", Command("buka_folder", (Item("folder", str(path.parent), path.parent.name),), text=path.parent.name, source="klik")
+
+
 def _sealed(text: str) -> str:
     """File yang ada tetapi jenisnya sengaja tidak dibuka. Lebih jujur daripada "tidak ada"."""
-    if not re.search(r"\.\w{1,6}$", text.strip()):
-        return ""
-    name = Path(text.strip()).name.lower()
-    path = next((f.path for n in ("Downloads", "Desktop", "Documents") for f in study.scan(study.spot(n)) if f.path.name.lower() == name), None)
+    path = _any_kind(text)
     return f"{path.name} ada di {path.parent.name}, tapi jenis {path.suffix} tidak kubuka karena bisa menjalankan sesuatu. Buka sendiri dari foldernya, ya." if path else ""
 
 
@@ -207,7 +232,11 @@ def open_file(ctx: Context, cmd: Command) -> Outcome:
         return Outcome(f"{cmd.text.strip()[:60]} tidak ada. Yang paling mirip {'ini' if len(options) > 1 else options[0][0]}. Mau kubuka?", tuple(f"{f.path.name}, di {f.path.parent.name}" for f in found[:3]), options, proof=None)
     path = found[0].path
     seen = next((w.title for w in win.windows() if not w.folder and len(path.stem) > 3 and path.stem.lower() in w.title.lower()), "")
-    note = _open_file(ctx, path, cmd.using)
+    ctx.last_file = path
+    try:
+        note = _open_file(ctx, path, cmd.using)
+    except _NoReader as error:
+        return Outcome(str(error), options=(_home_of(path),), proof=None)
     where = f" di {cmd.using.label}" if cmd.using and not note else ""
     said = f"{path.name} sebenarnya sudah terbuka, judul jendelanya \"{seen[:80]}\". Kubuka lagi{where} supaya muncul di depan." if seen else f"{path.name} sudah kubuka{where}."
     others = () if exact else tuple((f.path.name, Command("buka_file", text=str(f.path), source="klik")) for f in found[1:3])

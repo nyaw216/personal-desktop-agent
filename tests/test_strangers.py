@@ -217,7 +217,7 @@ def test_first_event_is_recorded_when_there_is_nothing_to_schedule(office):
 
 def test_schedule_request_without_tasks_still_asks_for_them(office):
     e = engine(office, Guess("susun_jadwal", confidence=SURE))
-    assert "Belum ada tugas" in e.command("jadwalin semua tugasku mulai jam 7 malam")["message"]
+    assert "Daftar tugasmu masih kosong" in e.command("jadwalin semua tugasku mulai jam 7 malam")["message"]
 
 
 def test_the_ai_the_user_named_is_used(office):

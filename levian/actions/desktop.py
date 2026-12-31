@@ -37,11 +37,25 @@ def _written(text: str, spots: dict[str, Path]) -> Path | None:
     return max(hits, default=(0, None), key=lambda h: h[0])[1]
 
 
+_WITHIN = re.compile(r"\b(?:sub)?folder\s+(?P<leaf>\S.{0,40}?)\s+(?:(?:yang|yg)\s+)?(?:ada\s+)?(?:di\s?dalam|dalam|di|punya)\s*(?:(?:folder|direktori)\s+)?(?P<home>\S.{0,40}?)(?:\s+(?:dong|ya+|aja|deh|nih|tolong|please|pls|sekarang|lah|itu))*\W*$", re.I)
+
+
+def _within(text: str, known: list[Path]) -> list[Path]:
+    """"Folder Hardcover yang di dalam DesainUndangan": kedua namanya harus benar-benar ada, yang satu di dalam yang lain."""
+    if not (m := _WITHIN.search(text)):
+        return []
+    tight = lambda s: re.sub(r"[\W_]+", "", s).lower()  # noqa: E731
+    leaf, home = tight(m["leaf"]), tight(m["home"])
+    return [p for p in known if len(home) > 2 and tight(p.name) == leaf and any(tight(a) == home for a in p.parts[:-1])][:3]
+
+
 def locate(ctx: Context, cmd: Command, said: str = "") -> Command | Question:
     """Nama folder dari user menjadi folder yang benar-benar ada. Lokasinya selalu dari pemindaian ini, tidak pernah dari teks."""
     desk, downloads, documents = (study.spot(n) for n in ("Desktop", "Downloads", "Documents"))
     if exact := _written(said, {"Desktop": desk, "Downloads": downloads, "Documents": documents}):
         return _one(cmd, [exact])
+    if nested := _within(said, study.folders([(desk, 3), (downloads, 2), (documents, 4)])):
+        return _one(cmd, nested)
     if not cmd.where and (home := _SPOTS.fullmatch(cmd.text.strip())):  # foldernya sendiri: "buka folder downloads"
         return _one(cmd, [downloads if home["unduhan"] else desk if home["meja"] else documents])
     root, rest = place(ctx, f"{cmd.text} {cmd.where}")

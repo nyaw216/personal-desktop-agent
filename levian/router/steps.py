@@ -69,6 +69,7 @@ _BROWSER = re.compile(r"\b(?:chrome|edge|firefox|brave|opera|browser)\b", re.I)
 _SITE_WORD = re.compile(r"\b(?:situs|website|web|halaman|laman)(?:nya)?\b", re.I)
 _PURPOSE = re.compile(r"\b(?:biar|supaya|agar|buat|untuk|soalnya|karena|krn|demi|sambil|gara-gara|karna)\b", re.I)
 _SAFE_TO_LEAVE = re.compile(r"(?=.*\baman\b)(?=.*\b\w*(?:mati(?:in|kan)|cabut|shutdown|sleep)\b)(?=.*\b(?:laptop|komputer|pc)(?:nya|ku)?\b)", re.I | re.S)
+WRITE_OUT = re.compile(r"^\W*(?:(?:tolong|coba|dong|lev|levian)\W+)*(?:tulis|sebut|list|tampil|jabar|bacain?)(?:in|kan)?\s+(?:(?:semua|seluruh|daftar|list|apa aja)\s+)+(?:tugas|agenda|deadline|kerjaan)(?:ku|nya)?\b(?!.*\b(?:di|ke)\s+(?:notepad|word|excel|catatan|file))", re.I)
 _ASKS_TASKS = re.compile(r"\b(?:cek|list|daftar|li(?:h)?at|tampil\w*|apa|mana|berapa|sisa)\b", re.I)
 _OPEN_A_FILE = re.compile(rf"\b{_OPENING}\s+(?:(?:itu|dong|aja|yang|yg|dulu|satu)\s+)*((?:file|berkas|dokumen|slide|ppt|pptx|powerpoint|pdf|docx?|xlsx?)\b(?!\s+explorer)[^,.;!?]*)", re.I)
 _WISH = re.compile(r"\b(?:aku|gue|gw|saya)\s+(?:lagi\s+|udah\s+)?(?:mau|mo|pengen|pgn|ingin|butuh|ngantuk|capek)\b", re.I)
@@ -466,6 +467,8 @@ def settle(step: Guess, text: str, scene: Scene, catalog: Catalog, now: datetime
         step = replace(step, action="serahkan_ke_claude", target=text.strip(), time="")  # "bikinin laporan bulanan" minta dibuatkan, bukan dicatat
     if step.action == "lihat_jadwal" and step.source != "lokal" and re.search(r"\btugas", text, re.I) and not re.search(r"\bjadwal|\bagenda", text, re.I):
         step = replace(step, action="cek_tugas", target="")
+    if step.action in ("catat", "tambah_tugas", "tulis_ke_app") and WRITE_OUT.match(text):
+        step = replace(step, action="cek_tugas", target="", time="")  # "tulis semua tugas besok" minta ditunjukkan daftarnya
     if step.action == "tambah_tugas" and not timeparse.find(text) and _ASKS_TASKS.search(text) and not _REMIND.search(text):
         step = replace(step, action="cek_tugas", target="", time="")
     if step.source != "lokal" and step.action in ("tambah_tugas", "ingatkan") and not timeparse.find(text) and not timeparse.repeats(text) and not _REMIND.search(text):

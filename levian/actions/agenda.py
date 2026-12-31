@@ -272,7 +272,7 @@ def preview(ctx: Context, cmd: Command) -> Preview:
     tasks, why, first, told = _tasks(ctx, wishes)
     by_id = {t.id: t for t in tasks}
     if not any(t.minutes for t in tasks):
-        raise ActionError("Belum ada tugas yang perlu dijadwalkan. Sebut dulu tugas dan tenggatnya, misalnya \"laporan dikumpul Jumat jam 23.59\"." if not tasks else
+        raise ActionError("Daftar tugasmu masih kosong, jadi belum ada yang bisa kujadwalkan. Sebut dulu tugas dan tenggatnya, misalnya \"laporan dikumpul Jumat jam 23.59\"." if not tasks else
                           f"Yang tercatat hanya acara yang jamnya sudah pasti: {names([f'{t.title} ({when(t.due, now)})' for t in tasks[:3]])}. Kalau jamnya salah, sebut jam yang benar. Kalau ada tugas lain, sebut nama dan tenggatnya.")
     rules = _rules(ctx, wishes, _fresh(cmd))
     result = planner.schedule(tasks, rules, now, first)

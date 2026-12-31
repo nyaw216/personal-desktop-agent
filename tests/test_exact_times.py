@@ -223,11 +223,11 @@ def test_a_change_nobody_made_is_never_claimed():
     assert cut and "diubah" not in kept
 
 
-def test_the_same_answer_twice_admits_it_is_stuck(desk):
+def test_the_same_answer_twice_says_so(desk):
     e = levian(desk, say="Laporan itu berkas berisi hasil kerja.")
     first = e.command("apa itu laporan kas")
     again = e.command("bukan itu maksudku, salah lagi kamu")
-    assert first["message"] in again["message"] and "salah tangkap" in again["message"]
+    assert first["message"] in again["message"] and "masih sama" in again["message"]
 
 
 @pytest.mark.parametrize("text, only", [

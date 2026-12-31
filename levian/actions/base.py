@@ -34,6 +34,8 @@ class Context:
     """Otak lokal menimbang berat tugas: judul → (jam, alasan). Kosong bila otaknya tidak ada."""
     wish: Callable[[str, list[str], datetime, list[str]], dict[str, Any] | None] = lambda text, titles, now, ahead: None
     """Otak lokal memilah syarat jadwal dari satu pesan. None bila otaknya tidak ada."""
+    last_file: Path | None = None
+    """File yang terakhir disebut atau dibuka, untuk "tunjukin foldernya aja"."""
     sent: Callable[[str], None] = lambda text: None
     """Mencatat kalimat yang diserahkan ke program di luar gerbang privasi."""
 

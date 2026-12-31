@@ -67,8 +67,8 @@ def test_numbers_and_outer_folders_count(thesis, query, first):
 
 @pytest.mark.parametrize("asked, there, right", [("bab 4 skripsi", "Bab_1.docx", False), ("bab 4 skripsi", "Bab_4.docx", True), ("data_peminjam.xlsx", "Data_Peminjam.docx", False), ("data_peminjam.doc", "Data_Peminjam.docx", True), ("proposal lomba", "Proposal Lomba 2.docx", True)])
 def test_a_near_miss_is_not_the_file(tmp_path, asked, there, right):
-    path = tmp_path / "Skripsi" / there
-    path.parent.mkdir()
+    path = tmp_path / "Documents/Skripsi" / there
+    path.parent.mkdir(parents=True)
     path.write_text("x")
     assert study.exactly(asked, study.File(path, 0)) is right
 

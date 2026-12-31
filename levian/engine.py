@@ -58,6 +58,17 @@ _ACT = r"(?:buka|tutup|catat|pasang|cari|kecil|kunci|simpan|atur|jalan|siap|cek|
 _PROMISE = re.compile(rf"\b(?:ku|aku\s+){_ACT}\w*|\b(?:sudah|udah|telah|berhasil|barusan)\s+(?:ku|di|ter|aku\s+)?{_ACT}\w*", re.I)
 _CHANGED = re.compile(r"\b(?:sudah|udah|telah|berhasil)\s+(?:ku|di|ter|aku\s+)?(?:ubah|ganti|geser|pindah|perbaiki|perbarui|betul|batal|coret|jadwal|tambah)\w*", re.I)
 _ENTRY = re.compile(r"\b(?:tugas|tenggat|deadline|jadwal|pengingat|catatan|agenda|acara|sesi)\w*\b", re.I)
+_ITS_FOLDER = re.compile(r"\W*(?:(?:ya ?udah|yaudah|kalau gitu|oke|coba|tolong|eh|gak usah dibuka)\W+)*(?:di)?(?:tunjuk|buka|lihat|liat|kasih\s+(?:lihat|liat|tau|tahu)|tampil)(?:in|kan|i)?\s+(?:aja\s+|saja\s+)?(?:(?:lokasi|letak|tempat)\s+)?(?:folder|lokasi|letak|tempat)(?:nya|\s+(?:file|berkas|dokumen)(?:nya|\s+(?:itu|tadi))?|\s+(?:itu|tadi))(?:\s+(?:file|berkas|dokumen)(?:nya|\s+(?:itu|tadi))?)?(?:\s+(?:aja|saja|dong|deh|ya+|dulu|tadi|itu|di\s+(?:file\s+)?explorer))*\W*", re.I)
+_I_MEAN = re.compile(r"\b(?:maksud(?:nya|ku)?|yang\s+(?:gw|gue|aku|saya)\s+maksud)\s+(?:(?:gw|gue|gua|aku|saya|tuh|itu|adalah|ya)\s+)*(?P<it>(?:(?:sub)?folder|file|berkas|dokumen)\s+\S.{1,80})$", re.I | re.S)
+_OTHER_ORDER = re.compile(r"\b(?:tutup|cari|catat|hapus|pindah|simpan|jangan|bukan|kirim|isi|ringkas|kerja)\w*\b", re.I)
+
+
+def _meant(text: str) -> str:
+    """"Lemot amat, maksud gw folder FotoKlien": yang sesudah "maksud" itulah permintaannya."""
+    m = _I_MEAN.search(text)
+    return f"buka {m['it']}" if m and not _OTHER_ORDER.search(m["it"]) and "?" not in m["it"] else text
+
+
 _COMPLAINT = re.compile(r"\b(?:bukan|bkn|salah|kok|masih|goblok|gblg|tolol|ngawur|ngaco|maksud\w*|(?:se)?harusnya|kenapa|jangan|jgn|ulang|gimana sih)\b", re.I)
 _WROTE = re.compile(r"\b(?:sudah|udah|telah|berhasil)\s+(?:ku|aku\s+)(?:buat|tulis|ketik|tempel|masuk|salin|isi|edit|ubah|unggah|cetak)\w*\s+(?:\w+\s+){0,3}?(?:di|ke)\s+(?!sini|bawah|atas)", re.I)
 """Menulis ke dalam app lain tidak pernah bisa, jadi tidak pernah boleh diakui."""
@@ -226,7 +237,7 @@ class Engine(Learning, Scheduling, Reminding):
                 reply = self._reply("gagal", "Ada yang salah di sisiku dan perintahnya tidak selesai. Coba sekali lagi, ya.")
             if typed and reply["status"] != "selesai" and _COMPLAINT.search(text) and self.talk.just_said(reply["message"]):
                 understood = f" Yang kupahami: {reply['how']['meaning'].rstrip('.')}." if reply["how"].get("meaning") else ""
-                reply["message"] = f"Jawabanku sama dengan yang tadi, jadi sepertinya aku masih salah tangkap.{understood} Coba sebut satu hal yang harus berubah, misalnya harinya, jamnya, atau nama filenya.\n\n{reply['message']}"
+                reply["message"] = f"Keadaannya belum berubah sejak tadi. {reply['message']}" if reply["status"] == "ditolak" else f"Jawabanku masih sama dengan yang tadi.{understood} Kalau bukan itu maksudmu, sebut satu hal yang harus berubah, misalnya harinya, jamnya, atau nama filenya.\n\n{reply['message']}"
             return self.talk.answer(reply, TOKEN_LIFE)
         finally:
             self._turn = _Turn()
@@ -244,7 +255,7 @@ class Engine(Learning, Scheduling, Reminding):
         if amended := self._amend(text) or self._insisted(text, skip) or self._run_it_all(text, skip):
             return amended
         bare, social = called(text)
-        bare = plainly(bare)
+        bare = _meant(plainly(bare))
         social = social or ("terima kasih" if grateful(bare) else "")
         if social or asks_abilities(bare) and not steps.asked(bare):
             return self._chat(social or "bantuan")
@@ -253,7 +264,15 @@ class Engine(Learning, Scheduling, Reminding):
         if parting(bare) and not steps.asked(bare) and not self._familiar(bare):
             return self._reply("ngobrol", "Sama-sama. Semangat, ya! Panggil saja kalau butuh apa-apa.")
         self._turn.text, self._turn.skip = bare, None if skip is None else tuple(skip)
-        return self._recover(bare) or self._explain(bare) or self._notes(bare) or self._reminding(bare) or self._teach(bare) or self._arrange(bare) or self._understand(bare)
+        if steps.WRITE_OUT.match(bare) and len(bare.split()) <= 8:
+            return self._start(Command("cek_tugas", when=timeparse.parse(bare, self.ctx.now()) if timeparse.find(bare) else None), bare)
+        return self._its_folder(bare) or self._recover(bare) or self._explain(bare) or self._notes(bare) or self._reminding(bare) or self._teach(bare) or self._arrange(bare) or self._understand(bare)
+
+    def _its_folder(self, text: str) -> dict[str, Any] | None:
+        """"Tunjukin foldernya aja" sesudah sebuah file disebut."""
+        if not (path := self.ctx.last_file) or not _ITS_FOLDER.fullmatch(text) or not path.parent.is_dir():
+            return None
+        return self._start(Command("buka_folder", (Item("folder", str(path.parent), path.parent.name),), text=path.parent.name), text)
 
     def _chat(self, social: str) -> dict[str, Any]:
         self._turn.text = ""  # basa-basi tidak masuk riwayat perintah
@@ -543,10 +562,12 @@ class Engine(Learning, Scheduling, Reminding):
             found = steps.settle(step, text, scene, self.ctx.catalog, now, alone)
             if isinstance(found, Command) and found.action == "buka_file" and (home := desktop.called_exactly(self.ctx, found.text)):
                 found = Command("buka_folder", home.items, source=found.source)
-            elif isinstance(found, Command) and found.action == "serahkan_ke_claude" and alone and not re.search(r"\bclaude\b", text, re.I) and not work.has_claude() and (inside := steps.named_apps(text, self.ctx.catalog)):
+            elif isinstance(found, Command) and found.action == "serahkan_ke_claude" and not re.search(r"\bclaude\b", text, re.I) and not work.has_claude() and (inside := steps.named_apps(text if alone else step.target, self.ctx.catalog)):
                 found, plan = Command("buka_app", inside, source=found.source), replace(plan, say="Mengerjakan isinya di sana belum bisa kulakukan sendiri.")
             if isinstance(found, Command) and found.action == "buka_folder" and not found.items:
                 found = desktop.locate(self.ctx, found, text if alone else "")
+            if isinstance(found, Question) and found.lost and (path := work.file_called(self.ctx, found.lost)):
+                found = Command("buka_file", text=path, source=step.source)  # "bukain excel laporan bulanan oktober": yang tidak dikenal itu nama filenya
             if isinstance(found, Question) and alone and _twins(found) and (known := self.ctx.memory.choice(text)):
                 found = next((c for c in found.options if (c.action, c.items[0].id) == known), found)
             if step.action == "buka_proyek" and isinstance(found, Question) and (due := self._due_work(step, found, text, scene)):
@@ -638,7 +659,7 @@ class Engine(Learning, Scheduling, Reminding):
 
     @staticmethod
     def _label(cmd: Command) -> str:
-        what = ", ".join(i.label for i in cmd.items) or ("" if ACTIONS[cmd.action].target == "tidak" else cmd.text)
+        what = ", ".join(i.label for i in cmd.items) or ("" if ACTIONS[cmd.action].target == "tidak" else Path(cmd.text).name if cmd.action == "buka_file" else cmd.text)
         if cmd.items and cmd.items[0].kind == "folder":
             what = f"{what} ({Path(cmd.items[0].id).parent.name})"  # tiga "Laporan Akhir" harus bisa dibedakan
         place = f" di {cmd.using.label}" if cmd.using else ""
@@ -660,6 +681,8 @@ class Engine(Learning, Scheduling, Reminding):
 
     def _file_first(self, command: Command, text: str) -> Command:
         """"Buka logo.ai": file di laptop ini didahulukan daripada alamat situs yang kebetulan sama bentuknya."""
+        if command.action == "cari_web" and len(command.text.split()) == 1 and not re.search(r"\b(?:google|internet|web\w*|situs)\b", text, re.I) and (path := work.file_called(self.ctx, command.text)):
+            return Command("buka_file", text=path, source=command.source)
         name = command.items[0].label if command.action == "buka_situs" and len(command.items) == 1 else ""
         if Path(name).suffix not in study.SEEN or re.search(r"\b(?:situs|web\w*|https?)\b", text, re.I) or not work.has_file(self.ctx, name):
             return command
