@@ -115,6 +115,8 @@ _LASTING = re.compile(r"\b(?:seterusnya|selanjutnya|mulai\s+(?:sekarang|skrg|skr
 """Permintaan yang berlaku lebih lama dari obrolan ini."""
 _MEANS = re.compile(r"\b(?:tiap|setiap|kalau|kalo|klo|nek)\s+(?:aku|gw|gue|saya)\s+(?:bilang|blg|ngomong|sebut|nyebut|ngetik|ketik)\b", re.I)
 """User menjelaskan arti sebuah sebutan."""
+_MANNERS = re.compile(r"\b(?:\w*jelas(?:in|kan|no|an)\w*|jawab\w*|jwb|njawab|kalimat|kepanjangan|kedawan)\b", re.I)
+"""Mengatur cara Levian menjawab."""
 _AMENDS = re.compile(r"\b(?:salah|slh|ralat|bukan|bkn|udu|dudu|ding|deng|maksud(?:ku|nya|e)|gant(?:i|en|inen)|pindah|diundur|undur|maju(?:in)?|dimajuin|jadinya|ternyata|jebul|eh)\b", re.I)
 _RESTART = re.compile(r"\b(?:restart|ulang|(?:buka|nyala|jalan)\w*\s+lagi)\b", re.I)
 _KEPT = re.compile(r"\bku(?:ingat|inget|simpan)\b(?! dari| kamu| sih)", re.I)
@@ -689,6 +691,8 @@ class Engine(Learning, Scheduling, Reminding):
             self._turn.emit({"type": "pikir"})
             again = self.brain.plan(text + found, scene + doubt, self._hear, quick=self._turn.hard)
             plan = plan if prompt.cut_short(again.say) and len(again.say) < len(plan.say) else again
+            if not found and _LASTING.search(text) and doubts.claims(plan.say) and not any(s.action in _KEEPS for s in plan.steps):
+                plan = self.brain.plan(text, scene + prompt.STILL_NOT + doubt, self._hear, quick=self._turn.hard)
         return doubts.settled(plan, text, last, self.ctx.catalog)
 
     def _doubt(self, plan: Plan, text: str, found: str, last: doubts.Taught | None) -> str:
@@ -696,14 +700,14 @@ class Engine(Learning, Scheduling, Reminding):
         kept = any(s.action in ("ingat", LESSON, "catat") for s in plan.steps)
         result = [prompt.FINISH] if prompt.cut_short(plan.say) else []
         if not found and _LASTING.search(text) and not any(s.action in _KEEPS for s in plan.steps):
-            result.append(prompt.IT_MEANS if _MEANS.search(text) else prompt.KEEP_IT)
+            result.append(prompt.IT_MEANS if _MEANS.search(text) else prompt.KEEP_MANNER if _MANNERS.search(text) else prompt.KEEP_IT)
         elif _KEPT.search(plan.say) and not kept:
             result.append(prompt.NOT_KEPT)
         elif not (found or plan.steps or _undone(plan.say) or not steps.surviving(text)):
             result.append(prompt.SCOLD)
         if any(steps.unasked(s, text, self.ctx.catalog) for s in plan.steps):
             result.append(prompt.NOT_CLOSING)
-        more = doubts.notes(plan, text, {f["id"]: f["text"] for f in self.ctx.memory.facts(self.ctx.now())}, last)
+        more = doubts.notes(plan, text, {f["id"]: f["text"] for f in self.ctx.memory.facts(self.ctx.now())}, last, "" if found or not self.ctx.last_file else self.ctx.last_file.name)
         return "".join((*result, *(f"(Catatan: {n} Tulis ulang rencananya.)\n" for n in more)))
 
     def _last_taught(self, text: str = "") -> doubts.Taught | None:
@@ -802,7 +806,11 @@ class Engine(Learning, Scheduling, Reminding):
         replaced = {int(n) for s in given if s.action == "ingat" for n in re.findall(r"#(\d+)", s.using)}
         replaced |= {f["id"] for f in self.ctx.memory.facts() if (m := know._NAMED.match(f["text"])) and m[1].lower() in renamed}
         result = []
+        taken: set[str] = set()
         for step in given:
+            if step.action == "ingat" and (numbers := re.findall(r"#\d+", step.using)):  # nomor yang sudah diganti langkah sebelumnya bisa terpakai lagi oleh ingatan barunya
+                step = replace(step, using=", ".join(n for n in numbers if n not in taken))
+                taken |= set(numbers)
             if step.action == "tutup_app" and opens and not steps._SHUTTING.search(text) and not _RESTART.search(text) and _split(step.target) <= opens:
                 continue  # "bukan itu, si ijo tu excel": dibuka, bukan ditutup lalu dibuka lagi
             if step.action == "lupakan" and (numbers := {int(n) for n in re.findall(r"#(\d+)", step.target)}) and numbers <= replaced:
@@ -828,6 +836,12 @@ class Engine(Learning, Scheduling, Reminding):
         near = [t["title"] for t in tasks if (have := words(t["title"])) and wanted - words(t["course"] or "") == have - words(t["course"] or "") and have & wanted and study._numbers(name) == study._numbers(t["title"])]
         return near[0] if len(near) == 1 and _AMENDS.search(text) else name
 
+    def _task_called(self, name: str) -> str:
+        """Tugas yang disebut, lengkap dengan mata kuliahnya, supaya berkasnya dicari di tempat yang benar."""
+        wanted = set(study.words(name))
+        fit = [t for t in self.ctx.memory.tasks() if wanted and wanted <= set(study.words(f"{t['title']} {t['course'] or ''}"))]
+        return f"{fit[0]['title']} ({fit[0]['course']})" if len(fit) == 1 and fit[0]["course"] else ""
+
     def _topic(self, text: str) -> str:
         """Pesan ini dan beberapa ucapan sebelumnya, untuk menebak "filenya" yang mana."""
         rows = self.ctx.memory.messages(self.talk.chat, 5) if self.talk.chat else []
@@ -836,7 +850,7 @@ class Engine(Learning, Scheduling, Reminding):
     def _amended(self, new: str) -> int | None:
         """Nomor ingatan yang isinya sama kecuali satu hal: "di lab 3" dan "di lab 2"."""
         words = lambda text: {w for w, _, _ in tokens(text)}  # noqa: E731
-        fresh = words(new)
+        fresh = words(know.spelled(new))
         if (head := doubts.heading(new)) and (same := next((f["id"] for f in reversed(self.ctx.memory.facts()) if doubts.heading(f["text"]) == head), None)):
             return same  # "Kelompok Manpro: ..." yang baru menggantikan daftar lamanya
         return next((f["id"] for f in reversed(self.ctx.memory.facts()) if len(fresh ^ words(f["text"])) <= 2 and len(fresh & words(f["text"])) >= 3), None)
@@ -849,7 +863,7 @@ class Engine(Learning, Scheduling, Reminding):
         found = steps.settle(step, line, self._scene(), self.ctx.catalog, self.ctx.now(), True)
         if isinstance(found, Question):
             return None
-        return self._reply("ngobrol", f"{_undone(plan.say)} Mau kusiapkan {steps.names(found.items)}?".strip(), options=self._offer([(self._label(found), found)], text))
+        return self._reply("ngobrol", f"{next((s for s in re.split(r'(?<=[.!?])\s+', _undone(plan.say)) if not re.search(r'siap|buka|jalan', s, re.I)), '')} Mau kusiapkan mode {steps.names(found.items)}?".strip(), options=self._offer([(self._label(found), found)], text))
 
     def _pinned(self, plan: Plan, text: str, source: str) -> dict[str, Any]:
         """Langkah otak yang tajam: tiap langkah berdiri sendiri. Yang diperiksa hanya bendanya ada atau tidak; izin tetap diurus `_begin`."""
@@ -873,6 +887,11 @@ class Engine(Learning, Scheduling, Reminding):
                 found = Command("buka_file", text=inside, source=source)  # yang dimaksud filenya, bukan folder kosong yang kebetulan senama
             if isinstance(found, Question) and found.lost and (path := work.file_called(self.ctx, found.lost)):
                 found = Command("buka_file", text=path, source=source)
+            if isinstance(found, Question) and step.action == "buka_app" and len(found.options) > 1 and len({o.action for o in found.options}) > 1:
+                ready += found.options  # "Claude, LMS": satu app dan satu situs, dua-duanya diminta
+                continue
+            if isinstance(found, Question) and found.lost and (task := self._task_called(found.lost)):
+                found = Command("buka_file", text=task, source=source)  # "bukain erd-nya": yang disebut nama tugasnya
             if isinstance(found, Question) and len(found.options) == 1:
                 found = found.options[0]  # yang berisiko tetap menunggu persetujuan di `_begin`
             if isinstance(found, Command):

@@ -338,7 +338,7 @@ def test_a_corrected_detail_replaces_the_old_one_even_when_the_brain_forgets_to_
     e = sharp(([("ingat", "Demo Sisop Raka pada 2027-01-04 jam 13.00 di lab 3")], ""), ([("ingat", "Demo Sisop Raka pada 2027-01-04 jam 13.00 di lab 2")], ""))
     e.command("inget ya, demo sisop ku hari senin jam 1 siang di lab 3")
     e.command("eh salah, lab 2 ding. jam e bener")
-    assert [f["text"] for f in ctx.memory.facts()] == ["Demo Sisop Raka pada 2027-01-04 jam 13.00 di lab 2"]
+    assert [f["text"] for f in ctx.memory.facts()] == ["Demo Sisop Raka pada Senin 4 Jan 2027 jam 13.00 di lab 2"]
 
 
 def test_two_alike_facts_are_both_kept_when_nothing_is_corrected(sharp, ctx):
@@ -614,3 +614,64 @@ def test_another_task_of_the_same_course_stays_its_own(sharp, ctx):
     e = sharp(([("tambah_tugas", "laporan Manajemen Proyek", {"waktu": "2027-01-07 10.00"})], ""))
     e.command("eh ada laporan manpro juga, kamis tgl 7 jam 10")
     assert len(ctx.memory.tasks()) == 2
+
+
+def test_changing_one_nickname_never_eats_the_next(sharp, ctx, nothing_real):
+    """SQLite memakai ulang nomor yang baru dihapus, jadi "#1" yang kedua dulu menghapus ingatan yang baru disimpan."""
+    ctx.memory.add_fact("'si ijo' = Discord", NOW)
+    e = sharp(([("ingat", "'si ijo' = Spotify", {"dengan": "#1"}), ("ingat", "'si kotak' = Discord", {"dengan": "#1"})], ""))
+    e.command("eh skrg si ijo tu spotify ya, discord tak sebut si kotak wae ben ra ketuker")
+    assert _facts(ctx) == ["'si ijo' = Spotify", "'si kotak' = Discord"]
+
+
+def test_claiming_an_update_that_never_happened_is_sent_back(sharp, ctx, nothing_real):
+    ctx.memory.add_fact("'bapak kos' = tutup Steam, Discord; buka Spotify", NOW)
+    e = sharp(([], "Oke."), ([], "Oke, 'bapak kos' sudah kuupdate."), ([("ingat", "'bapak kos' = tutup Steam; buka Spotify")], ""))
+    e.command("bapak kos direvisi ya. discord ga usah ditutup, revisi itu aja, liyane tetep")
+    assert _facts(ctx) == ["'bapak kos' = tutup Steam; buka Spotify"]
+
+
+def test_asking_to_change_how_it_answers_is_named_as_such(sharp, ctx, nothing_real):
+    e = sharp(([], "Oke."), ([("ingat", "Basdat dijelaskan panjang dengan contoh, selain itu 2-3 kalimat")], ""))
+    e.command("khusus basdat jelasin agak panjang + contoh ya, sisanya ttp kyk biasa")
+    assert "cara kamu menjawab" in _scene(e) and _facts(ctx)
+
+
+def test_a_forgotten_open_request_is_sent_back(sharp, ctx, nothing_real):
+    e = sharp(([], "Host per subnet /27 ada 30."), ([("buka_app", "Discord")], "Host per subnet /27 ada 30."))
+    reply = e.command("bukain discord sisan. nek /27 ki host e piro to per subnet?")
+    assert len(e.brain.heard) == 2 and nothing_real, reply
+
+
+@pytest.mark.parametrize("said", ["cara buka file rar gimana sih lev, aku bingung", "aku udah buka discord dari tadi kok lev"])
+def test_talking_about_opening_is_not_asking_for_it(sharp, ctx, said):
+    e = sharp(([], "Pakai 7-Zip."))
+    e.command(said)
+    assert len(e.brain.heard) == 1
+
+
+def test_a_file_already_read_is_read_again_before_saying_it_is_not_there(sharp, ctx, document_at):
+    document_at("catatan nlp.md", "Tugas 20 persen, kuis 15 persen.")
+    e = sharp(([("baca_file", "catatan nlp.md")], ""), ([], "Sudah kulihat."), ([], "Aku nggak nemu info itu di catatan nlp."), ([("baca_file", "catatan nlp.md")], ""), ([], "Totalnya 35 persen."))
+    e.command("coba liatin catatan nlp ku isinya apa aja lev")
+    assert "35" in e.command("brarti tugas sama kuis berapa persen totalnya lev")["message"]
+
+
+def test_an_app_and_a_site_in_one_step_are_both_opened(sharp, ctx, nothing_real):
+    e = sharp(([("buka_app", "Discord, Gemini")], ""))
+    reply = e.command("siapin discord sama gemini dong buat nanti malam ya")
+    assert [s["label"] for s in reply["steps"]] == ["Buka app: Discord", "Buka situs: Gemini"] and all(s["state"] != "tanya" for s in reply["steps"]), reply
+
+
+def test_a_machine_date_is_kept_as_a_day(sharp, ctx):
+    e = sharp(([("ingat", "Presentasi kelompok 4 tanggal 2027-01-05 10.00")], ""))
+    e.command("inget ya presentasi kelompok 4 tgl 5 jam 10")
+    assert _facts(ctx) == ["Presentasi kelompok 4 tanggal Selasa 5 Jan 2027 jam 10.00"]
+
+
+def test_an_app_added_to_a_command_can_be_opened_now(sharp, ctx, nothing_real):
+    e = _two_commands(ctx, sharp, ([("ingat_kegiatan", "mode kebut", {"dengan": "Discord, Steam"})], ""))
+    reply = e.command("mode kebut skrg spotify ne ganti steam")
+    assert reply["options"][0]["label"] == "Buka Steam sekarang"
+    e.choose(reply["options"][0]["token"])
+    assert nothing_real

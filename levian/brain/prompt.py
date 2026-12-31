@@ -116,6 +116,9 @@ KEEP_IT = ("(Catatan: user meminta sesuatu yang berlaku seterusnya, tetapi renca
            "Bila ternyata memang tidak ada yang perlu disimpan, tulis ulang rencanamu apa adanya.)\n")
 
 
+KEEP_MANNER = ("(Catatan: user sedang mengatur cara kamu menjawab mulai sekarang. Ini bukan soal app, mode, atau perintah. Tulis ulang rencananya dengan satu langkah ingat berisi aturan utuhnya: yang berlaku umum menurut [Ingatan] DAN pengecualian "
+               "yang baru ia sebut, dengan: nomor aturan lamanya bila ada.)\n")
+STILL_NOT = ("(Catatan: kamu mengaku sudah memperbarui, tetapi langkahnya masih kosong, jadi yang tersimpan tetap versi lama. Tulis langkah ingat atau ingat_kegiatan dengan isi barunya yang utuh.)\n")
 IT_MEANS = ("(Catatan: user sedang memberi tahu arti sebuah sebutan, tetapi rencanamu belum menyimpannya. Tulis ulang rencananya, ditambah langkah ingat dengan target: 'sebutannya' = artinya menurut pesan ini. "
             "Yang ia minta sekarang tetap dikerjakan.)\n")
 
@@ -145,8 +148,8 @@ HARD = re.compile(r'"rumit"\s*:\s*true')
 
 def worked_out(text: str) -> str:
     """Pesan yang sama untuk soal bertahap. Pikirannya dipakai menghitung, bukan membaca ulang aturan."""
-    return (f"{text}\n(Catatan: ini soal bertahap. Pakai waktu berpikirmu hanya untuk mengerjakan soalnya, urut dari awal sampai hasil akhir, lalu periksa sekali lagi. "
-            "Di jawab, tulis hasil akhirnya dulu, baru caranya dengan singkat. Tanpa aksi hitung, kecuali ada angka yang tidak bisa dihitung di kepala.)")
+    return (f"{text}\n(Catatan: ini soal bertahap. Pakai waktu berpikirmu hanya untuk mengerjakan soalnya, urut dari awal sampai hasil akhir. "
+            "Di jawab, tulis langkah hitungannya dengan singkat dan urut, lalu hasil akhirnya di kalimat terakhir. Jangan menulis hasil sebelum dihitung. Tanpa aksi hitung: hitung sendiri di jawab.)")
 
 
 _EXACT = (

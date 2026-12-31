@@ -178,8 +178,9 @@ class Learning:
             self.ctx.settings.update(modes={**self.ctx.settings["modes"], mode: {}})
         key = old["key"] if old else routines.key(built_in) if built_in else routines.phrase_key(name)
         reply = self._learn(key, old["label"] if old else name, items)
+        added = tuple(i for i in items if i.id not in {s[1] for s in old["steps"]} and i.id not in {a.id for group in launch.running(self.ctx) for a in group}) if old else ()
         self.ctx.memory.settled_message(self.ctx.now())
-        return {**reply, "message": f"{'Kuperbarui' if old else 'Kuingat'}: \"{old['label'] if old else name}\" membuka {names(items)}.", "options": [self._button("Jangan diingat", lambda _: self._forget(name) or self._reply("ngobrol", "Sudah tidak kuingat."))]}
+        return {**reply, "message": f"{'Kuperbarui' if old else 'Kuingat'}: \"{old['label'] if old else name}\" membuka {names(items)}.", "options": [*([self._button(f"Buka {names(added)} sekarang", lambda _: self._run_items(tuple(routines.commands(added))))] if added else []), self._button("Jangan diingat", lambda _: self._forget(name) or self._reply("ngobrol", "Sudah tidak kuingat."))]}
 
     def _memories(self) -> list[str]:
         """Semua yang diketahui tentang user, untuk otak tajam: bernomor supaya bisa diganti atau dilupakan dengan tepat."""

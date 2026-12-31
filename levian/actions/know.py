@@ -177,9 +177,26 @@ def _secret(text: str) -> bool:
     return bool({"kunci atau token", "kata sandi atau PIN"} & set(red.find(text)))
 
 
+_MACHINE_DATE = re.compile(r"\b(20\d\d)-(\d\d)-(\d\d)(?:[T ]+(?:jam |pukul )?(?=\d\d[.:]\d\d\b)|\b)")
+
+
+def _as_day(m: re.Match[str]) -> str:
+    """"2027-01-05" menjadi "Selasa 5 Jan 2027", supaya harinya ikut teringat dan enak dibaca di daftar ingatan."""
+    try:
+        day = datetime(int(m[1]), int(m[2]), int(m[3]))
+    except ValueError:
+        return m[0]
+    return f"{work._DAYS[day.weekday()]} {day.day} {work._MONTHS[day.month - 1]} {day.year}{'' if m[0][-1].isdigit() else ' jam '}"
+
+
+def spelled(fact: str) -> str:
+    return _MACHINE_DATE.sub(_as_day, fact)
+
+
 def remember(ctx: Context, cmd: Command) -> Outcome:
     said = " ".join(cmd.text.split())
     fact = re.sub(r"\s*\(?#\d+\)?", "", re.sub(r"^(?:ganti|perbarui|ubah)?\W*#\d+(?:\W+(?:dan\W+)?#\d+)*\W+", "", said, flags=re.I)).strip()[:300]
+    fact = spelled(fact)
     if not fact:
         raise ActionError("Apa yang mau diingat?")
     if _secret(fact):

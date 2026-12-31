@@ -18,6 +18,12 @@ _CALLED = re.compile(r"\b(?:di)?(?:sebut|nyebut|panggil|manggil|juluk\w*)\w*\s+(
 _TELLS = re.compile(r"\b(?:bukan|bkn|udu|dudu|maksud\w*|arti\w*|(?:bi|ngomo?)\w*ng|blg|skrg|sekarang|saiki|sebut\w*|nyebut)\b", re.I)
 _QUIZ = re.compile(r"\b(?:kuis|quiz|ujian|uts|uas|tes|test)\w*", re.I)
 _STUDY = re.compile(r"\b(?:belajar|blajar|sinau|latihan|review|materi|catat\w*|catet\w*|persiapan|paham\w*|mudeng)\b", re.I)
+_REVISES = re.compile(r"\b(?:revisi|ralat|ubah|(?:ga|gak|gk|nggak|ora|ra)\s?(?:usah|perlu)\s+(?:ikut|di\w+)|(?:ga|gak|nggak|ora)\s+ikut\s+lagi)\b", re.I)
+_CLAIMS = re.compile(r"\b(?:sudah|udah|barusan)?\s*ku(?:update|perbarui|ubah|ganti|revisi|catat|ingat|simpan)\w*", re.I)
+_OPEN_IT = re.compile(r"\bbuk(?:a(?:in|kan|en|no)?|akin)\b", re.I)
+_NO_OPEN = re.compile(r"\b(?:jangan|jgn|ojo|(?:ga|gak|gk|nggak|ora|ra)\s?(?:usah|perlu|jadi|sido)|cara(?:nya)?|gimana|piye|(?:aku|gw|gue|saya|udah|udh|sudah|wis|tadi|kalau|kalo|klo|nek)\s+(?:\w+\s+){0,3})\s*buk\w*", re.I)
+_OPENS = frozenset({"buka_app", "buka_file", "buka_folder", "buka_situs", "buka_proyek", "jalankan_mode", "main_game", "putar_lagu", "cari_file", "baca_file", "cari_web"})
+_MISSING = re.compile(r"\b(?:tidak|nggak|gak|ga|enggak)\s+(?:ada|nemu\w*|menemukan|ketemu|kutemukan|tercantum|disebut\w*)\b[^.!?]*\b(?:catat\w*|berkas|file\w*|dokumen|materi|pdf)|\b(?:catat\w*|berkas|file\w*|dokumen|materi|pdf)\b[^.!?]*\b(?:tidak|nggak|gak|ga|enggak)\s+(?:ada|nemu\w*|menemukan|tercantum|disebut\w*)", re.I)
 _CLOSES = re.compile(rf"\b{steps._CLOSING}\b", re.I)
 _WANTS = re.compile(r"\b(?:mode|siap(?:in|kan|no)?|gas+|yuk|yok|ayo|kuy|sikat|bukain|buka|jalanin|nyala(?:in|kan))\b", re.I)
 
@@ -64,12 +70,17 @@ def _dropped(new: Guess, old: dict[int, str], text: str) -> list[str]:
     return [p for p in parts if _flat(p) and _flat(p) not in fresh and not any(len(w) > 2 and any(s.startswith(w) for s in said) for w in _flat(p).split())]
 
 
-def notes(plan: Plan, text: str, facts: dict[int, str], last: Taught | None) -> list[str]:
-    """Catatan untuk otak tentang ajaran, sebutan, dan mode. Kosong bila rencananya wajar."""
+def claims(say: str) -> bool:
+    """Mengaku sudah menyimpan atau mengubah sesuatu."""
+    return bool(_CLAIMS.search(say))
+
+
+def notes(plan: Plan, text: str, facts: dict[int, str], last: Taught | None, read: str = "") -> list[str]:
+    """Catatan untuk otak tentang ajaran, sebutan, dan mode. `read`: berkas yang terakhir dibaca, bila isinya belum dilihat lagi untuk pesan ini. Kosong bila rencananya wajar."""
     result, saving = [], [s for s in plan.steps if _saves(s)]
     swap = next((m for m in _SWAP.finditer(text) if last and m[1].lower() in last.inside.lower()), None)
     strange = [s for s in saving if _stranger(s, text, last)]
-    if last and (swap or strange) and not any(_said(last.name, _flat(s.target)) and (not swap or swap[2].lower() in _content(s).lower() and swap[1].lower() not in _content(s).lower()) for s in saving):
+    if last and (swap or strange or _REVISES.search(text) and not any(s.action in _OPENS for s in plan.steps)) and not any(_said(last.name, _flat(s.target)) and (not swap or swap[2].lower() in _content(s).lower() and swap[1].lower() not in _content(s).lower()) for s in saving):
         change = f"{swap[1]} diganti {swap[2]}, selebihnya sama. " if swap else ""
         result.append(f"Yang sedang diubah user adalah perintah buatannya '{last.name}', yang sekarang isinya: {last.inside}. {change}Simpan lagi '{last.name}' dengan isi barunya yang utuh, jangan mengubah perintah atau mode lain.")
     elif strange:
@@ -81,6 +92,10 @@ def notes(plan: Plan, text: str, facts: dict[int, str], last: Taught | None) -> 
     fresh = _flat(" ".join(f"{s.target} {s.using}" for s in plan.steps if s.action in ("ingat", LESSON)))
     if missing := [n for m in _CALLED.finditer(text) if (m[1] or _TELLS.search(text)) and (n := _flat(m[1] or m[2])) not in (fresh if m[1] else known)]:
         result.append(f"User memberi tahu arti sebutan yang belum tersimpan: {', '.join(dict.fromkeys(missing))}. Tambahkan satu langkah ingat untuk masing-masing, bentuk: 'sebutannya' = artinya.")
+    if _OPEN_IT.search(_NO_OPEN.sub(" ", text)) and not saving and plan.say and "?" not in plan.say and not any(s.action in _OPENS for s in plan.steps):
+        result.append("User juga minta sesuatu dibukakan, tetapi belum ada langkahnya. Tambahkan langkah bukanya; jawabanmu yang lain dipertahankan.")
+    if read and not any(s.action in ("baca_file", "cari_file") for s in plan.steps) and _MISSING.search(plan.say):
+        result.append(f"Isi berkas {read} yang kamu baca tadi tidak ikut tertulis di sini, jadi jangan menyimpulkan tidak ada. Pakai langkah baca_file: {read}, lalu jawab dari isinya.")
     if any(s.action == "jalankan_mode" and _QUIZ.search(s.target) for s in plan.steps) and (not _QUIZ.search(text) or _STUDY.search(text)):
         result.append("Mode kuis hanya untuk saat MENGERJAKAN kuis, bukan ini. Kalau user mau belajar: baca_file catatan mata kuliahnya dan buka materinya. Kalau ia menyebut mata kuliah setelah mengajari atau memanggil sebuah perintah, jalankan isi perintah itu untuk mata kuliah tersebut.")
     return result
