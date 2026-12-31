@@ -675,3 +675,10 @@ def test_an_app_added_to_a_command_can_be_opened_now(sharp, ctx, nothing_real):
     assert reply["options"][0]["label"] == "Buka Steam sekarang"
     e.choose(reply["options"][0]["token"])
     assert nothing_real
+
+
+def test_two_nicknames_alike_are_never_taken_for_one_corrected(sharp, ctx, nothing_real):
+    ctx.memory.add_fact("'si ijo' = Microsoft Excel", NOW)
+    e = sharp(([("ingat", "'si ijo' = WhatsApp"), ("ingat", "'si kotak' = Microsoft Excel")], ""))
+    e.command("eh skrg si ijo tu wa ya, excel tak sebut si kotak wae ben ra ketuker")
+    assert _facts(ctx) == ["'si ijo' = WhatsApp", "'si kotak' = Microsoft Excel"]

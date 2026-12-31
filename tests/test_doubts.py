@@ -22,13 +22,13 @@ def _notes(text, *planned, last=KEBUT, say="", facts=None):
     "nutup discord ya, sekalian inget 'si ijo' = whatsapp", "discord e pateni, sekalian inget 'si ijo' = whatsapp", "tutup discord aja, sisanya ttp"])
 def test_a_close_that_was_asked_for_is_never_dropped(ctx, said):
     plan = Plan(steps=(Guess("tutup_app", "Discord"), Guess("ingat", "'si ijo' = WhatsApp")) if "inget" in said else (Guess("tutup_app", "Discord"),))
-    assert any(s.action == "tutup_app" for s in doubts.settled(plan, said, None, ctx.catalog).steps)
+    assert any(s.action == "tutup_app" for s in doubts.settled(plan, said, [], ctx.catalog).steps)
 
 
 @pytest.mark.parametrize("said", ["spotify ne ganti steam wae, sisanya ttp kyk biasa", "chrome vscode tetep, spotify-nya ga usah ikut"])
 def test_a_revision_alone_never_closes(ctx, said):
     plan = Plan(steps=(Guess(LESSON, "mode kebut", using="Discord, Steam"), Guess("tutup_app", "Spotify")))
-    assert [s.action for s in doubts.settled(plan, said, KEBUT, ctx.catalog).steps] == [LESSON]
+    assert [s.action for s in doubts.settled(plan, said, [KEBUT], ctx.catalog).steps] == [LESSON]
 
 
 @pytest.mark.parametrize("said, step", [
@@ -111,3 +111,40 @@ def test_a_command_is_found_by_the_word_the_user_used():
     known = [KEBUT, doubts.Taught("gas", "Discord")]
     assert doubts.last_taught(["halo", "mode kebut cuy", "gas"], known) == KEBUT
     assert doubts.last_taught(["halo", "gasoline mahal"], known) is None
+
+
+SANDI = "'bapak kos' = tutup Steam, Discord; buka Spotify"
+
+
+def test_a_command_taught_on_another_day_can_be_revised(sharp, ctx, nothing_real):  # noqa: F811
+    ctx.memory.add_fact(SANDI, NOW)
+    e = sharp(([(LESSON, "bapak kos", {"dengan": "tutup Steam; buka Spotify"})], ""))
+    e.command("revisi sandi td itu. discord ga usah ditutup, kelompokku rapat di situ soale. liyane tetep")
+    assert len(e.brain.heard) == 1 and _facts(ctx) == ["'bapak kos' = tutup Steam; buka Spotify"]
+
+
+def test_a_command_that_closes_still_closes(sharp, ctx, monkeypatch):  # noqa: F811
+    from levian.actions import launch
+    ctx.memory.add_fact(SANDI, NOW)
+    app = ctx.apps["discord"]
+    monkeypatch.setattr(launch, "running", lambda c: ([app], []))
+    e = sharp(([("tutup_app", "Discord"), ("buka_app", "Spotify")], ""))
+    reply = e.command("BAPAK KOS. BAPAK KOS. cepet")
+    assert len(e.brain.heard) == 1 and any(s["label"] == "Tutup app: Discord" for s in reply["steps"]), reply
+
+
+def test_only_changing_the_way_it_answers_opens_nothing(sharp, ctx, nothing_real):  # noqa: F811
+    rule = ("ingat", "Basdat dijelaskan panjang dengan contoh, selain itu 2-3 kalimat")
+    e = sharp(([rule, ("buka_app", "Discord, Spotify")], "Siap."))
+    e.command("khusus basdat jelasin agak panjang + contoh ya, sisanya ttp kyk biasa")
+    assert _facts(ctx) and not nothing_real
+
+
+def test_the_part_that_asked_for_opening_is_quoted():
+    assert "'sing mau tak batalke bukaen sisan'" in _notes("lha jebul kuise subnetting jg metu. sing mau tak batalke bukaen sisan. nek /27 host e piro?", say="Ada 30.")
+
+
+@pytest.mark.parametrize("say", ["Aku nggak tahu persentasenya karena nggak punya akses ke silabus kamu.", "Aku nggak nemu info itu di catatan."])
+def test_giving_up_on_a_file_just_read_is_sent_back(say):
+    assert "baca_file" in " ".join(doubts.notes(Plan(say=say), "brarti tugas+kuis brp persen", {}, None, "catatan nlp.md"))
+    assert not doubts.notes(Plan(say=say), "brarti tugas+kuis brp persen", {}, None)

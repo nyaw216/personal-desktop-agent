@@ -26,7 +26,7 @@ _OPENS = frozenset({"buka_app", "buka_file", "buka_folder", "buka_situs", "buka_
 _LISTS = frozenset({"tambah_tugas", "ingatkan", "tandai_selesai", "catat"})
 _COMMAND = re.compile(r"\b(?:sandi|perintah|mode|paket|kode|sebutan|rutinitas)\w*", re.I)
 _ASKS = re.compile(r"\?|\b(?:apa|opo|siapa|sapa|sopo|ngapain|kenapa|gimana|piye)\b", re.I)
-_MISSING = re.compile(r"\b(?:tidak|nggak|gak|ga|enggak)\s+(?:ada|nemu\w*|menemukan|ketemu|kutemukan|tercantum|disebut\w*)\b[^.!?]*\b(?:catat\w*|berkas|file\w*|dokumen|materi|pdf)|\b(?:catat\w*|berkas|file\w*|dokumen|materi|pdf)\b[^.!?]*\b(?:tidak|nggak|gak|ga|enggak)\s+(?:ada|nemu\w*|menemukan|tercantum|disebut\w*)", re.I)
+_MISSING = re.compile(r"\b(?:tidak|nggak|gak|ga|enggak)\s+(?:ada|nemu\w*|menemukan|ketemu|kutemukan|tercantum|disebut\w*)\b[^.!?]*\b(?:catat\w*|berkas|file\w*|dokumen|materi|pdf)|\b(?:tidak|nggak|gak|ga|enggak|belum)\s+(?:tahu|tau|punya\s+(?:akses|info\w*|catatan)|bisa\s+(?:hitung|kuhitung|menghitung))|\b(?:catat\w*|berkas|file\w*|dokumen|materi|pdf)\b[^.!?]*\b(?:tidak|nggak|gak|ga|enggak)\s+(?:ada|nemu\w*|menemukan|tercantum|disebut\w*)", re.I)
 _CLOSES = re.compile(rf"\b{steps._CLOSING}\b|{steps.CLOSE_IT.pattern}", re.I)
 _WANTS = re.compile(r"\b(?:mode|siap(?:in|kan|no)?|gas+|yuk|yok|ayo|kuy|sikat|bukain|buka|jalanin|nyala(?:in|kan))\b", re.I)
 _HOPES = re.compile(r"\b(?:mau|mo|pengen|pgn|pingin|ingin|arep|dong)\b", re.I)
@@ -67,9 +67,19 @@ def same_list(old: str, new: str) -> bool:
     return bool(heading(old)) and heading(old) == heading(new) and len(body(old) & body(new)) >= 2
 
 
-def _stranger(step: Guess, text: str, last: Taught | None) -> bool:
-    """Perintah yang namanya tidak pernah disebut di pesan ini dan bukan yang sedang dibicarakan."""
-    return step.action == LESSON and not _said(step.target, text) and not (last and _said(step.target, last.name))
+def _stranger(step: Guess, text: str, known: Iterable[Taught]) -> bool:
+    """Perintah yang namanya tidak disebut di pesan ini dan belum pernah diajarkan."""
+    return step.action == LESSON and not _said(step.target, text) and not any(_flat(step.target) == _flat(k.name) for k in known)
+
+
+def called(text: str, known: Iterable[Taught]) -> Taught | None:
+    """Perintah buatan yang disebut di pesan ini sendiri."""
+    return last_taught([text], known)
+
+
+def uninvited(step: Guess, text: str, known: Iterable[Taught], catalog: Catalog) -> bool:
+    """Menutup app yang tidak diminta. Menutup yang memang bagian dari perintah buatannya bukan itu."""
+    return steps.unasked(step, text, catalog) and not ((mine := called(text, known)) and _CLOSES.search(mine.inside))
 
 
 def _dropped(new: Guess, old: dict[int, str], text: str) -> list[str]:
@@ -97,11 +107,11 @@ def claims(say: str) -> bool:
     return bool(_CLAIMS.search(say))
 
 
-def notes(plan: Plan, text: str, facts: dict[int, str], last: Taught | None, read: str = "") -> list[str]:
+def notes(plan: Plan, text: str, facts: dict[int, str], last: Taught | None, read: str = "", known: Iterable[Taught] = ()) -> list[str]:
     """Catatan untuk otak tentang ajaran, sebutan, dan mode. `read`: berkas yang terakhir dibaca, bila isinya belum dilihat lagi untuk pesan ini. Kosong bila rencananya wajar."""
     result, saving = [], [s for s in plan.steps if _saves(s)]
     swap = next((m for m in _SWAP.finditer(text) if last and m[1].lower() in last.inside.lower()), None)
-    strange = [s for s in saving if _stranger(s, text, last)]
+    strange = [s for s in saving if _stranger(s, text, known) or last and s.action == LESSON and not _said(s.target, text) and not _said(s.target, last.name)]
     if last and (swap or strange or _REVISES.search(text) and _about(last, text) and not any(s.action in _OPENS | _LISTS for s in plan.steps)) and not any(_said(last.name, _flat(s.target)) and (not swap or swap[2].lower() in _content(s).lower() and swap[1].lower() not in _content(s).lower()) for s in saving):
         change = f"{swap[1]} diganti {swap[2]}, selebihnya sama. " if swap else ""
         result.append(f"Yang sedang diubah user adalah perintah buatannya '{last.name}', yang sekarang isinya: {last.inside}. {change}Simpan lagi '{last.name}' dengan isi barunya yang utuh, jangan mengubah perintah atau mode lain.")
@@ -115,7 +125,8 @@ def notes(plan: Plan, text: str, facts: dict[int, str], last: Taught | None, rea
     if not _ASKS.search(text) and (missing := [n for m in _CALLED.finditer(text) if (m[1] or _TELLS.search(text)) and (n := _flat(m[1] or m[2])) not in (fresh if m[1] else known)]):
         result.append(f"User memberi tahu arti sebutan yang belum tersimpan: {', '.join(dict.fromkeys(missing))}. Tambahkan satu langkah ingat untuk masing-masing, bentuk: 'sebutannya' = artinya.")
     if _OPEN_IT.search(_NO_OPEN.sub(" ", text)) and not saving and plan.say and "?" not in plan.say and not any(s.action in _OPENS for s in plan.steps):
-        result.append("User juga minta sesuatu dibukakan, tetapi belum ada langkahnya. Tambahkan langkah bukanya; jawabanmu yang lain dipertahankan.")
+        asked = next((c for c in steps.clauses(text) if _OPEN_IT.search(c)), text)
+        result.append(f"User minta dibukakan sesuatu di bagian ini: '{asked.strip()[:120]}'. Belum ada langkahnya. Yang tadi dibatalkan boleh ia minta lagi. Tambahkan langkah bukanya; jawabanmu yang lain dipertahankan.")
     if read and not any(s.action in ("baca_file", "cari_file") for s in plan.steps) and _MISSING.search(plan.say):
         result.append(f"Isi berkas {read} yang kamu baca tadi tidak ikut tertulis di sini, jadi jangan menyimpulkan tidak ada. Pakai langkah baca_file: {read}, lalu jawab dari isinya.")
     if any(s.action == "jalankan_mode" and _QUIZ.search(s.target) for s in plan.steps) and (not _QUIZ.search(text) or _STUDY.search(text)):
@@ -123,10 +134,10 @@ def notes(plan: Plan, text: str, facts: dict[int, str], last: Taught | None, rea
     return result
 
 
-def settled(plan: Plan, text: str, last: Taught | None, catalog: Catalog) -> Plan:
-    """Yang tetap janggal sesudah diingatkan tidak dijalankan: menutup yang tidak diminta, dan perintah yang tidak pernah disebut."""
+def settled(plan: Plan, text: str, known: Iterable[Taught], catalog: Catalog, manner: bool = False) -> Plan:
+    """Yang tetap janggal sesudah diingatkan tidak dijalankan: menutup yang tidak diminta, dan perintah yang tidak pernah disebut. `manner`: pesannya hanya mengatur cara menjawab."""
     revising = any(_saves(s) for s in plan.steps) and not _CLOSES.search(text)
-    kept = tuple(s for s in plan.steps if not (s.action == "tutup_app" and (revising or steps.unasked(s, text, catalog)) or s.action == "jalankan_mode" and not s.target.strip() and plan.say or _stranger(s, text, last)))
+    kept = tuple(s for s in plan.steps if not (s.action == "tutup_app" and (revising or uninvited(s, text, known, catalog)) or s.action == "jalankan_mode" and not s.target.strip() and plan.say or _stranger(s, text, known) or manner and s.action in ("buka_app", "buka_situs", "jalankan_mode") and not _OPEN_IT.search(text)))
     return plan if len(kept) == len(plan.steps) else replace(plan, steps=kept)
 
 

@@ -685,17 +685,17 @@ class Engine(Learning, Scheduling, Reminding):
 
     def _checked(self, plan: Plan, text: str, found: str, scene: str) -> Plan:
         """Rencana yang janggal dikembalikan sekali dengan semua catatannya. Yang tetap janggal tidak dijalankan."""
-        last = self._last_taught(text)
-        if doubt := self._doubt(plan, text, found, last):
+        known = self._commands()
+        if doubt := self._doubt(plan, text, found, known):
             self._turn.meaning = ""
             self._turn.emit({"type": "pikir"})
             again = self.brain.plan(text + found, scene + doubt, self._hear, quick=self._turn.hard)
             plan = plan if prompt.cut_short(again.say) and len(again.say) < len(plan.say) else again
             if not found and _LASTING.search(text) and not doubts.asks(text) and doubts.claims(plan.say) and not any(s.action in _KEEPS for s in plan.steps):
                 plan = self.brain.plan(text, scene + prompt.STILL_NOT + doubt, self._hear, quick=self._turn.hard)
-        return doubts.settled(plan, text, last, self.ctx.catalog)
+        return doubts.settled(plan, text, known, self.ctx.catalog, bool(not found and _LASTING.search(text) and _MANNERS.search(text)))
 
-    def _doubt(self, plan: Plan, text: str, found: str, last: doubts.Taught | None) -> str:
+    def _doubt(self, plan: Plan, text: str, found: str, known: list[doubts.Taught]) -> str:
         """Catatan untuk otak bila rencananya jelas keliru. Kosong bila wajar."""
         kept = any(s.action in ("ingat", LESSON, "catat") for s in plan.steps)
         result = [prompt.FINISH] if prompt.cut_short(plan.say) else []
@@ -705,17 +705,21 @@ class Engine(Learning, Scheduling, Reminding):
             result.append(prompt.NOT_KEPT)
         elif not (found or plan.steps or _undone(plan.say) or not steps.surviving(text)):
             result.append(prompt.SCOLD)
-        if any(steps.unasked(s, text, self.ctx.catalog) for s in plan.steps):
+        if any(doubts.uninvited(s, text, known, self.ctx.catalog) for s in plan.steps):
             result.append(prompt.NOT_CLOSING)
-        more = doubts.notes(plan, text, {f["id"]: f["text"] for f in self.ctx.memory.facts(self.ctx.now())}, last, "" if found or not self.ctx.last_file else self.ctx.last_file.name)
+        more = doubts.notes(plan, text, {f["id"]: f["text"] for f in self.ctx.memory.facts(self.ctx.now())}, self._last_taught(text), "" if found or not self.ctx.last_file else self.ctx.last_file.name, known)
         return "".join((*result, *(f"(Catatan: {n} Tulis ulang rencananya.)\n" for n in more)))
 
     def _last_taught(self, text: str = "") -> doubts.Taught | None:
         """Perintah buatan user yang paling baru disebut di obrolan ini."""
         spoken = [r["text"] for r in reversed(self.ctx.memory.messages(self.talk.chat, 24)) if r["role"] == "user"] if self.talk.chat else []
+        return doubts.last_taught([text, *spoken], self._commands())
+
+    def _commands(self) -> list[doubts.Taught]:
+        """Semua perintah dan sebutan yang pernah diajarkan user, beserta isinya."""
         known = [doubts.Taught(r["label"], ", ".join(s[2] for s in r["steps"])) for r in self.ctx.memory.routines()]
         known += [doubts.Taught(m[1], f["text"][m.end():].strip()) for f in self.ctx.memory.facts(self.ctx.now()) if (m := doubts.NAMED.match(f["text"]))]
-        return doubts.last_taught([text, *spoken], known)
+        return known
 
     def _about_user(self) -> list[str]:
         """Baris tentang user yang tidak ada di obrolan: namanya, dan catatan yang pernah ia minta disimpan."""
@@ -822,7 +826,7 @@ class Engine(Learning, Scheduling, Reminding):
                     step = replace(step, where="coret")
             if step.action == "catat" and saved and not _NOTEBOOK.search(text) and (words := set(study.words(step.target))) and len(words & saved) >= 0.6 * len(words):
                 continue
-            if step.action == "ingat" and "#" not in step.using and _AMENDS.search(text) and (old := self._amended(step.target)):
+            if step.action == "ingat" and "#" not in step.using and not know._NAMED.match(step.target) and _AMENDS.search(text) and (old := self._amended(step.target)) and f"#{old}" not in taken:
                 step = replace(step, using=f"#{old}")
             result.append(step)
         return result
