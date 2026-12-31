@@ -22,6 +22,7 @@ from levian import config
 from levian.brain import prompt
 from levian.contracts import Plan
 from levian.privacy import egress
+from levian.sources import laptop
 
 log = logging.getLogger("levian")
 _IDLE_SECONDS = 300
@@ -70,6 +71,9 @@ class _Hard(Exception):
 
 
 def engine_path() -> Path:
+    """Mesin CUDA (scripts/siapkan.py) membaca dan menulis jauh lebih cepat, tetapi hanya untuk kartu NVIDIA. Yang ikut paket memakai Vulkan."""
+    if (fast := config.data_dir() / "engine-cuda/llama-server.exe").is_file() and laptop.vram_gb():
+        return fast
     return next((p for p in (config.ROOT / "engine/llama-server.exe", config.data_dir() / "engine/llama-server.exe") if p.is_file()), config.ROOT / "engine/llama-server.exe")
 
 

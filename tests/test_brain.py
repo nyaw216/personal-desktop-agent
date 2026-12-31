@@ -250,3 +250,16 @@ def test_only_a_sharp_brain_is_given_room_to_think(machine):
     brain.model = replace(models.CHOSEN, sharp=True)
     brain.warm()
     assert int(started[-1][started[-1].index("--reasoning-budget") + 1]) > 0
+
+
+@pytest.mark.parametrize("vram, there, expected", [(8, True, "engine-cuda"), (8, False, "engine"), (0, True, "engine")])
+def test_the_faster_engine_is_used_only_where_it_can_run(monkeypatch, tmp_path, vram, there, expected):
+    from levian.brain import local
+
+    monkeypatch.setattr(local.config, "ROOT", tmp_path / "app")
+    monkeypatch.setattr(local.config, "data_dir", lambda: tmp_path)
+    monkeypatch.setattr(local.laptop, "vram_gb", lambda: vram)
+    for name in ("engine", *(["engine-cuda"] if there else [])):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "llama-server.exe").touch()
+    assert local.engine_path().parent.name == expected
