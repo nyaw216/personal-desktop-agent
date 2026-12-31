@@ -47,7 +47,8 @@ class Runtime:
         self.settings = config.Settings(folder)
         self.memory = Memory(folder / "levian.db")
         self.ctx = Context(self.settings, self.memory, boot=datetime.fromtimestamp(int(psutil.boot_time()) // 60 * 60).isoformat(), private=lambda: self.settings["brain_mode"] not in ("otomatis", "luar"))
-        self.brain = LocalBrain(folder / "models", models.CHOSEN, busy=self.gaming)
+        best, spare = models.for_laptop(psutil.virtual_memory().total / 2**30, laptop.vram_gb())
+        self.brain = LocalBrain(folder / "models", best, busy=self.gaming, spare=spare)
         self.gateway = Gateway(folder / "levian-kiriman.db", private=self.ctx.private, limit_usd=lambda: float(self.settings["limit_usd"]), key=read_key,
                                chosen=lambda: self.settings["cloud"] if self.settings["cloud"] in _SERVICES else "haiku")
         self.brain.names = lambda: prompt.names(self.ctx.catalog)

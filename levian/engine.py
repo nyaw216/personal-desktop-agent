@@ -654,6 +654,9 @@ class Engine(Learning, Scheduling, Reminding):
         for source in order:
             try:
                 plan = self.brain.plan(text + found, scene, self._hear) if found else self._kept_word(text, scene) if source == "otak" else self.gateway.plan(text, self.ctx.catalog)
+                if source == "otak" and self._sharp and prompt.cut_short(plan.say):
+                    whole = self.brain.plan(text + found, scene + prompt.FINISH, self._hear)
+                    plan = plan if prompt.cut_short(whole.say) and len(whole.say) < len(plan.say) else whole
             except (LocalUnavailable, Blocked, Unavailable) as error:
                 log.info("otak %s dilewati: %s", source, type(error).__name__)
                 if source != "otak":
@@ -966,6 +969,7 @@ class Engine(Learning, Scheduling, Reminding):
         rows = [_row(self._label(c), "menunggu") for c in commands]
         done: list[str] = []
         failed: list[str] = []
+        unsure = False
         details: list[str] = []
         plan: tuple[dict[str, Any], ...] = ()
         options: list[tuple[str, Command | _Job]] = []
@@ -998,8 +1002,10 @@ class Engine(Learning, Scheduling, Reminding):
                 failed.append(row["note"] if len(rows) == 1 else f"{self._label(command)}: {row['note']}")
                 again.append(command)
             else:
-                row.update(state="gagal" if checked.partial else "selesai", note=checked.message if checked.partial else "")
+                asks_back = checked.proof is None and bool(checked.options) and checked.message.rstrip().endswith("?")  # belum ada yang terjadi
+                row.update(state="gagal" if checked.partial else "tanya" if asks_back else "selesai", note=checked.message if checked.partial else "")
                 (failed if checked.partial else done).append(checked.message)
+                unsure = unsure or asks_back
                 options += [(f"{label}: {c.text[:40]}", c) if label == "Jangan diingat" and sum(o.action == "ingat" for o in commands) > 1 else (label, c) for label, c in checked.options]
                 opened += _opened(command, outcome.proof)
                 self._noted = (outcome.proof[0], time.monotonic()) if command.action == "tambah_tugas" else self._noted
@@ -1014,7 +1020,7 @@ class Engine(Learning, Scheduling, Reminding):
             options.append(("Coba lagi", _Job(tuple(again), job.text, job.meaning, source="klik", habits=False)))
         skipped_notes = [r["note"] for r in skipped if r["note"] and r["state"] == "lewat"]
         question, choices = self._ask(job.asks, job.text) if job.asks else ("", [])
-        say = job.say if done and not failed and not skipped_notes or _excused(job.say) or _lengthy(job.say) else ""  # "siap, sudah" di samping kegagalan hanya membingungkan
+        say = job.say if done and not failed and not skipped_notes and not unsure or _excused(job.say) or _lengthy(job.say) else ""  # "siap, sudah" di samping kegagalan hanya membingungkan
         done = list(dict.fromkeys(done))
         after = f"\n\n{say}" if "\n" in say else say
         if self._turn.sharp and say and not _lengthy(say):  # laporan dulu, baru komentarnya

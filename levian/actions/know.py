@@ -6,7 +6,7 @@ import ast
 import math
 import operator
 import re
-from datetime import date
+from datetime import date, datetime
 
 from levian.contracts import Command
 from levian.privacy import red
@@ -20,15 +20,25 @@ from .base import ActionError, Context, Outcome, register
 _THAT = re.compile(r"(?:(?:file|berkas|dokumen|isi)(?:nya)?\s*)?(?:yang\s+)?(?:itu|ini|tadi|barusan|tersebut)?", re.I)
 
 
+def _nearly(wanted: str, file: study.File) -> bool:
+    """Semua kata yang disebut ada di namanya, kecuali paling banyak satu."""
+    asked = set(study.words(wanted))
+    shared = asked & set(study.words(file.path.stem))
+    return len(shared) >= 2 and len(asked - shared) <= 1
+
+
 def read_file(ctx: Context, cmd: Command) -> Outcome:
-    wanted = cmd.text.strip()
+    wanted, alike = cmd.text.strip(), []
     if ctx.last_file and ctx.last_file.is_file() and _THAT.fullmatch(wanted):
         path, others = ctx.last_file, []
     else:
         exact = [f for f in work._files(ctx) if str(f.path) == wanted]
         found = exact or [f for f in work._look(ctx, wanted)[0] if study.named(wanted, f) or f.path.name.lower() == wanted.lower()]
+        alike = study.search(wanted, work._files(ctx))[:4] if not found else []
+        if len(close := [f for f in alike if _nearly(wanted, f)]) == 1:
+            found = close  # membaca tidak mengubah apa pun, dan nama aslinya disebut di laporannya
         if not found:
-            near = [f.path.name for f in study.search(wanted, work._files(ctx))[:4]]
+            near = [f.path.name for f in alike]
             raise ActionError(f"Tidak ada file bernama \"{wanted}\" di Documents, Desktop, atau Downloads.{' Yang namanya mirip: ' + ', '.join(near) + '.' if near else ''}")
         found.sort(key=lambda f: f.suffix not in document.READABLE)
         path, others = found[0].path, [f.path.name for f in found[1:4]]
@@ -36,7 +46,8 @@ def read_file(ctx: Context, cmd: Command) -> Outcome:
     if not inside:
         raise ActionError(f"{path.name} ketemu, tapi tidak ada teks yang bisa kubaca di dalamnya. Mungkin isinya gambar hasil scan, atau jenis berkasnya belum bisa kubaca.")
     ctx.last_file = path
-    return Outcome(f"{path.name} di {path.parent.name} sudah kubaca.", (f"Yang namanya mirip: {', '.join(others)}",) if others else (), proof=path, content=inside)
+    unsure = "" if ctx.last_file == path and _THAT.fullmatch(wanted) or not alike else f" Tidak ada yang persis bernama \"{wanted}\"; ini yang paling mirip."
+    return Outcome(f"{path.name} di {path.parent.name} sudah kubaca.{unsure}", (f"Yang namanya mirip: {', '.join(others)}",) if others else (), proof=path, content=inside)
 
 
 def check_read(ctx: Context, cmd: Command, outcome: Outcome) -> Outcome | None:
@@ -109,10 +120,32 @@ def _day(ctx: Context, said: str) -> date | None:
     return found.date() if found else None
 
 
+_MOMENT = r"(\d{4}-\d{1,2}-\d{1,2})(?:[ T]+(?:jam\s*)?(\d{1,2})[.:](\d{2}))?"
+_BETWEEN = re.compile(rf"\W*{_MOMENT}\s*(?:-|–|ke|sampai|hingga|s/?d)\s*{_MOMENT}\W*", re.I)
+
+
+def _between(said: str) -> str:
+    """Selisih dua waktu, dengan urutan mana pun: "2027-01-02 12.00 - 2026-12-31 19.00"."""
+    if not (m := _BETWEEN.fullmatch(said)):
+        return ""
+    first, last = sorted(datetime.strptime(f"{d} {h or 0}.{n or 0}", "%Y-%m-%d %H.%M") for d, h, n in (m.groups()[:3], m.groups()[3:]))
+    minutes = round((last - first).total_seconds() / 60)
+    def spoken(*parts: tuple[int, str]) -> str:
+        return " ".join(f"{n} {name}" for n, name in parts if n) or "0 menit"
+    days = spoken((minutes // 1440, "hari"), (minutes // 60 % 24, "jam"), (minutes % 60, "menit"))
+    whole = spoken((minutes // 60, "jam"), (minutes % 60, "menit"))
+    return days if minutes < 1440 or not (m[2] or m[5]) else f"{whole} ({days})"
+
+
 def calculate(ctx: Context, cmd: Command) -> Outcome:
     said, now = cmd.text.strip()[:200], ctx.now()
     if re.fullmatch(r"\W*(?:(?:jam|tanggal|hari|waktu)\s*)*(?:sekarang|hari ini|berapa)?\W*", said, re.I) and said:
         return Outcome(f"Sekarang {work._DAYS[now.weekday()]}, {now.day} {work._MONTHS[now.month - 1]} {now.year}, jam {now:%H.%M}.")
+    try:
+        if gap := _between(said):
+            return Outcome(f"{said}: {gap}.")
+    except ValueError:
+        raise ActionError(f"Tanggal atau jam di \"{said[:60]}\" tidak ada.") from None
     if day := _day(ctx, said):
         left = (day - ctx.now().date()).days
         away = "hari ini" if left == 0 else f"{abs(left)} hari {'lagi' if left > 0 else 'yang lalu'}"

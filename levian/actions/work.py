@@ -200,7 +200,7 @@ def find_file(ctx: Context, cmd: Command) -> Outcome:
     rows = tuple(f"{f.path.name}, di {f.path.parent.name}" for f in found)
     dated = "; ".join(f"{f.path.name} di {f.path.parent.name}, diubah {datetime.fromtimestamp(f.modified):%Y-%m-%d %H.%M}" for f in sorted(found, key=lambda f: -f.modified))
     options = tuple((f.path.name, Command("buka_file", text=str(f.path), source="klik")) for f in found[:3])
-    return Outcome(f"Ketemu {len(found)} yang paling cocok." if len(found) > 1 else "Ini yang paling cocok.", rows, options, proof=found, content=dated)
+    return Outcome(f"Ketemu {len(found)} yang paling cocok." if len(found) > 1 else "Ini yang paling cocok.", rows, options, proof=found, content=f"{dated}. (Baru namanya, isinya belum dibaca. Bila yang ditanya user ada di dalam berkasnya: baca_file.)")
 
 
 def check_found(ctx: Context, cmd: Command, outcome: Outcome) -> Outcome | None:

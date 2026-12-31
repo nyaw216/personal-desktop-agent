@@ -253,7 +253,7 @@ def create_app(token: str, port: int, runtime: Runtime, door: str = "") -> FastA
     def settings_view() -> dict[str, Any]:
         s, b = runtime.settings, runtime.brain
         return {"brain_mode": s["brain_mode"], "cloud": {"chosen": runtime.gateway.provider.id, "has_key": bool(read_key(runtime.gateway.provider.id)), "month_usd": round(runtime.gateway.month_usd(), 4), "limit_usd": s["limit_usd"]},
-                "model": {"id": b.model.id, "label": b.model.label, "size_mb": b.model.size_mb, "state": b.state, "percent": b.percent, "error": b.error},
+                "model": {"id": b.model.id, "label": b.model.label, "size_mb": b.model.size_mb, "state": "belum_ada" if not b.installed and b.state != "mengunduh" else b.state, "percent": b.percent, "error": b.error, "spare": "" if b.installed or b.state == "belum_ada" else b.spare.label if b.spare else ""},
                 "autostart": autostart.enabled(), "panel": s["panel"], "wallpaper": {"on": s["wallpaper"], "found": runtime.wall.found, "typing": runtime.wall.typing}, "hotkey": runtime.hotkey, "hotkey_ok": runtime.hotkey_ok, "name": s["name"], "learn": s["learn"],
                 "retention_days": config.RETENTION_DAYS, "lms_url": s["sites"].get("lms", "")}
 

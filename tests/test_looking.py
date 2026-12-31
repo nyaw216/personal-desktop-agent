@@ -490,3 +490,56 @@ def test_logarithms_are_calculated(ctx, asked, answer):
 def test_a_logarithm_of_nothing_is_refused(ctx):
     with pytest.raises(ActionError):
         know.calculate(ctx, Command("hitung", text="log(0)"))
+
+
+# Kesalahan yang ditemukan saat model besar pertama kali diuji
+
+def test_the_days_ahead_carry_their_year(sharp, ctx):
+    """"Senin 4 Januari" tanpa tahun membuat otak memakai kalender yang ia hafal, dan harinya meleset."""
+    e = sharp(([], "Oke."))
+    e.command("demo sisopku hari senin loh, menurutmu masih sempat ga")
+    assert "Senin 4 Jan = 2027-01-04" in e.brain.heard[0][1]
+
+
+@pytest.mark.parametrize("said, told", [
+    ("2027-01-02 12.00 - 2026-12-31 19.00", "41 jam (1 hari 17 jam)"), ("2026-12-31 19:00 sampai 2027-01-01 23:59", "28 jam 59 menit (1 hari 4 jam 59 menit)"),
+    ("2026-12-31 19.00 - 2026-12-31 20.30", "1 jam 30 menit"), ("2027-01-10 - 2027-01-03", "7 hari")])
+def test_time_between_two_moments(ctx, said, told):
+    ctx.now = lambda: NOW
+    assert told in know.calculate(ctx, Command("hitung", text=said)).message
+
+
+def test_a_found_file_is_not_mistaken_for_a_read_one(sharp, ctx, document_at):
+    document_at("catatan nlp.md", "Proposal dikumpulkan 7 Januari, maksimal 5 halaman.")
+    e = sharp(([("cari_file", "catatan nlp")], ""), ([("baca_file", "catatan nlp.md")], ""), ([], "Tanggal 7 Januari, maksimal 5 halaman."))
+    reply = e.command("coba liatin catatan nlp ku, proposalnya dikumpul kapan sama maks berapa lembar")
+    assert "isinya belum dibaca" in e.brain.heard[1][0] and "7 Januari" in e.brain.heard[2][0] and reply["message"].startswith("Tanggal 7 Januari")
+
+
+def test_a_nearly_right_name_is_still_read(sharp, ctx, document_at):
+    document_at("slide neural network.md", "Neuron menjumlahkan masukan.")
+    e = sharp(([("baca_file", "slide neural network KA")], ""), ([], "Neuron menjumlahkan masukan."))
+    e.command("rangkumin slide neural network KA dong, males baca")
+    assert "Neuron menjumlahkan" in e.brain.heard[1][0] and "paling mirip" in e.brain.heard[1][0]
+
+
+def test_a_question_back_is_not_reported_as_done(sharp, ctx, document_at, nothing_real):
+    """Tidak ada yang terbuka, jadi langkahnya bukan "selesai", dan ucapan yang mengira sudah terbuka tidak ikut tampil."""
+    document_at("laporan akhir kimia.md", "x")
+    document_at("laporan awal kimia.md", "x")
+    reply = sharp(([("buka_file", "laporan kimia bab 7")], "Ini file laporannya. Semangat!")).command("bukain laporan kimia yang bab 7 itu dong")
+    assert not nothing_real and reply["options"] and "Semangat" not in reply["message"]
+    assert [s["state"] for s in reply["steps"]] in ([], ["tanya"]), reply["steps"]
+
+
+def test_an_answer_cut_in_the_middle_is_written_again(sharp, ctx):
+    e = sharp(([], "Oke, ini penjelasan singkatnya:\n\n1. **Backpropagation**: intinya adalah proses"), ([], "Backpropagation itu proses 'mundur' untuk membetulkan bobot."))
+    reply = e.command("yaudah jelasin aja backpropagation pake bahasamu, singkat")
+    assert "terpotong" in e.brain.heard[1][1] and reply["message"].endswith("bobot.")
+
+
+@pytest.mark.parametrize("whole", ["Oke, siap", "Halo semua, besok kita rapat jam 10 di perpus ya!", "Bisa:\n1. Jaringan Komputer\n2. Basis Data", "Hasilnya 4,5 dan 7 jadi totalnya sekitar 11,5"])
+def test_a_finished_answer_is_not_asked_twice(sharp, ctx, whole):
+    e = sharp(([], whole))
+    e.command("menurutmu gimana sih enaknya buat aku yang lagi begini")
+    assert len(e.brain.heard) == 1

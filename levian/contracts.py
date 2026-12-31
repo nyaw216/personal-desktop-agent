@@ -55,7 +55,7 @@ ACTIONS: dict[str, ActionSpec] = {
     "kunci_layar": ActionSpec("Mengunci layar laptop.", target="tidak"),
     "serahkan_ke_claude": ActionSpec("Pekerjaan kode di proyek user: membuat atau memperbaiki program, skrip, atau website. Bukan untuk soal latihan, rencana, penjelasan, atau tulisan; itu kamu tulis sendiri di jawab. Target: permintaan utuhnya.", permission="kuning"),
     "baca_file": ActionSpec("Membaca isi satu file (pdf, docx, pptx, xlsx, txt, md, kode) supaya kamu bisa merangkum atau menjawab dari isinya. Tidak membukanya di layar. Target: nama filenya."),
-    "hitung": ActionSpec("Menghitung angka atau selisih hari dengan tepat. Target: rumus berisi angka saja (boleh sqrt, log basis 10, ln, log2), atau satu tanggal."),
+    "hitung": ActionSpec("Menghitung angka atau selisih hari dengan tepat. Target: rumus berisi angka saja (boleh sqrt, log basis 10, ln, log2), satu tanggal, atau selisih dua waktu (2027-03-02 12.00 - 2027-03-01 19.00)."),
     "ingat": ActionSpec("Mengingat satu fakta tentang user untuk obrolan berikutnya: orang di sekitarnya, kesukaan, kebiasaan, atau cara ia mau dijawab. Target: satu kalimat lengkap."),
     "lupakan": ActionSpec("Melupakan satu hal dari daftar yang diingat tentang user. Target: hal yang dilupakan."),
 }

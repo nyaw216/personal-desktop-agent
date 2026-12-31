@@ -129,7 +129,7 @@ class Talk:
         """Keadaan dan obrolan untuk otak lokal. Tidak pernah dipakai untuk AI luar. `known`: baris tambahan tentang user. `memories`: ingatan lengkap untuk otak tajam, pengganti ringkasannya."""
         memories = list(memories)
         now = self._now()
-        days = "; ".join(full_day(now + timedelta(days=n)) for n in range(1, 11))
+        days = "; ".join(f"{full_day(day)} = {day:%Y-%m-%d}" for n in range(1, 11) if (day := now + timedelta(days=n)))
         lines = [f"[Keadaan]\nSekarang: {_DAYS[now.weekday()]} {now:%Y-%m-%d %H.%M}. Hari berikutnya: {days}", *known, f"App terbuka: {', '.join(i.label for i in scene.visible) or 'tidak ada'}"]
         if scene.hidden:
             lines.append(f"Di latar: {', '.join(i.label for i in scene.hidden[:12])}")

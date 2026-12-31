@@ -15,6 +15,8 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
+import psutil
+
 from levian import config
 from levian.brain import prompt
 from levian.contracts import Plan
@@ -44,6 +46,8 @@ class Model:
     """Cukup pintar untuk menulis nama dan waktu pastinya sendiri. Model kecil butuh kalimat user dicocokkan ulang oleh kode."""
     think: int = 0
     """Paling banyak sekian token dipakai berpikir sebelum menjawab. 0: langsung menjawab."""
+    ram_gb: float = 0
+    """RAM yang harus masih bebas sebelum dimuat, supaya app lain tidak ikut tersendat."""
 
 
 class LocalUnavailable(Exception):
@@ -54,12 +58,18 @@ def engine_path() -> Path:
     return next((p for p in (config.ROOT / "engine/llama-server.exe", config.data_dir() / "engine/llama-server.exe") if p.is_file()), config.ROOT / "engine/llama-server.exe")
 
 
+def _free_ram() -> float:
+    return psutil.virtual_memory().available / 2**30
+
+
 class LocalBrain:
-    def __init__(self, folder: Path, model: Model, busy: Callable[[], bool] = lambda: False, engine: Path | None = None) -> None:
-        self.folder, self.model, self._busy = folder, model, busy
+    def __init__(self, folder: Path, model: Model, busy: Callable[[], bool] = lambda: False, engine: Path | None = None, spare: Model | None = None, free: Callable[[], float] = _free_ram) -> None:
+        self.folder, self.model, self.spare, self._busy, self._free = folder, model, spare, busy, free
+        """`spare`: model kecil yang menggantikan selama `model` belum diunduh, atau RAM sedang penuh."""
         self._engine = engine or engine_path()
         self._lock = threading.RLock()
         self._process: subprocess.Popen[bytes] | None = None
+        self._running = model
         self._job: Any = None
         self._port, self._key = 0, ""
         self._used = 0.0
@@ -74,19 +84,32 @@ class LocalBrain:
 
     @property
     def sharp(self) -> bool:
-        return self.model.sharp
+        """Mengikuti model yang sedang jalan, atau yang akan dimuat berikutnya. Tanpa model, yang bekerja hanya kode."""
+        return self._running.sharp if self._alive() else any(m.sharp for m in self._usable()[:1])
 
     @property
     def path(self) -> Path:
         return self.folder / self.model.file
 
     @property
+    def installed(self) -> bool:
+        return self.path.is_file()
+
+    def _alive(self) -> bool:
+        return bool(self._process and self._process.poll() is None)
+
+    def _usable(self) -> list[Model]:
+        """Model yang ada di laptop, yang sebaiknya dimuat lebih dulu di depan."""
+        here = [m for m in (self.model, self.spare) if m and (self.folder / m.file).is_file()]
+        return here[1:] if len(here) > 1 and self._free() < here[0].ram_gb else here
+
+    @property
     def state(self) -> str:
         if self._downloading:
             return "mengunduh"
-        if not self.path.is_file() or not self._engine.is_file():
+        if not self._engine.is_file() or not self._usable():
             return "belum_ada"
-        return "siap" if self._process and self._process.poll() is None else "mati"
+        return "siap" if self._alive() else "mati"
 
     @property
     def percent(self) -> int:
@@ -94,46 +117,54 @@ class LocalBrain:
         return int(100 * done / total) if total else 0
 
     def _start(self) -> None:
-        if self._process and self._process.poll() is None:
+        if self._alive():
             return
         if self._stopping.is_set():
             raise LocalUnavailable("Levian sedang ditutup.")
         if self._busy():
             raise LocalUnavailable("Model lokal istirahat selama game berjalan.")
-        if self.state != "mati":
+        usable = self._usable()
+        if not usable or not self._engine.is_file():
             raise LocalUnavailable("Model lokal belum diunduh.")
+        for n, model in enumerate(usable, 1):
+            if self._launch(model, last=n == len(usable)):
+                return
+            log.warning("%s gagal dimuat", model.id)
+        raise LocalUnavailable("Model lokal gagal dimuat.")
+
+    def _launch(self, model: Model, last: bool) -> bool:
         self._key = secrets.token_urlsafe(24)
-        for place in ((), (), ("--device", "none")):  # port acak bisa kebetulan terpakai; percobaan terakhir tanpa GPU, untuk laptop yang GPU-nya tidak ada atau penuh
-            self._port = 20000 + secrets.randbelow(29000)
+        for place in ((), (), *([("--device", "none")] if last else [])):  # port acak bisa kebetulan terpakai; percobaan terakhir tanpa GPU, untuk laptop yang GPU-nya tidak ada atau penuh
+            if self._stopping.is_set():
+                break
+            self._port, self._running = 20000 + secrets.randbelow(29000), model
             self._process = subprocess.Popen(
-                [str(self._engine), "-m", str(self.path), "--host", "127.0.0.1", "--port", str(self._port), "-ngl", "99", "-c", str(_ROOM), "-np", "1",
-                 "--no-webui", "--jinja", "--reasoning-budget", str(self.model.think), "--log-disable", *self.model.run, *place],
+                [str(self._engine), "-m", str(self.folder / model.file), "--host", "127.0.0.1", "--port", str(self._port), "-ngl", "99", "-c", str(_ROOM), "-np", "1",
+                 "--no-webui", "--jinja", "--reasoning-budget", str(model.think), "--log-disable", *model.run, *place],
                 env={**_clean_environment(), "LLAMA_API_KEY": self._key}, cwd=self._engine.parent, creationflags=subprocess.CREATE_NO_WINDOW,
                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             self._job = _tie_to_us(self._process)
-            deadline = time.monotonic() + (150 if self.model.size_mb > 8000 else 45)
+            deadline = time.monotonic() + (150 if model.size_mb > 8000 else 45)
             while time.monotonic() < deadline and self._process.poll() is None and not self._stopping.is_set():
                 try:
                     if egress.loopback(self._port, "/health", None, 1)[0] == 200:
                         self._ask(prompt.message("halo"), 45)  # menghangatkan cache untuk perintah sistem yang panjang
-                        return
+                        return True
                 except (OSError, ValueError):
                     pass
                 time.sleep(0.1)  # juga saat mesinnya menjawab "masih memuat"
             self.unload()
-            if self._stopping.is_set():
-                break
-        raise LocalUnavailable("Model lokal gagal dimuat.")
+        return False
 
     def _ask(self, text: str, timeout: float, heard: Callable[[str], None] = lambda raw: None) -> Plan:
-        return prompt.read(self._write(text, prompt.LOCAL_SCHEMA, timeout, heard), "otak")
+        return prompt.read(self._write(text, prompt.SHARP_SCHEMA if self.sharp else prompt.LOCAL_SCHEMA, timeout, heard), "otak")
 
     def _write(self, text: str, schema: dict[str, Any], timeout: float, heard: Callable[[str], None] = lambda raw: None) -> Any:
         """Perintah sistemnya selalu sama, supaya cache yang sudah hangat tetap terpakai untuk pertanyaan jenis apa pun."""
         raw, deadline = "", time.monotonic() + _LONGEST
         for piece in egress.loopback_stream(self._port, "/v1/chat/completions", {
             "messages": [{"role": "system", "content": prompt.system(self.sharp) + self.names()}, {"role": "user", "content": text}],
-            "temperature": 0, "max_tokens": _WORDS + self.model.think, "cache_prompt": True, "chat_template_kwargs": {"enable_thinking": bool(self.model.think)},
+            "temperature": 0, "max_tokens": _WORDS + self._running.think, "cache_prompt": True, "chat_template_kwargs": {"enable_thinking": bool(self._running.think)},
             "response_format": {"type": "json_schema", "json_schema": {"name": "rencana", "strict": True, "schema": schema}},
         }, timeout, self._key):
             raw += piece
@@ -243,8 +274,10 @@ class LocalBrain:
         self._cancel.set()
 
     def delete(self) -> None:
+        """Yang ditawarkan di setelan. Bila itu belum diunduh, yang dihapus penggantinya."""
         self.unload()
-        self.path.unlink(missing_ok=True)
+        path = self.folder / self.spare.file if self.spare and not self.installed else self.path
+        path.unlink(missing_ok=True)
         self.path.with_suffix(self.path.suffix + ".part").unlink(missing_ok=True)
 
 

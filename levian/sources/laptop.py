@@ -56,6 +56,20 @@ def gpu() -> dict[str, Any]:
         return {}
 
 
+def vram_gb() -> float:
+    """VRAM kartu NVIDIA seluruhnya, 0 bila tidak ada."""
+    try:
+        import pynvml as nv
+
+        nv.nvmlInit()
+        try:
+            return nv.nvmlDeviceGetMemoryInfo(nv.nvmlDeviceGetHandleByIndex(0)).total / 2**30
+        finally:
+            nv.nvmlShutdown()
+    except Exception:  # tanpa NVIDIA, atau driver sedang diganti
+        return 0.0
+
+
 def zone_temperature() -> float | None:
     """Zona termal Windows: perkiraan suhu badan laptop, bukan tiap inti CPU."""
     try:

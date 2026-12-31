@@ -82,3 +82,17 @@ def test_home_shows_neglected_work_first_and_at_most_three(rt, monkeypatch, tmp_
         rt.memory.add_task(f"Tugas {n}", "NLP" if n == 1 else "", datetime.now() + timedelta(hours=hours))
     items = rt.home()["items"]
     assert len(items) == 3 and items[0]["level"] == "mendesak" and "6 hari" in items[0]["text"] and items[0]["command"]["text"] == "lanjut NLP"
+
+
+def test_settings_offer_the_better_model_while_the_small_one_works(tmp_path, monkeypatch):
+    from levian.brain import models
+    monkeypatch.setattr(module.models, "for_laptop", lambda ram, vram: (models.BEST, models.CHOSEN))
+    monkeypatch.setattr("levian.brain.local.engine_path", lambda: tmp_path / "server.exe")
+    (tmp_path / "server.exe").touch()
+    (tmp_path / "data/models").mkdir(parents=True)
+    (tmp_path / "data/models" / models.CHOSEN.file).touch()
+    runtime = Runtime(tmp_path / "data")
+    assert (runtime.brain.state, runtime.brain.installed, runtime.brain.model.id) == ("mati", False, models.BEST.id)
+    runtime.brain.delete()
+    assert runtime.brain.state == "belum_ada"
+    runtime.memory.close()

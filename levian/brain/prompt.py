@@ -42,6 +42,10 @@ def _loose() -> dict[str, Any]:
 
 
 LOCAL_SCHEMA = _loose()
+SHARP_SCHEMA = _loose()
+"""Otak tajam menulis dulu fakta yang ia pakai. Tanpa itu ia langsung menebak tanggal dan nama yang sebenarnya sudah tertulis di keadaan."""
+SHARP_SCHEMA["properties"] = {k: v for k, v in (("maksud", {"type": "string"}), ("dasar", {"type": "string"}), *SHARP_SCHEMA["properties"].items())}
+SHARP_SCHEMA["required"] = ["maksud", "dasar", "langkah", "jawab"]
 
 _SCENE = "[Keadaan]\nApp terbuka: Google Chrome, Word, Steam, Discord\nTadi Levian membuka: Steam, Discord\n[Obrolan]\nUser: mau mabar\nLevian: Steam dan Discord sudah kubuka.\n[Pesan]\n"
 _EXAMPLES: tuple[tuple[str, dict[str, Any]], ...] = (
@@ -92,6 +96,8 @@ _EXAMPLES: tuple[tuple[str, dict[str, Any]], ...] = (
     ("kasih 2 soal latihan fotosintesis, jgn dijawab dulu", {"maksud": "Minta dua soal latihan tanpa jawaban.", "langkah": [], "jawab": "1. Apa peran klorofil dalam fotosintesis?\n2. Tanaman ditaruh di ruang gelap seminggu. Apa yang terjadi pada produksi gulanya, dan kenapa?\n\nKirim jawabanmu, nanti kuperiksa."}),
     ("bikinin fungsi login di proyek web", {"maksud": "Minta dibuatkan kode.", "langkah": [{"aksi": "serahkan_ke_claude", "target": "bikinin fungsi login di proyek web"}], "jawab": "Ini cocoknya buat Claude Code."}),
     ("bales chat dia dong", {"maksud": "Minta membalas pesan orang.", "langkah": [], "jawab": "Aku tidak bisa mengirim pesan ke orang. Kalau mau, sebut appnya, nanti kubukakan supaya kamu yang balas."}),
+    ("kirimin chat ke pak rt dong, bilang iuran telat 3 hari soalnya blm gajian", {"maksud": "Minta mengirim pesan ke Pak RT; tidak bisa dikirim, tetapi bisa ditulis.", "langkah": [],
+     "jawab": "Aku tidak bisa mengirimnya, tapi ini tinggal kamu salin:\n\nSelamat sore, Pak. Mohon maaf, iuran bulan ini baru bisa saya bayar 3 hari lagi karena masih menunggu gajian. Terima kasih atas pengertiannya, Pak."}),
     ("isiin presensi kelas pagi dong", {"maksud": "Minta diisikan presensi.", "langkah": [], "jawab": "Presensi harus kamu sendiri yang isi. Aku bisa bukakan situsnya, atau mengingatkan di jam tertentu."}),
     ("jgn nyalain zoom dulu", {"maksud": "Melarang membuka Zoom.", "langkah": [], "jawab": "Oke, Zoom tidak kubuka."}),
     ("tadi zoomnya putus putus parah", {"maksud": "Bercerita, belum meminta apa pun.", "langkah": [], "jawab": "Ngeselin banget. Biasanya karena internet atau laptopnya berat. Mau kucek laptopnya?"}),
@@ -109,6 +115,22 @@ KEEP_IT = ("(Catatan: user meminta sesuatu yang berlaku seterusnya, tetapi renca
            "Bila ternyata memang tidak ada yang perlu disimpan, tulis ulang rencanamu apa adanya.)\n")
 
 
+FINISH = "(Catatan: jawabanmu barusan terpotong di tengah kalimat. Tulis ulang rencana yang sama dengan jawab yang utuh sampai selesai. Di dalam jawab, kutipan memakai tanda ' bukan tanda kutip dua.)\n"
+
+
+def cut_short(say: str) -> bool:
+    """Tanda kutip dua di tengah kalimat menutup isian JSON lebih awal, jadi kalimatnya berhenti di kata biasa."""
+    last = (say.rstrip().splitlines() or [""])[-1]
+    return len(last.split()) > 4 and bool(re.search(r"(?:[^\W\d_]|[,(:])$", last))
+
+
+GROUNDS = (
+    "\n\nSesudah maksud, isi dasar: catatan singkat untuk dirimu sendiri, tidak dilihat user. Salin fakta yang menentukan jawabanmu dari [Ingatan], [Obrolan], [Keadaan], atau [Hasil]: tugas dan sisa waktunya, tanggal untuk nama hari yang disebut, nama file, angka dan rumusnya. "
+    "Faktanya belum ada: tulis apa yang harus dibaca, dicari, atau dihitung dulu. Hitungan bertahap (antrean, giliran, konversi) dikerjakan urut di sini sebelum menulis jawab. Perintah sederhana: kosongkan.\n"
+    "Contoh: \"demo hari Senin = 2027-01-04; ralat: ruangnya lab 2, bukan lab 3\". \"bobot nilai ada di catatan nlp.md, belum dibaca -> baca_file\"."
+)
+
+
 _EXACT = (
     "\n\nLangkahmu dijalankan PERSIS seperti yang kamu tulis, tanpa dicocokkan lagi dengan kalimat user:\n"
     "- target: nama lengkap dari daftar, [Keadaan], atau [Hasil]. Semua yang diminta ada, semua yang dibatalkan atau diralat tidak ada.\n"
@@ -120,6 +142,9 @@ _EXACT = (
     "- tutup_app dan kecilkan hanya bila pesannya memang soal app atau jendela. \"Sisanya tetap\" di pembicaraan lain bukan soal app.\n"
     "- Minta ditemani atau disiapkan BELAJAR: lihat tugas atau kuis yang dimaksud di [Keadaan], baca_file catatannya bila ada, buka materinya, lalu sebut pokok bahasannya. Mode kuis hanya untuk saat MENGERJAKAN kuis.\n"
     "- Tugas yang tercatat di [Keadaan] berubah waktunya -> tambah_tugas dengan nama yang sama persis dan waktu baru; ingat saja tidak mengubah daftar tugas.\n"
+    "- Yang ditanya ada di dalam sebuah berkas (\"di catatanku\", \"disuruh dosen\", \"formatnya\") -> langsung baca_file, bukan cari_file atau menyuruh user membukanya. Rumus, angka, dan aturan dari berkas itu yang dipakai seterusnya.\n"
+    "- User menarik kembali yang barusan kamu kerjakan (\"eh X jangan\", \"Y biarin aja\") -> balikkan: yang terlanjur ditutup dibuka lagi, yang terlanjur dibuka ditutup. Yang sudah terjadi tertulis di [Obrolan].\n"
+    "- Di dalam jawab, kutipan memakai tanda ' bukan tanda kutip dua.\n"
     "- App yang terbuka belum tentu menampilkan file yang diminta: file yang diminta tetap dibuka.\n"
     "- Meralat isi atau judul tugas yang sudah tercatat: tandai_selesai yang lama, lalu tambah_tugas yang benar.\n"
     "- Rincian tugas (bagiannya apa, ruangnya di mana, dengan siapa) -> ingat, di samping tambah_tugas untuk tenggatnya.\n"
@@ -212,7 +237,7 @@ def system(sharp: bool = False) -> str:
         "- Keluhan yang bisa diringankan dari laptop (berisik, silau, lemot, buru-buru mau presentasi): langsung kerjakan yang ringan dan mudah dibatalkan (kecilkan suara, buka halaman setelannya, buka bahannya), bukan hanya menasihati.\n"
         "- Bila tindakan atau bendanya tetap tidak jelas -> langkah kosong dan bertanya. Jangan menebak.\n\n"
         f"Contoh:\n{examples}"
-        f"{_EXACT + _MEMORY if sharp else ''}"
+        f"{GROUNDS + _EXACT + _MEMORY if sharp else ''}"
     )
 
 

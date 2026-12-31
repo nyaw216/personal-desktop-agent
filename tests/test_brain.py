@@ -1,9 +1,10 @@
 import json
+from pathlib import Path
 
 import pytest
 
 from levian.brain import local, models
-from levian.brain.local import LocalBrain, LocalUnavailable
+from levian.brain.local import LocalBrain, LocalUnavailable, Model
 
 ANSWER = json.dumps({"maksud": "Buka Spotify.", "langkah": [{"aksi": "buka_app", "target": "spotify"}], "jawab": "Siap."})
 
@@ -72,3 +73,71 @@ def test_is_released_when_idle(machine, monkeypatch):
     brain._used -= local._IDLE_SECONDS + 1
     brain.rest()
     assert brain.state == "mati"
+
+
+@pytest.fixture
+def two(machine, tmp_path):
+    """Laptop yang sanggup memakai model besar, dengan model kecil sebagai cadangan."""
+    _, started, state = machine
+    big = Model("besar", "Besar", "besar.gguf", "", "", 14000, sharp=True, ram_gb=12)
+    (tmp_path / big.file).touch()
+    state["free"] = 20.0
+    return LocalBrain(tmp_path, big, engine=tmp_path / "server.exe", spare=models.QWEN_4B, free=lambda: state["free"]), started, state
+
+
+def used(started):
+    return [Path(a[a.index("-m") + 1]).name for a in started]
+
+
+def test_the_best_model_answers_when_the_laptop_has_room(two):
+    brain, started, _ = two
+    assert brain.sharp and brain.plan("buka spotify") and used(started) == ["besar.gguf"]
+
+
+def test_the_small_model_steps_in_while_memory_is_short_and_steps_back_after(two):
+    brain, started, state = two
+    state["free"] = 6.0
+    assert not brain.sharp and brain.plan("buka spotify") and used(started) == [models.QWEN_4B.file]
+    state["free"] = 20.0
+    assert not brain.sharp, "yang sedang jalan menentukan cara bicaranya"
+    brain.unload()
+    assert brain.sharp and brain.plan("buka spotify") and used(started)[-1] == "besar.gguf"
+
+
+def test_a_running_model_is_not_judged_by_the_memory_it_uses_itself(two):
+    brain, started, state = two
+    brain.warm()
+    state["free"] = 3.0
+    assert brain.sharp and brain.plan("buka spotify") and used(started) == ["besar.gguf"]
+
+
+def test_the_small_model_works_until_the_big_one_is_downloaded(two, tmp_path):
+    brain, started, _ = two
+    (tmp_path / "besar.gguf").unlink()
+    assert (brain.state, brain.installed) == ("mati", False)
+    assert brain.plan("buka spotify") and used(started) == [models.QWEN_4B.file]
+
+
+def test_without_any_model_nothing_counts_as_sharp(two, tmp_path):
+    brain, _, _ = two
+    for name in ("besar.gguf", models.QWEN_4B.file):
+        (tmp_path / name).unlink()
+    assert (brain.state, brain.sharp) == ("belum_ada", False)
+
+
+def test_a_big_model_that_refuses_to_start_hands_over_to_the_small_one(two):
+    brain, started, state = two
+    state["works"] = lambda arguments: "besar.gguf" not in str(arguments)
+    assert brain.plan("buka spotify") and used(started) == ["besar.gguf", "besar.gguf", models.QWEN_4B.file]
+    assert not any("--device" in a for a in started), "model besar tanpa GPU terlalu lambat untuk diajak bicara"
+
+
+def test_without_a_spare_the_only_model_is_used_even_when_memory_is_short(two):
+    brain, started, state = two
+    brain.spare, state["free"] = None, 3.0
+    assert brain.plan("buka spotify") and used(started) == ["besar.gguf"]
+
+
+@pytest.mark.parametrize(("ram", "vram", "expected"), [(32, 8, models.BEST), (16, 8, models.QWEN_4B), (32, 0, models.QWEN_4B), (8, 0, models.QWEN_4B), (31.2, 7.99, models.BEST)])
+def test_each_laptop_gets_the_model_it_can_carry(ram, vram, expected):
+    assert models.for_laptop(ram, vram)[0] == expected
