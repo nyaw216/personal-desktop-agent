@@ -129,7 +129,6 @@ class _Halted(Exception):
     """User menekan Berhenti."""
 
 
-_CONDITION = re.compile(r"\b(?:kalau|kalo|klo|jika|bila|nek|if)\b", re.I)
 _IF = re.compile(r"\b(?:kalau|kalo|klo|jika|bila|asal(?:kan)?|if|yang paling|yg paling|ter(?:besar|berat|baru|lama|dekat))\b", re.I)
 """Tindakannya bergantung pada hasil pemeriksaan."""
 _CODING = re.compile(r"\b(?:kode|ngoding|koding|coding|fungsi|script|skrip|program|website|web|aplikasi|app|bug|error|repo|proyek|project|fitur|api|claude|refactor|debug)\w*\b", re.I)
@@ -555,7 +554,7 @@ class Engine(Learning, Scheduling, Reminding):
         done: set[tuple[str, str]] = set()
         planned: set[tuple[str, str]] = set()
         waiting: tuple[Guess, ...] = ()
-        written = tuple(s for s in plan.steps if s.action in ("tambah_tugas", "tandai_selesai")) if self._turn.sharp and any(s.action in ("cek_tugas", "lihat_jadwal") for s in plan.steps) and not _CONDITION.search(text) else ()
+        written = tuple(s for s in plan.steps if s.action in ("tambah_tugas", "tandai_selesai")) if self._turn.sharp and any(s.action in ("cek_tugas", "lihat_jadwal") for s in plan.steps) and not doubts.CONDITION.search(text) else ()
         noted: dict[str, Any] | None = None
         if written:  # "catet X, trs tugasku apa aja": daftarnya harus sudah memuat X
             noted = self._carry_out(replace(plan, steps=written, say=""), text, "otak")
@@ -576,7 +575,7 @@ class Engine(Learning, Scheduling, Reminding):
                 seen.append(self._look(step, text))
                 self._turn.emit({"type": "langkah", "steps": [dict(s.row) for s in seen]})
             self._turn.looked, self._turn.found = True, " ".join(s.told()[0] for s in seen)
-            after, _ = self._think(self._without_request(text), prompt.findings("", (s.told() for s in seen), waiting))
+            after, _ = self._think(self._without_request(text), prompt.findings("", (s.told() for s in seen), waiting, bool(doubts.CONDITION.search(text))))
             plan = self._completed(after, text) if after else Plan(steps=waiting)
         acts = tuple(s for s in plan.steps if s.action not in _READS and fresh(s))
         if not acts and not self._turn.sharp and not _IF.search(text) and not _promises(plan.say):  # permintaan lain yang tidak bergantung pada hasilnya tidak boleh terlupa

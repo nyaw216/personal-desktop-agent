@@ -322,3 +322,12 @@ def test_the_file_named_in_the_message_wins_over_the_newest_in_the_course(sharp,
         (ctx.courses[entry.id] / name).write_text("x", encoding="utf-8")
     reply = sharp(([("buka_proyek", entry.label)], "")).command(said)
     assert ("Buka file" in _opened(reply) and "normalisasi" not in str(reply)) if opens else "Lanjut kuliah" in _opened(reply), reply
+
+
+@pytest.mark.parametrize("said, asked", [("klo ada tugas sblm senin bukain word, klo gaada stelin spotify ae", True), ("tugasku apa aja, trs bukain spotify", False)])
+def test_the_condition_is_settled_before_the_planned_step_is_repeated(sharp, ctx, nothing_real, said, asked):  # noqa: F811
+    ctx.memory.add_task("ERD perpustakaan", "", NOW)
+    e = sharp(([("cek_tugas", ""), ("buka_app", "Spotify")], ""), ([], "Ada ERD perpustakaan."))
+    e.command(said)
+    assert ("apakah syaratnya terpenuhi" in str(e.brain.heard[1])) is asked
+    assert ("hanya bila syaratnya terpenuhi" in str(e.brain.heard[-1])) is asked  # tidak membuka juga jawaban yang sah

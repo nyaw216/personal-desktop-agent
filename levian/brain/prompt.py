@@ -384,11 +384,12 @@ _FENCE = re.compile(r"[<>]{2,}")
 """Penanda isi berkas. Tidak boleh bisa ditulis oleh berkasnya sendiri."""
 
 
-def findings(text: str, seen: Iterable[tuple[str, str]], left: Iterable[Guess]) -> str:
+def findings(text: str, seen: Iterable[tuple[str, str]], left: Iterable[Guess], conditional: bool = False) -> str:
     """Pesan yang sama, ditambah yang baru saja diperiksa. Ditaruh di ujung supaya bagian depannya tetap terpakai dari cache."""
     rows = [f"- {said}" + (f" Isi berkasnya:\n<<<\n{_FENCE.sub(' ', inside)}\n>>>" if inside else "") for said, inside in seen]
     waiting = "; ".join(f"{s.action} {s.target}{f' ({s.time})' if s.time else ''}".strip() for s in left)
     return (f"{text}\n[Hasil]\n" + "\n".join(rows) + (f"\n(Tindakan yang tadi kamu rencanakan dan belum dikerjakan: {waiting}. Tulis lagi di langkah bila masih perlu, dengan isi yang sudah pasti.)" if waiting else "")
+            + ("\n(User memberi syarat. Tentukan dulu dari hasil di atas apakah syaratnya terpenuhi, katakan di jawab, lalu kerjakan hanya pilihan yang berlaku. Tindakan yang tadi direncanakan bisa jadi pilihan yang salah.)" if conditional else "")
             + "\n(Langkah periksa di atas sudah selesai. Tulis jawab untuk user dari hasilnya, dan langkah untuk tindakan yang masih perlu.)")
 
 

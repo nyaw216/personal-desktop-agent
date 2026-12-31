@@ -26,6 +26,7 @@ _STAY_OPEN = re.compile(r"\b(\w{2,}?)(?:-?(?:nya|ne|e))?\s+(?:ga|gak|gk|nggak|or
 _REVISES = re.compile(r"\b(?:revisi|ralat|ubah|(?:ga|gak|gk|nggak|ora|ra)\s?(?:usah|perlu)\s+(?:ikut|di\w+)|(?:ga|gak|nggak|ora)\s+ikut\s+lagi)\b", re.I)
 _CLAIMS = re.compile(r"\b(?:sudah|udah|barusan)?\s*ku(?:update|perbarui|ubah|ganti|revisi|catat|ingat|simpan)\w*", re.I)
 _OPEN_IT = re.compile(r"\bbuk(?:a(?:in|kan|en|no)?|akin)\b", re.I)
+CONDITION = re.compile(r"\b(?:kalau|kalo|kalu|klo|klu|jika|bila|nek|lek|lamun|if)\b", re.I)
 _NO_OPEN = re.compile(r"\b(?:jangan|jgn|ojo|(?:ga|gak|gk|nggak|ora|ra)\s?(?:usah|perlu|jadi|sido)|cara(?:nya)?|gimana|piye|(?:aku|gw|gue|saya|udah|udh|sudah|wis|tadi|kalau|kalo|klo|nek)\s+(?:\w+\s+){0,3})\s*buk\w*", re.I)
 _OPENS = frozenset({"buka_app", "buka_file", "buka_folder", "buka_situs", "buka_proyek", "jalankan_mode", "main_game", "putar_lagu", "cari_file", "baca_file", "cari_web"})
 _LISTS = frozenset({"tambah_tugas", "ingatkan", "tandai_selesai", "catat"})
@@ -274,7 +275,9 @@ def notes(plan: Plan, text: str, facts: dict[int, str], last: Taught | None, rea
         result.append(f"User memberi arti untuk sebutan '{left[0]}', tetapi belum tersimpan. Pakai langkah ingat (bukan catat), bentuk: '{left[0]}' = nama lengkap bendanya. Jangan membukanya bila tidak diminta.")
     if _OPEN_IT.search(_NO_OPEN.sub(" ", text)) and not saving and plan.say and "?" not in plan.say and not _NONE.search(plan.say) and not any(s.action in _OPENS for s in plan.steps):
         asked = next((c for c in steps.clauses(text) if _OPEN_IT.search(c)), text)
-        result.append(f"User minta dibukakan sesuatu di bagian ini: '{asked.strip()[:120]}'. Belum ada langkahnya. Yang tadi dibatalkan boleh ia minta lagi. Tambahkan langkah bukanya; jawabanmu yang lain dipertahankan.")
+        result.append(f"User minta dibukakan sesuatu di bagian ini: '{asked.strip()[:120]}'. Belum ada langkahnya. "
+                      + ("Permintaannya bersyarat: tambahkan langkah bukanya hanya bila syaratnya terpenuhi. Bila tidak terpenuhi, langkah tetap kosong dan sebutkan alasannya." if CONDITION.search(text)
+                         else "Yang tadi dibatalkan boleh ia minta lagi. Tambahkan langkah bukanya; jawabanmu yang lain dipertahankan."))
     if saving and _TEACHES.search(text) and _closes_something(text) and not any(_CLOSES.search(_content(s)) for s in saving):
         result.append("Bagian yang ditutup belum ikut tersimpan. Tulis isinya utuh per kelompok, misalnya: buka Word, Chrome; tutup Discord.")
     if any(s.action == "cari_web" for s in plan.steps) and _TOP_RESULT.search(plan.say) and not _BLIND.search(plan.say):
