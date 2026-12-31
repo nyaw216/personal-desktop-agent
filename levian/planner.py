@@ -250,6 +250,7 @@ _WEEKEND = re.compile(r"\b(?:weekend|akhir pekan|sabtu[- ](?:sama |dan |- ?)?(?:
 _WEEKDAYS = re.compile(r"\b(?:weekday|hari (?:kerja|biasa)|senin (?:sampai|sampe|-) jum'?at)\b", re.I)
 _CLOCK = rf"(?:(?:jam|pukul|pkl)\s*)?(setengah\s+)?(\d{{1,2}})(?:[.:](\d\d))?(?:\s+({_PART}))?"
 _RANGE = re.compile(rf"\b(?:dari\s+)?(?:jam|pukul|pkl)\s*(setengah\s+)?(\d{{1,2}})(?:[.:](\d\d))?(?:\s+({_PART}))?\s*(?:-|–|sampai|sampe|smp|s/d|sd|hingga)\s*{_CLOCK}", re.I)
+_APART = re.compile(rf"\b((?:jam|pukul|pkl)\s*(?:setengah\s+)?\d{{1,2}}(?:[.:]\d\d)?(?:\s+(?:{_PART}))?)\b(?:(?!\b(?:jam|pukul|pkl)\b)[^;\n])+?\b((?:sampai|sampe|smp|hingga)\s+(?:jam|pukul|pkl)\s*(?:setengah\s+)?\d{{1,2}}(?:[.:]\d\d)?(?:\s+(?:{_PART}))?)\b", re.I)
 _AFTER = re.compile(rf"\b(?:(?:mulai|dari|setelah|sesudah|abis|habis|diatas|di atas|lewat)\s+(?:dari\s+)?(?:jam|pukul|pkl)\s*{_CLOCK[len('(?:(?:jam|pukul|pkl)\\s*)?'):]})|\b(?:jam|pukul|pkl)\s*{_CLOCK[len('(?:(?:jam|pukul|pkl)\\s*)?'):]}\s+ke ?atas", re.I)
 _BEFORE = re.compile(rf"\b(?:sebelum|sampai|sampe|di ?bawah|maksimal)\s+(?:jam|pukul|pkl)\s*{_CLOCK[len('(?:(?:jam|pukul|pkl)\\s*)?'):]}", re.I)
 _UNTIL_DAY = re.compile(r"\b(?:sampai|sampe|smp|hingga|s/d)\b", re.I)
@@ -435,7 +436,9 @@ def mentions_time(text: str) -> bool:
 
 
 def lasting(text: str) -> int:
-    """Lama acara dalam menit bila disebut: "rapat jam 3 sampai 5"."""
+    """Lama acara dalam menit bila disebut: "rapat jam 3 sampai 5", "jam 9 aku riset, sampai jam 12"."""
+    if not _RANGE.search(text) and (apart := _APART.search(text)):
+        text = f"{apart[1]} {apart[2]}"
     clocks = _clocks(text) if _RANGE.search(text) else None
     return clocks[1] - clocks[0] if clocks and clocks[1] < _DAY else 0
 

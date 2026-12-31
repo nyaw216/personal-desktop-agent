@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Any
 
@@ -11,7 +11,7 @@ from levian.config import safe_url
 from levian.contracts import Catalog, Command, Item
 from levian.router.resolve import PENGISI, SAMBUNG, UMUM, match, tokens
 
-OPENS = {"app": "buka_app", "situs": "buka_situs", "matkul": "buka_proyek", "proyek": "buka_proyek", "game": "main_game"}
+OPENS = {"app": "buka_app", "situs": "buka_situs", "matkul": "buka_proyek", "proyek": "buka_proyek", "game": "main_game", "folder": "buka_folder"}
 ATTACHABLE = frozenset({*OPENS.values(), "jalankan_mode"})
 """Perintah bawaan yang boleh ditempeli langkah tambahan. Menutup, memindah, dan menyerahkan ke AI tidak termasuk."""
 
@@ -62,18 +62,27 @@ def addresses(text: str) -> list[tuple[int, Item]]:
     return found
 
 
-def steps_in(text: str, catalog: Catalog) -> tuple[tuple[Item, ...], str]:
+_FOLDER = re.compile(r"\b(?:folder|direktori)\s+(.+?)(?=\s*(?:[,&+.!]|\b(?:sama|dan|terus|trus|lalu|plus|juga|ya|dong)\b|$))", re.I)
+Finder = Callable[[str], Item | None]
+"""Nama folder menjadi folder yang benar-benar ada."""
+
+
+def steps_in(text: str, catalog: Catalog, folder: Finder | None = None) -> tuple[tuple[Item, ...], str]:
     """(benda yang dibuka, kata yang tidak dikenali)."""
     found = addresses(text)
     text = _URL.sub(lambda m: " " * len(m[0]), text)
-    spans = match(text, [(k, e) for k in OPENS for e in catalog.of(k)])
+    for m in list(_FOLDER.finditer(text)) if folder else ():
+        if place := folder(m[1]):
+            found.append((m.start(), place))
+            text = text[:m.start()] + " " * len(m[0]) + text[m.end():]
+    spans = match(text, [(k, e) for k in OPENS if k != "folder" for e in catalog.of(k)])
     unclear = [text[s:e] for s, e, same in spans if len(same) > 1]
     found += [(s, Item(same[0][0], same[0][1].id, same[0][1].label)) for s, _, same in spans if len(same) == 1]
     rest = [w for w, a, b in tokens(text) if not any(s <= a and b <= e for s, e, _ in spans) and w not in _GLUE and not re.fullmatch(_VERB, w)]
     return tuple(dict.fromkeys(i for _, i in sorted(found, key=lambda f: f[0]))), " ".join(unclear or rest)
 
 
-def read(text: str, catalog: Catalog) -> Lesson | None:
+def read(text: str, catalog: Catalog, folder: Finder | None = None) -> Lesson | None:
     """Kalimat yang mengajari, atau None bila ini perintah biasa."""
     if _NOT_TEACHING.search(text):
         return None
@@ -93,7 +102,7 @@ def read(text: str, catalog: Catalog) -> Lesson | None:
     phrase = phrase.strip(" ,:.\"'")
     if not words(phrase):
         return None
-    steps, unknown = steps_in(rest, catalog)
+    steps, unknown = steps_in(rest, catalog, folder)
     return Lesson(wanted(phrase) or phrase, steps, unknown, bool(re.search(r"\bjuga\b|\bsekalian\b|\btambah", rest, re.I)))
 
 
@@ -147,7 +156,7 @@ def commands(steps: Iterable[Item]) -> list[Command]:
     for item in steps:
         groups.setdefault(OPENS[item.kind], []).append(item)
     result = []
-    for action in ("buka_app", "buka_situs", "buka_proyek", "main_game"):
+    for action in ("buka_app", "buka_situs", "buka_folder", "buka_proyek", "main_game"):
         items = groups.get(action, [])
-        result += [Command(action, tuple(items), source="klik")] if items and action in ("buka_app", "buka_situs") else [Command(action, (i,), source="klik") for i in items]
+        result += [Command(action, tuple(items), source="klik")] if items and action in ("buka_app", "buka_situs") else [Command(action, (i,), text=i.label if action == "buka_folder" else "", source="klik") for i in items]
     return result

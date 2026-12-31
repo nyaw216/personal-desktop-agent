@@ -1,0 +1,240 @@
+"""Temuan dari orang lain di laptop lain: berkas kerja, bahasa baku, pengingat berulang, rutinitas dari yang barusan dibuka."""
+
+from datetime import datetime, timedelta
+
+import pytest
+
+from levian.actions import desktop, launch, work
+from levian.contracts import Command, Entry, Guess, Item
+from levian.router import timeparse
+from levian.router.steps import Scene, own_times, settle
+from levian.social import asks_abilities, plainly
+from levian.sources.apps import App
+from levian.sources.win import Window
+from tests.test_engine import SURE, UNSURE, Brain, engine
+
+NOW = datetime(2026, 12, 31, 19, 0)
+
+
+@pytest.fixture
+def office(ctx, tmp_path, monkeypatch):
+    """Laptop orang kantoran: tanpa folder kuliah, tanpa editor kode."""
+    home = tmp_path / "home/Documents"
+    for f in ("Klien/Brand_Kopi/Logo_Utama.ai", "Keuangan/Rekap_Januari.xlsx", "Kesehatan/jadwal_dokter.txt"):
+        (home / f).parent.mkdir(parents=True, exist_ok=True)
+        (home / f).write_text("x")
+    ctx.courses, ctx.catalog.matkul, ctx.projects, ctx.catalog.proyek = {}, [], {}, []
+    names = {"excel": "Microsoft Excel", "word": "Microsoft Word", "chrome": "Google Chrome", "ai": "Adobe Illustrator 2025", "discord": "Discord", "spotify": "Spotify"}
+    ctx.apps = {k: App(k, n, rf"c:\{k}.exe", rf"c:\{k}") for k, n in names.items()}
+    ctx.catalog.app = [Entry(k, n, (n.lower().split()[-1] if k != "ai" else "illustrator", k if k != "ai" else "adobe illustrator")) for k, n in names.items()]
+    monkeypatch.setattr(launch, "alive", lambda apps: {a.id: "jendela" for a in apps})
+    monkeypatch.setattr(work, "_wait_title", lambda words, seconds=1: words)
+    return ctx
+
+
+def planned(*steps):
+    return Brain({"maksud": "x", "langkah": [{"aksi": a, "target": t, "waktu": w} for a, t, w in ((*s, "")[:3] for s in steps)], "jawab": ""})
+
+
+def open_file(ctx, text):
+    found = settle(Guess("buka_file", text, source="otak"), f"buka {text}", Scene(), ctx.catalog, ctx.now())
+    return work.open_file(ctx, found)
+
+
+def test_work_files_of_other_trades_are_found(office, nothing_real):
+    assert "Logo_Utama.ai sudah kubuka" in open_file(office, "logo_utama.ai").message
+    assert nothing_real[-1][0] == "startfile"
+
+
+def test_a_file_opens_with_the_app_the_user_named(office, nothing_real):
+    assert "sudah kubuka" in open_file(office, "logo_utama.ai pake illustrator").message
+    assert nothing_real[-1][0] == r"c:\ai.exe" and nothing_real[-1][1].endswith("Logo_Utama.ai")
+
+
+def test_a_file_that_is_there_but_sealed_is_not_called_missing(office, tmp_path):
+    (tmp_path / "home/Downloads/pemasang.exe").write_text("x")
+    with pytest.raises(work.ActionError, match="ada di Downloads"):
+        work.open_file(office, Command("buka_file", text="pemasang.exe"))
+
+
+@pytest.mark.parametrize("said, meant", [
+    ("apakah kamu bisa membukakan file jadwal_dokter.txt di folder kesehatan?", "apakah kamu bisa bukakan file jadwal_dokter.txt di folder kesehatan?"),
+    ("Mohon menutup Excel", "Mohon tutup Excel"),
+    ("bagaimana cara membuka excel", "bagaimana cara membuka excel"),
+    ("tadi aku membuka excel", "tadi aku membuka excel"),
+])
+def test_formal_requests_mean_the_same(said, meant):
+    assert plainly(said) == meant
+
+
+@pytest.mark.parametrize("text, able", [("ya udah, kalo gitu lo bisa bantu gue apaan aja nih", True), ("kamu bisa ngapain aja", True), ("bisa bantu buka excel aja ga", False)])
+def test_asking_what_levian_can_do(text, able):
+    assert asks_abilities(text) is able
+
+
+# Pengingat berulang
+
+@pytest.mark.parametrize("text, rule, first", [
+    ("ingetin minum tiap 2 jam", "m120", NOW + timedelta(hours=2)),
+    ("rekap laporan setiap hari kerja pukul 08.00", "d01234", datetime(2027, 1, 1, 8)),
+    ("les tiap selasa dan kamis jam 4", "d13", datetime(2027, 1, 5, 16)),
+    ("tiap senin sampai jumat jam 7 pagi absen", "d01234", datetime(2027, 1, 1, 7)),
+    ("setiap jam 8 pagi minum obat", "d0123456", datetime(2027, 1, 1, 8)),
+    ("tgl 5 tiap bulan bayar listrik jam 9", "t5", datetime(2027, 1, 5, 9)),
+])
+def test_repeating_times(text, rule, first):
+    assert timeparse.every(text, NOW)[:2] == (rule, first)
+
+
+def test_the_last_day_of_a_short_month_still_counts():
+    assert timeparse.following("t31", NOW.replace(hour=8), datetime(2027, 2, 1)) == datetime(2027, 2, 28, 8)
+
+
+def test_eight_with_a_leading_zero_is_the_morning():
+    assert timeparse.parse("pukul 08.00", NOW) == datetime(2027, 1, 1, 8)
+    assert timeparse.parse("jam 8", NOW) == datetime(2026, 12, 31, 20)
+
+
+@pytest.mark.parametrize("action", ["tambah_tugas", "ingatkan"])
+def test_a_repeating_task_becomes_a_repeating_reminder(ctx, action):
+    text = "catat tugas rekap laporan bulanan setiap hari kerja pukul 08.00"
+    found = settle(Guess(action, "rekap laporan bulanan", "setiap hari kerja pukul 08.00", source="otak"), text, Scene(), ctx.catalog, NOW)
+    assert (found.action, found.text, found.every, found.when) == ("ingatkan", "rekap laporan bulanan", "d01234", datetime(2027, 1, 1, 8))
+
+
+def test_a_closed_repeating_reminder_waits_for_its_next_turn(ctx):
+    memory = ctx.memory
+    card = memory.add_card(NOW, "Minum obat", every="d0123456")
+    memory.close_card(card, NOW + timedelta(minutes=5))
+    [left] = memory.reminders(NOW + timedelta(minutes=6))
+    assert left["at"] == "2027-01-01T19:00:00" and left["every"] == "d0123456"
+    memory.close_card(card, NOW + timedelta(minutes=7))  # ditutup dua kali tidak menggandakan
+    assert len(memory.reminders(NOW)) == 1
+
+
+def test_reminders_can_be_seen_and_cancelled(ctx):
+    e = engine(ctx, Guess("tanya", confidence=UNSURE))
+    ctx.memory.add_card(ctx.now() + timedelta(hours=2), "Minum", every="m120")
+    ctx.memory.add_card(ctx.now() + timedelta(hours=3), "Telpon ibu")
+    seen = e.command("pengingatku apa aja?")
+    assert seen["details"] == ["Minum: setiap 2 jam", seen["details"][1]] and "Telpon ibu" in seen["details"][1]
+    assert "Minum kubatalkan" in e.command("gausah ingetin minum lagi")["message"]
+    assert [r["title"] for r in ctx.memory.reminders(ctx.now())] == ["Telpon ibu"]
+    assert "Telpon ibu kubatalkan" in e.command("batalin pengingatnya")["message"]
+    assert "Tidak ada pengingat" in e.command("hapus pengingat")["message"]
+
+
+def test_dont_let_me_forget_is_not_a_cancellation(ctx):
+    e = engine(ctx, Guess("ingatkan", "bayar kos", "besok jam 9", confidence=SURE))
+    ctx.memory.add_card(ctx.now() + timedelta(hours=3), "Bayar kos")
+    e.command("jangan lupa ingetin aku bayar kos besok jam 9")
+    assert len(ctx.memory.reminders(ctx.now())) == 2
+
+
+def test_levian_admits_it_opens_nothing_by_itself(ctx):
+    e = engine(ctx, Guess("buka_app", "excel", confidence=SURE))
+    reply = e.command("tiap hari kerja jam 8 pagi buka excel")
+    assert "belum bisa" in reply["message"] and [o["label"] for o in reply["options"]] == ["Ya, ingatkan saja"]
+    e.choose(reply["options"][0]["token"])
+    assert ctx.memory.reminders(ctx.now())[0]["every"] == "d01234"
+
+
+def test_day_and_clock_apart_belong_together():
+    text = "catatkan tugas untuk besok, tanggal 1 Januari 2027: mengirim resume pukul 10.00 pagi ya"
+    [step] = own_times([Guess("tambah_tugas", "mengirim resume", "besok", source="otak")], text, NOW)
+    assert timeparse.parse(step.time, NOW) == datetime(2027, 1, 1, 10)
+
+
+def test_two_events_keep_their_own_clocks():
+    text = "besok rapat jam 10, lusa ujian jam 8"
+    steps = own_times([Guess("tambah_tugas", "rapat", source="otak"), Guess("tambah_tugas", "ujian", source="otak")], text, NOW)
+    assert [timeparse.parse(s.time, NOW) for s in steps] == [datetime(2027, 1, 1, 10), datetime(2027, 1, 2, 8)]
+
+
+# Persetujuan dan nama yang meleset
+
+def test_asking_twice_to_close_is_the_approval(office, monkeypatch, nothing_real):
+    monkeypatch.setattr(launch, "running", lambda ctx: ([ctx.apps["discord"], ctx.apps["spotify"]], []))
+    e = engine(office, Guess("tanya", confidence=UNSURE))
+    e.brain = planned(("tutup_app", "Discord, Spotify"))
+    ran = []
+    monkeypatch.setattr(e, "_run", lambda job: ran.append([i.id for c in job.commands for i in c.items]) or e._reply("selesai", "ok"))
+    assert e.command("tolong matiin discord sama spotify, gue mau tidur abis ini")["confirm"] and not ran
+    e.command("lah kok malah nanya lagi? kan gue bilang gas langsung tutup aja. buruan tutup discord ama spotify, gue mau tidur ni")
+    assert ran == [["discord", "spotify"]]
+
+
+def test_more_apps_than_before_are_asked_again(office, monkeypatch):
+    monkeypatch.setattr(launch, "running", lambda ctx: ([ctx.apps["discord"], ctx.apps["word"]], []))
+    e = engine(office, Guess("tanya", confidence=UNSURE))
+    e.brain = planned(("tutup_app", "Discord"))
+    assert e.command("tolong matiin discord dong gue mau tidur")["confirm"]
+    e.brain = planned(("tutup_app", "Discord, Microsoft Word"))
+    assert e.command("sekalian deh buruan matiin discord sama word juga ya")["confirm"]
+
+
+def test_one_unknown_name_does_not_hold_back_the_others(office):
+    e = engine(office, Guess("tanya", confidence=UNSURE))
+    e.brain = planned(("buka_app", "berita, Google Chrome"))
+    reply = e.command("tolong bukakan aplikasi berita, google chrome, supaya saya bisa membaca malam ini")
+    assert "Google Chrome sudah terbuka" in reply["message"] and "berita" in reply["message"]
+
+
+# Rutinitas dari yang barusan dibuka
+
+def test_what_was_just_opened_can_be_kept_as_a_routine(office, monkeypatch):
+    monkeypatch.setattr(desktop.win, "windows", lambda: [Window(1, "Keuangan", 8, folder=True)])
+    monkeypatch.setattr(desktop.win, "processes", lambda: {8: r"c:\windows\explorer.exe"})
+    e = engine(office, Guess("tanya", confidence=UNSURE))
+    e.brain = planned(("buka_app", "Microsoft Excel"), ("buka_folder", "keuangan"))
+    e.command("tolong buka excel dan folder keuangan")
+    asked = e.command("bagaimana cara menyimpan rangkaian perintah tadi sebagai satu rutinitas 'Rekap Bulanan' agar bisa saya jalankan sekaligus?")
+    assert asked["confirm"] and asked["details"] == ["Microsoft Excel", "Keuangan"]
+    e.choose(asked["confirm"]["token"])
+    again = e.command("rekap bulanan")
+    assert "Microsoft Excel sudah terbuka" in again["message"] and "Keuangan" in again["message"]
+
+
+def test_a_folder_can_be_taught_by_name(office):
+    e = engine(office, Guess("tanya", confidence=UNSURE))
+    asked = e.command("kalau aku mau rekap, buka excel sama folder keuangan")
+    assert asked["details"] == ["Microsoft Excel", "Keuangan"]
+
+
+def test_how_to_teach_is_explained_with_apps_that_exist(office):
+    reply = engine(office, Guess("tanya", confidence=UNSURE)).command("jelaskan dong cara bikin rutinitas gimana")
+    assert "kalau mulai kerja, buka Google Chrome sama Microsoft Word" in reply["message"]
+
+
+def test_first_event_is_recorded_when_there_is_nothing_to_schedule(office):
+    e = engine(office, Guess("susun_jadwal", confidence=UNSURE))
+    e.brain = planned(("tambah_tugas", "riset keywords", "besok jam 9 pagi sampe jam 12 siang"))
+    e.command("coba bantu gw bikin jadwal buat besok deh. jam 9 pagi gw mau lanjut kerjain riset keywords, sampe jam 12 siang. bisa gak?")
+    [task] = office.memory.tasks()
+    assert task["title"] == "riset keywords" and task["lasts"] == 180
+
+
+def test_schedule_request_without_tasks_still_asks_for_them(office):
+    e = engine(office, Guess("susun_jadwal", confidence=SURE))
+    assert "Belum ada tugas" in e.command("jadwalin semua tugasku mulai jam 7 malam")["message"]
+
+
+def test_the_ai_the_user_named_is_used(office):
+    office.catalog.situs = [Entry("chatgpt", "Chatgpt")]
+    found = settle(Guess("serahkan_ke_claude", "bantu ngerjain", source="otak"), "bantu ngerjainnya pake chatgpt ya", Scene(), office.catalog, NOW)
+    assert (found.action, found.items[0].id) == ("buka_situs", "chatgpt")
+
+
+def test_the_same_game_as_app_and_game_is_not_asked(office):
+    office.catalog.app.append(Entry("valorant", "Valorant"))
+    office.catalog.game = [Entry("9", "Valorant")]
+    found = settle(Guess("buka_app", "Valorant", source="otak"), "buka valorant dong", Scene(), office.catalog, NOW)
+    assert isinstance(found, Command) and found.items == (Item("game", "9", "Valorant"),)
+
+
+def test_an_unfamiliar_noun_elsewhere_in_the_message_is_not_a_missing_app(office):
+    text = "Mohon maaf, bantu buka Google Chrome juga. Selain itu, jelaskan langkah agar perintah membuka Word dan folder tadi tersimpan."
+    found = settle(Guess("buka_app", "Google Chrome", source="otak"), text, Scene(), office.catalog, NOW)
+    assert isinstance(found, Command) and found.items[0].id == "chrome"
+
+

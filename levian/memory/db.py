@@ -11,6 +11,7 @@ from typing import Any
 
 from levian.config import RETENTION_DAYS
 from levian.privacy.red import scrub
+from levian.router.timeparse import following
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS tasks(id INTEGER PRIMARY KEY, title TEXT NOT NULL, course TEXT NOT NULL DEFAULT '', due TEXT NOT NULL, done_at TEXT, created TEXT NOT NULL);
@@ -51,6 +52,8 @@ class Memory:
         for column in ("minutes", "lasts"):  # kolom yang belum ada di data dari versi lama
             if column not in have:
                 self._db.execute(f"ALTER TABLE tasks ADD COLUMN {column} INTEGER NOT NULL DEFAULT 0")
+        if "every" not in {r["name"] for r in self._db.execute("PRAGMA table_info(cards)")}:
+            self._db.execute("ALTER TABLE cards ADD COLUMN every TEXT NOT NULL DEFAULT ''")
         self.prune()
 
     def _run(self, sql: str, *values: Any) -> list[dict[str, Any]]:
@@ -117,9 +120,9 @@ class Memory:
         self._run("DELETE FROM conditions")
 
     # Kartu dan pengingat
-    def add_card(self, at: datetime, title: str, body: str = "", urgent: bool = True, source: str | None = None) -> int:
+    def add_card(self, at: datetime, title: str, body: str = "", urgent: bool = True, source: str | None = None, every: str = "") -> int:
         """`source` yang sama tidak dibuat dua kali, jadi peringatan tenggat tidak berulang."""
-        return self._insert("INSERT OR IGNORE INTO cards(at,title,body,urgent,source) VALUES(?,?,?,?,?)", at.isoformat(timespec="seconds"), scrub(title), scrub(body), int(urgent), source)
+        return self._insert("INSERT OR IGNORE INTO cards(at,title,body,urgent,source,every) VALUES(?,?,?,?,?,?)", at.isoformat(timespec="seconds"), scrub(title), scrub(body), int(urgent), source, every)
 
     def due_cards(self, now: datetime) -> list[dict[str, Any]]:
         return self._run("SELECT * FROM cards WHERE state='menunggu' AND at<=? ORDER BY urgent DESC, at", now.isoformat(timespec="seconds"))
@@ -132,8 +135,19 @@ class Memory:
     def card(self, card_id: int) -> dict[str, Any] | None:
         return next(iter(self._run("SELECT * FROM cards WHERE id=?", card_id)), None)
 
-    def close_card(self, card_id: int) -> None:
+    def close_card(self, card_id: int, now: datetime | None = None) -> None:
+        """Pengingat yang berulang langsung menunggu giliran berikutnya."""
+        card = self.card(card_id)
         self._run("UPDATE cards SET state='selesai' WHERE id=?", card_id)
+        if card and card["every"] and card["state"] == "menunggu":
+            self.add_card(following(card["every"], datetime.fromisoformat(card["at"]), now or datetime.now()), card["title"], card["body"], bool(card["urgent"]), every=card["every"])
+
+    def reminders(self, now: datetime) -> list[dict[str, Any]]:
+        """Pengingat yang diminta user dan belum muncul."""
+        return self._run("SELECT * FROM cards WHERE state='menunggu' AND source IS NULL AND (at>? OR every!='') ORDER BY at", now.isoformat(timespec="seconds"))
+
+    def cancel_card(self, card_id: int) -> None:
+        self._run("UPDATE cards SET state='batal' WHERE id=?", card_id)
 
     # Riwayat
     def log(self, text: str, action: str, status: str, source: str, ms: int) -> int:

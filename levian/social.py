@@ -13,6 +13,25 @@ _ACK = re.compile(r"(?:oke?|okay|sip+|mantap+|nice|good|bagus|keren|siap)(?:\s+(
 _HELP = re.compile(r"(?:(?:kamu|lu|lo|elu|levian)\s+)?(?:tuh\s+|itu\s+)?(?:bisa|bs)\s+(?:ngapain|apa)(?:\s+(?:aja|saja|sih|emang))*[\s!.?]*|help|bantuan|cara (?:pakai|pake)(?:nya)?(?:\s+gimana)?[\s!.?]*|(?:gimana )cara (?:pakai|pake)(?:nya)?[\s!.?]*", re.I)
 _CLOSE_CARD = re.compile(r"(?:tolong\s+)?(?:tutup|matiin|hilangkan|ilangin)\s+(?:kartu|pengingat|notif(?:ikasi)?)(?:nya)?(?:\s+(?:itu|dong|ya))*[\s!.]*", re.I)
 _THANKS = re.compile(r"(?:(?:oke?|sip|wah|mantap)[\s,]+)?(?:makasih|makasi|terima ?kasih|thanks|thank you|thx|tq|suwun|nuhun)(?:\s+(?:ya+|yak|banyak|banget|bgt|bro))*[\s!.?]*", re.I)
+_ABLE = re.compile(r"\b(?:bisa|bs)\s+(?:bantu(?:in|an)?|ngapain|ngelakuin|lakuin|apa(?:an)?)(?:\s+(?:gue|gw|gua|aku|saya|apa|apaan|ngapain))*\s+(?:aja|saja)\b", re.I)
+_FORMAL = [(re.compile(rf"\b{a}(?=(?:kan)?\b)", re.I), b) for a, b in {
+    "membuka": "buka", "menutup": "tutup", "mencari": "cari", "mengingat": "ingat", "mencatat": "catat", "menjadwal": "jadwal", "menjalan": "jalan", "menyala": "nyala", "memutar": "putar", "memati": "mati",
+    "mengecek": "cek", "mengunci": "kunci", "menampil": "tampil", "memain": "main", "menambah": "tambah", "menyusun": "susun", "mengatur": "atur", "menghapus": "hapus", "menyimpan": "simpan",
+    "mengecil": "kecil", "merapi": "rapi", "memasang": "pasang", "membatal": "batal"}.items()]
+_ASKING = re.compile(r"\b(?:tolong|mohon|bantu\w*|bisa(?:kah)?|dapat(?:kah)?|boleh(?:kah)?|minta|ingin|mau|untuk|silakan|coba|perlu)\b(?:(?!\bcara|[.!?\n]).){0,60}$", re.I)
+
+
+def plainly(text: str) -> str:
+    """"Apakah Anda bisa membukakan Excel" menjadi "... bukakan Excel". Bentuk baku hanya diubah bila ia permintaan, bukan cerita."""
+    for formal, plain in _FORMAL:
+        text = formal.sub(lambda m: plain if _ASKING.search(text[:m.start()]) else m[0], text)  # noqa: B023
+    return text
+
+
+def asks_abilities(text: str) -> bool:
+    return bool(_ABLE.search(text))
+
+
 ABILITIES = (
     "Beberapa hal sekaligus: \"tutup yang lain, sisain chrome, terus buka folder skripsi di vscode\"",
     "App dan jendela: \"buka spotify sama discord\", \"app apa aja yang jalan?\", \"kecilin semua\"",

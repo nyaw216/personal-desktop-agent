@@ -165,10 +165,10 @@ def search_web(ctx: Context, cmd: Command) -> Outcome:
     text = " ".join(cmd.text.split())[:200]
     if kinds := red.find(text):
         raise ActionError(f"Kalimatnya memuat {names(kinds)}, jadi tidak kukirim ke Google.")
-    app = launch.browser(ctx)
+    app, note = launch.chosen_browser(ctx, cmd)
     before = {w.handle: w.title for w in win.windows()}
     launch._spawn(app.exe, f"https://www.google.com/search?q={quote_plus(text)}")
-    return Outcome(f"Hasil pencarian \"{text}\" sudah kubuka di {app.name.removeprefix('Google ')}.", proof=(app, before), failed="Browsernya sudah kuminta membuka pencarian, tapi jendelanya belum berubah.")
+    return Outcome(f"Hasil pencarian \"{text}\" sudah kubuka di {app.name.removeprefix('Google ')}.{note}", proof=(app, before), failed="Browsernya sudah kuminta membuka pencarian, tapi jendelanya belum berubah.")
 
 
 def find_song(ctx: Context, cmd: Command) -> Outcome:

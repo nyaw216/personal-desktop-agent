@@ -8,15 +8,18 @@ import shutil
 import subprocess
 import time
 import uuid
+from dataclasses import replace
 from datetime import datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 from levian import planner
 from levian.actions import launch
 from levian.actions.base import ActionError, Context, Outcome, Preview, names, place, register, with_message
 from levian.contracts import Command, Item
-from levian.router.resolve import PENGISI
 from levian.privacy import red
+from levian.router import timeparse
+from levian.router.resolve import PENGISI
 from levian.sources import laptop, study, win
 
 _DAYS = ("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu")
@@ -44,10 +47,30 @@ def _wait_title(words: list[str], seconds: float = 10) -> list[str]:
         time.sleep(0.3)
 
 
-def _open_file(path: Path) -> None:
-    if path.suffix.lower() not in study.OPENABLE or not path.is_file():
-        raise ActionError("Jenis file itu tidak kubuka.")
-    os.startfile(path)
+def _open_file(ctx: Context, path: Path, using: Item | None = None) -> str:
+    """Catatan untuk user bila dibuka dengan cara lain. Kode selalu ditampilkan di editor, tidak pernah dijalankan."""
+    suffix = path.suffix.lower()
+    if suffix not in study.SEEN or not path.is_file():
+        raise ActionError(f"Jenis file {suffix or 'itu'} tidak kubuka, karena bisa menjalankan sesuatu. Buka sendiri dari foldernya, ya.")
+    if suffix in (".html", ".htm") and study.spot("Downloads") in path.parents:
+        raise ActionError(f"{path.name} itu halaman web dari Downloads. Bisa saja menyamar jadi halaman login, jadi tidak kubuka. Kalau kamu yakin, buka sendiri dari foldernya.")
+    app = ctx.apps.get(using.id) if using else None
+    note = f" {using.label} tidak bisa kupakai untuk itu, jadi kubuka dengan app bawaannya." if using and not (app and app.exe) else ""
+    if not (app and app.exe) and suffix in study.CODE:
+        app = launch._editor(ctx)
+        if not (app and app.exe):
+            launch._spawn(str(Path(os.environ["SYSTEMROOT"]) / "System32/notepad.exe"), str(path))
+            return note
+    if app and app.exe:
+        launch._spawn(app.exe, str(path))
+        return note
+    try:
+        os.startfile(path)
+    except OSError as error:
+        if getattr(error, "winerror", 0) == 1155:
+            raise ActionError(f"Windows belum punya app untuk membuka {suffix}. Coba sebut appnya, misalnya \"buka {path.name} pake ...\".") from error
+        raise
+    return note
 
 
 def open_work(ctx: Context, cmd: Command) -> Outcome:
@@ -69,7 +92,7 @@ def open_work(ctx: Context, cmd: Command) -> Outcome:
     os.startfile(folder)
     for path in (note, material):
         if path:
-            _open_file(path)
+            _open_file(ctx, path)
     details = [f"Folder: {folder.name}"] + [f"{label}: {p.name}" for label, p in (("Catatan", note), ("Materi", material)) if p]
     details += [f"Tugas: {t['title']}, {when(datetime.fromisoformat(t['due']), ctx.now())}" for t in ctx.memory.tasks() if t["course"] == item.id][:2]
     return Outcome(f"{item.label} siap dilanjutkan.", tuple(details), proof=[folder.name, *(p.stem for p in (note, material) if p)])
@@ -88,7 +111,7 @@ def check_titles(ctx: Context, cmd: Command, outcome: Outcome) -> Outcome | None
 
 def _files(ctx: Context) -> list[study.File]:
     roots = [*ctx.courses.values(), *(study.spot(n) for n in ("Downloads", "Desktop", "Documents"))]
-    return list({f.path: f for root in roots for f in study.scan(root) if f.suffix in study.OPENABLE}.values())
+    return list({f.path: f for root in roots for f in study.scan(root) if f.suffix in study.SEEN}.values())
 
 
 _KINDS = ((r"pdf", (".pdf",)), (r"pptx?|slides?|powerpoint", (".ppt", ".pptx")), (r"docx?|word", (".doc", ".docx")), (r"xlsx?|excel|spreadsheet", (".xls", ".xlsx")))
@@ -105,7 +128,7 @@ def _look(ctx: Context, text: str) -> tuple[list[study.File], str, Path | None, 
         return study.search(text, files), text, None, []
     mine = [f for f in files if root in f.path.parents or place(ctx, f.path.stem)[0] == root]
     if root not in ctx.courses.values():
-        mine += [f for f in study.scan(root) if f.suffix in study.OPENABLE]
+        mine += [f for f in study.scan(root) if f.suffix in study.SEEN]
     kinds = [s for pattern, suffixes in _KINDS if re.search(rf"\b(?:{pattern})\b", rest, re.I) for s in suffixes]
     typed = [f for f in mine if f.suffix in kinds] if kinds else mine
     exact = study.search(rest, typed) if rest else []
@@ -142,6 +165,15 @@ def check_found(ctx: Context, cmd: Command, outcome: Outcome) -> Outcome | None:
     return outcome if all(f.path.exists() for f in outcome.proof or ()) else None
 
 
+def _sealed(text: str) -> str:
+    """File yang ada tetapi jenisnya sengaja tidak dibuka. Lebih jujur daripada "tidak ada"."""
+    if not re.search(r"\.\w{1,6}$", text.strip()):
+        return ""
+    name = Path(text.strip()).name.lower()
+    path = next((f.path for n in ("Downloads", "Desktop", "Documents") for f in study.scan(study.spot(n)) if f.path.name.lower() == name), None)
+    return f"{path.name} ada di {path.parent.name}, tapi jenis {path.suffix} tidak kubuka karena bisa menjalankan sesuatu. Buka sendiri dari foldernya, ya." if path else ""
+
+
 def open_file(ctx: Context, cmd: Command) -> Outcome:
     files = _files(ctx)
     exact = [f for f in files if str(f.path) == cmd.text]
@@ -149,16 +181,25 @@ def open_file(ctx: Context, cmd: Command) -> Outcome:
     if root and (not found or not study.named(rest, found[0])):
         return _instead(ctx, root, inside, rest)
     if not found:
-        raise ActionError(f"Tidak ada file yang cocok dengan \"{cmd.text}\".")
+        raise ActionError(_sealed(cmd.text) or f"Tidak ada file yang cocok dengan \"{cmd.text}\" di Documents, Desktop, atau Downloads.")
     path = found[0].path
-    _open_file(path)
+    note = _open_file(ctx, path, cmd.using)
     others = () if exact else tuple((f.path.name, Command("buka_file", text=str(f.path), source="klik")) for f in found[1:3])
-    return Outcome(f"{path.name} sudah kubuka.", options=others, proof=[path.stem], failed=f"Windows sudah kuminta membuka {path.name}, tapi jendelanya belum terlihat.")
+    return Outcome(f"{path.name} sudah kubuka.{note}", options=others, proof=[path.stem], failed=f"Windows sudah kuminta membuka {path.name}, tapi jendelanya belum terlihat.")
 
 
 # Tugas dan pengingat
 
 def list_tasks(ctx: Context, cmd: Command) -> Outcome:
+    reminders = [] if cmd.items else ctx.memory.reminders(ctx.now())
+    told = tuple(reminder_row(ctx, c) for c in reminders[:6])
+    if cmd.text == "pengingat":
+        return Outcome(f"{len(reminders)} pengingat menunggu." if reminders else "Belum ada pengingat. Minta saja, misalnya \"ingetin minum obat tiap hari jam 8\".", tuple(t.removeprefix("Pengingat ") for t in told))
+    found = _list_tasks(ctx, cmd)
+    return replace(found, details=(*found.details, *told)) if told and not cmd.when else found
+
+
+def _list_tasks(ctx: Context, cmd: Command) -> Outcome:
     now, rows = ctx.now(), ctx.memory.tasks()
     if cmd.items:
         rows = [t for t in rows if t["course"] == cmd.items[0].id]
@@ -168,7 +209,7 @@ def list_tasks(ctx: Context, cmd: Command) -> Outcome:
     if not rows and every:  # "tidak ada" harus jelas tidak ada yang mana
         return Outcome(f"Sampai {when(cmd.when.replace(hour=23, minute=59), now)} tidak ada tugas{scope} yang jatuh tempo. Yang paling dekat ini.", tuple(f"{t['title']}: {when(datetime.fromisoformat(t['due']), now)}" for t in every[:3]))
     if not rows:
-        return Outcome(f"Tidak ada tugas{scope} yang tercatat. Kasih tahu aku kalau ada, misalnya \"tubes dikumpul Jumat jam 23.59\".")
+        return Outcome(f"Tidak ada tugas{scope} yang tercatat. Kasih tahu aku kalau ada, misalnya \"laporan dikumpul Jumat jam 23.59\".")
     late = [t for t in rows if datetime.fromisoformat(t["due"]) < now]
     soon = [t for t in rows if t not in late and datetime.fromisoformat(t["due"]) - now <= timedelta(days=3)]
     if cmd.when:  # saringannya disebut, supaya user tahu masih ada yang di luar itu
@@ -193,7 +234,7 @@ def _course_in(ctx: Context, text: str) -> Item | None:
 
 def add_task(ctx: Context, cmd: Command) -> Outcome:
     if cmd.when is None or not cmd.text.strip():
-        raise ActionError("Tugas apa dan kapan tenggatnya? Misalnya \"tubes NLP dikumpul Jumat jam 23.59\".")
+        raise ActionError("Tugas apa dan kapan tenggatnya? Misalnya \"laporan dikumpul Jumat jam 23.59\".")
     if cmd.when < ctx.now():
         raise ActionError(f"Tenggat itu sudah lewat ({when(cmd.when, ctx.now())}). Coba tulis tanggalnya lebih lengkap.")
     course = next((i for i in cmd.items if i.kind == "matkul"), None) or _course_in(ctx, cmd.text)
@@ -215,6 +256,12 @@ _DONE_WORDS = set("yang udah sudah dah kelar beres selesai done rampung dikumpul
 
 
 def finish(ctx: Context, cmd: Command) -> Outcome:
+    if cmd.where == "pengingat":
+        card = ctx.memory.card(int(cmd.text)) if cmd.text.isdigit() else None
+        if not card or card["state"] != "menunggu":
+            raise ActionError("Pengingat itu sudah tidak ada.")
+        ctx.memory.cancel_card(card["id"])
+        return Outcome(f"Pengingat {card['title']} kubatalkan.")
     rows, drop = ctx.memory.tasks(), cmd.where == "coret"
     ask = "Yang mana yang mau dicoret?" if drop else "Yang mana yang sudah selesai?"
     pick = lambda some: tuple((f"{t['title']}, {when(datetime.fromisoformat(t['due']), ctx.now())}", Command("tandai_selesai", text=str(t["id"]), source="klik", where=cmd.where)) for t in some[:4])  # noqa: E731
@@ -244,8 +291,22 @@ def remind(ctx: Context, cmd: Command) -> Outcome:
     if cmd.when <= ctx.now():
         raise ActionError("Waktu itu sudah lewat. Coba sebut jamnya lagi.")
     text = cmd.text.strip() or "Pengingat"
-    card = ctx.memory.add_card(cmd.when, text[:1].upper() + text[1:], f"Kamu minta diingatkan {cmd.when:%H.%M}.", urgent=True)
+    card = ctx.memory.add_card(cmd.when, text[:1].upper() + text[1:], f"Kamu minta diingatkan {how_often(cmd.every, cmd.when)}.", urgent=True, every=cmd.every)
+    if cmd.every:
+        return Outcome(f"Oke, kuingatkan {how_often(cmd.every, cmd.when)}: {text}. Yang pertama {when(cmd.when, ctx.now())}. Untuk berhenti, bilang \"batalin pengingat {text[:30].lower()}\".", proof=card)
     return Outcome(f"Oke, kuingatkan {when(cmd.when, ctx.now())}: {text}.", proof=card)
+
+
+REMIND = re.compile(r"\b(?:ku|di)?ing[ae]t(?:in|kan)\b|\bremind\w*\b|\b(?:pengingat|alarm)\w*\b", re.I)
+
+
+def how_often(rule: str, at: datetime) -> str:
+    return f"{timeparse.spoken(rule)}{'' if rule[0] == 'm' else f' jam {at:%H.%M}'}" if rule else f"{at:%H.%M}"
+
+
+def reminder_row(ctx: Context, card: dict[str, Any]) -> str:
+    at = datetime.fromisoformat(card["at"])
+    return f"Pengingat {card['title']}: {how_often(card['every'], at) if card['every'] else when(at, ctx.now())}"
 
 
 def check_remind(ctx: Context, cmd: Command, outcome: Outcome) -> Outcome | None:

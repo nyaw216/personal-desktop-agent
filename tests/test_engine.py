@@ -179,11 +179,28 @@ def test_downloads_cannot_move_files_from_elsewhere(ctx, tmp_path):
 
 
 def test_only_documents_can_be_opened(ctx, nothing_real):
-    for name in ("jahat.exe", "jahat.lnk", "jahat.bat", "jahat.html", "jahat.js"):
+    for name in ("jahat.exe", "jahat.lnk", "jahat.vbs", "jahat.hta", "jahat.url", "jahat.scr", "jahat.msi", "jahat.reg", "jahat.jar"):
         path = ctx.courses["NLP"] / name
         path.write_text("x", encoding="utf-8")
         with pytest.raises(work.ActionError):
-            work._open_file(path)
+            work._open_file(ctx, path)
+    assert nothing_real == []
+
+
+def test_code_is_shown_in_an_editor_and_never_run(ctx, nothing_real, monkeypatch):
+    monkeypatch.setenv("SYSTEMROOT", r"C:\Windows")
+    for name in ("skrip.py", "skrip.js", "skrip.bat", "skrip.ps1"):
+        path = ctx.courses["NLP"] / name
+        path.write_text("x", encoding="utf-8")
+        work._open_file(ctx, path)
+        assert nothing_real.pop() == (r"C:\Windows\System32\notepad.exe", str(path))  # tanpa editor kode: Notepad, yang hanya menampilkan
+
+
+def test_a_web_page_from_downloads_is_not_opened(ctx, nothing_real, tmp_path):
+    path = tmp_path / "home/Downloads/masuk-bank.html"
+    path.write_text("x", encoding="utf-8")
+    with pytest.raises(work.ActionError):
+        work._open_file(ctx, path)
     assert nothing_real == []
 
 

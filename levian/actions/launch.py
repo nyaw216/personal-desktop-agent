@@ -258,6 +258,13 @@ def browser(ctx: Context) -> App:
     return found
 
 
+def chosen_browser(ctx: Context, cmd: Command) -> tuple[App, str]:
+    """(browser yang dipakai, catatan). Yang disebut user didahulukan."""
+    asked = cmd.using and ctx.apps.get(cmd.using.id)
+    app = asked if asked and asked.exe else browser(ctx)
+    return app, f" {cmd.using.label} tidak ada di laptop ini, jadi kupakai yang ini." if cmd.using and app is not asked else ""
+
+
 def site_url(ctx: Context, key: str) -> str:
     url = ctx.settings["sites"].get(key, "") or (f"https://{key}" if "." in key else "")  # alamat yang ditulis user
     if not url:
@@ -270,10 +277,10 @@ def site_url(ctx: Context, key: str) -> str:
 def open_sites(ctx: Context, cmd: Command) -> Outcome:
     keys = [i.id for i in cmd.items if i.kind == "situs"]
     urls = [site_url(ctx, k) for k in keys]
-    app = browser(ctx)
+    app, note = chosen_browser(ctx, cmd)
     before = {w.handle: w.title for w in win.windows()}
     _spawn(app.exe, *urls)
-    return Outcome(f"{names([i.label for i in cmd.items])} sudah kubuka di {app.name.removeprefix('Google ')}.", proof=(app, before))
+    return Outcome(f"{names([i.label for i in cmd.items])} sudah kubuka di {app.name.removeprefix('Google ')}.{note}", proof=(app, before))
 
 
 def check_sites(ctx: Context, cmd: Command, outcome: Outcome) -> Outcome | None:
@@ -385,7 +392,7 @@ def run_mode(ctx: Context, cmd: Command) -> Outcome:
         s = laptop.read(0.1)
         notes.append(f"Disk C sisa {s.disk_free_gb:.0f} GB, terpakai {s.disk_pct:.0f}%.")
     if recipe.get("slides"):
-        files = [f for folder in ctx.courses.values() for f in study.scan(folder) if f.suffix in study.SLIDES]
+        files = [f for folder in ctx.courses.values() or [study.spot(n) for n in ("Documents", "Desktop", "Downloads")] for f in study.scan(folder) if f.suffix in study.SLIDES]
         if files:
             newest = max(files, key=lambda f: f.modified)
             os.startfile(newest.path)

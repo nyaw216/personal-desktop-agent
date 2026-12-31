@@ -61,7 +61,7 @@ def groups(text: str) -> list[tuple[int, int]]:
     for awal, akhir, jenis, _ in find(text):
         macam = {"tgl": "tanggal", "bulan": "tanggal", "hari": "hari", "relatif": "hari", "jam": "jam", "periode": "periode"}.get(jenis, jenis)
         sela = text[hasil[-1][1]:awal] if hasil else ""
-        if hasil and _SAMBUNGAN.fullmatch(sela) and (macam not in hasil[-1][2] or macam == "jam" and _RENTANG.search(sela)):
+        if hasil and _SAMBUNGAN.fullmatch(sela) and not ("," in sela and "jam" in hasil[-1][2]) and (macam not in hasil[-1][2] or macam == "jam" and _RENTANG.search(sela)):
             hasil[-1][1] = akhir
             hasil[-1][2].add(macam)
         else:
@@ -69,10 +69,101 @@ def groups(text: str) -> list[tuple[int, int]]:
     return [(a, b) for a, b, _ in hasil]
 
 
+def moments(text: str) -> list[list[tuple[int, int]]]:
+    """Seperti `groups`, tetapi hari dan jam yang terpisah judul tetap satu saat: "besok rapat jam 10"."""
+    hasil: list[list[tuple[int, int]]] = []
+    berjam: list[bool] = []
+    for awal, akhir in groups(text):
+        jenis = {j for a, b, j, _ in find(text) if awal <= a and b <= akhir}
+        jam, hari = bool(jenis & {"jam", "periode"}), bool(jenis - {"jam", "periode"})
+        if hasil and len(hasil[-1]) == 1 and jam != hari and jam != berjam[-1]:
+            hasil[-1].append((awal, akhir))
+            continue
+        hasil.append([(awal, akhir)])
+        berjam.append(jam)
+    return hasil
+
+
 def has_clock(text: str) -> bool:
     """True bila user menyebut jam atau bagian hari, bukan hanya tanggalnya."""
     return any(j in ("jam", "periode") or (j == "lagi" and m[2].lower() in ("menit", "mnt", "jam"))
                for _, _, j, m in find(text))
+
+
+_TIAP = r"(?:setiap|tiap(?:\s*[- ]?\s*tiap)?|tiap2|saban|every)"
+_H = "(?:%s)" % "|".join(HARI)
+_ULANG = [(k, re.compile(p, re.I)) for k, p in [
+    ("jeda", rf"\b{_TIAP}\s+(?:(\d{{1,3}})\s*|({'|'.join(_ANGKA)})\s*)?(menit|mnt|jam)\b(?!\s*(?:setengah\s+)?\d)"),
+    ("tanggal", rf"\b{_TIAP}\s+(?:bulan\s+)?(?:di\s+)?(?:tanggal|tgl)\s*(\d{{1,2}})\b(?:\s+{_TIAP}\s+bulan\b)?|\b(?:tanggal|tgl)\s*(\d{{1,2}})\s+{_TIAP}\s+bulan\b"),
+    ("kerja", rf"\b(?:{_TIAP}\s+)?(?:hari\s+kerja|weekdays?)\b"),
+    ("libur", rf"\b{_TIAP}\s+(?:akhir\s+pekan|weekend)\b"),
+    ("hari", rf"\b{_TIAP}\s+(?:hari\s+)?{_H}(?:(?:\s*(?:,|&|/|-|–)\s*|\s+)(?:(?:dan|sama|and|sampai|sampe|smp|hingga)\s+)?(?:hari\s+)?{_H})*\b"),
+    ("semua", rf"\b{_TIAP}\s+(?:hari|day)\b|\b{_TIAP}\s+(?=(?:jam|pukul|pkl)\s*(?:setengah\s+)?\d|{_P}\b)"),
+]]
+
+
+def repeats(text: str) -> tuple[int, int, str] | None:
+    """(awal, akhir, aturan) dari "tiap senin", "setiap hari kerja", "tiap 2 jam". Aturan: "d" dan nomor harinya, "t" dan tanggalnya, atau "m" dan jumlah menitnya."""
+    for jenis, pola in _ULANG:
+        if not (m := pola.search(text)):
+            continue
+        if jenis == "jeda":
+            banyak = int(m[1]) if m[1] else _ANGKA.get((m[2] or "").lower(), 1)
+            menit = int(banyak * (60 if m[3].lower() == "jam" else 1))
+            return (*m.span(), f"m{menit}") if menit >= 5 else None
+        if jenis == "tanggal":
+            tanggal = int(m[1] or m[2])
+            return (*m.span(), f"t{tanggal}") if 1 <= tanggal <= 31 else None
+        if jenis == "hari":
+            nama = [(h.start(), h.end(), HARI[h[0].lower()]) for h in re.finditer(rf"\b{_H}\b", m[0], re.I)]
+            hari = {nama[0][2]}
+            for (_, habis, a), (mulai, _, b) in zip(nama, nama[1:]):
+                hari |= {(a + i) % 7 for i in range((b - a) % 7 + 1)} if _RENTANG.search(m[0][habis:mulai]) else {b}
+            return (*m.span(), "d" + "".join(map(str, sorted(hari))))
+        return (*m.span(), {"kerja": "d01234", "libur": "d56", "semua": "d0123456"}[jenis])
+    return None
+
+
+def following(rule: str, clock: datetime, now: datetime) -> datetime:
+    """Giliran berikutnya sesudah `now`. Jamnya dari `clock`."""
+    if rule[0] == "m":
+        return now.replace(microsecond=0) + timedelta(minutes=int(rule[1:]))
+    for maju in range(63):
+        t = datetime.combine(now.date() + timedelta(days=maju), clock.time())
+        akhir_bulan = (t.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
+        cocok = str(t.weekday()) in rule[1:] if rule[0] == "d" else t.day == min(int(rule[1:]), akhir_bulan.day)
+        if cocok and t > now:
+            return t
+    raise ValueError(rule)
+
+
+def every(text: str, now: datetime) -> tuple[str, datetime, str] | None:
+    """(aturan, giliran pertama, kalimat tanpa pengulangannya). Tanpa jam: jam 8 pagi."""
+    if not (kena := repeats(text)):
+        return None
+    awal, akhir, aturan = kena
+    jam = [text[a:b] for a, b, jenis, _ in find(text) if jenis in ("jam", "periode")]
+    pagi = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    pukul = parse(" ".join(jam), pagi) if jam else None
+    if pukul and 1 <= pukul.hour <= 4 and not re.search(rf"\b0\d|{_P}", " ".join(jam), re.I):
+        pukul += timedelta(hours=12)  # "tiap senin jam 1" berarti siang
+    return aturan, following(aturan, pukul or pagi.replace(hour=8), now), f"{text[:awal]} {text[akhir:]}"
+
+
+_NAMA_HARI = "Senin Selasa Rabu Kamis Jumat Sabtu Minggu".split()
+
+
+def spoken(rule: str) -> str:
+    isi = rule[1:]
+    if rule[0] == "m":
+        jam, menit = divmod(int(isi), 60)
+        return "setiap " + (f"{jam if jam > 1 else ''} jam".strip() if jam and not menit else f"{int(isi)} menit")
+    if rule[0] == "t":
+        return f"setiap tanggal {isi}"
+    if isi in (tetap := {"0123456": "setiap hari", "01234": "setiap hari kerja", "56": "setiap akhir pekan"}):
+        return tetap[isi]
+    nama = [_NAMA_HARI[int(c)] for c in isi]
+    return "setiap " + (f"{', '.join(nama[:-1])} dan {nama[-1]}" if len(nama) > 1 else nama[0])
 
 
 def parse(text: str, now: datetime) -> datetime | None:
@@ -86,6 +177,7 @@ def _parse(text: str, now: datetime, lewat: bool) -> datetime | None:
     hari = jam = None
     menit = 0
     periode = None
+    tepat = False  # "08.00" ditulis dengan nol di depan: jam 8 pagi, bukan malam
     potongan = find(text)
     pasti = any(j in ("tgl", "bulan") for _, _, j, _ in potongan)  # "jumat 15 januari": tanggalnya yang dipakai
     for _, _, jenis, m in potongan:
@@ -100,7 +192,7 @@ def _parse(text: str, now: datetime, lewat: bool) -> datetime | None:
                 return now + timedelta(hours=n)
             hari = now.date() + timedelta(days=int(n * {"minggu": 7, "bulan": 30}.get(satuan, 1)))
         elif jenis == "jam" and jam is None:
-            jam, menit = int(m[2]), int(m[3] or 0)
+            jam, menit, tepat = int(m[2]), int(m[3] or 0), len(m[2]) == 2 and m[2][0] == "0"
             if m[1]:  # "setengah 9" = 8.30
                 jam, menit = (jam - 1) or 12, 30
             periode = (m[4] or "").lower() or periode
@@ -144,6 +236,8 @@ def _parse(text: str, now: datetime, lewat: bool) -> datetime | None:
             jam += 12
         elif periode in ("sore", "malam", "malem", "mlm", "ashar", "asar", "maghrib", "magrib", "isya") and jam < 12:
             jam += 12
+        dt = dasar.replace(hour=jam, minute=menit)
+    elif tepat:
         dt = dasar.replace(hour=jam, minute=menit)
     else:
         if hari is None or hari == now.date():

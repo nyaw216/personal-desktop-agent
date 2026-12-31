@@ -14,6 +14,8 @@ from levian.actions import agenda
 from levian.actions.base import Context
 from levian.contracts import Command
 from levian.router import timeparse
+from levian.router.resolve import PENGISI
+from levian.sources import study
 from levian.talk import Talk
 
 _PLAN_WORD = r"(?:jadwal|agenda|timeline|time ?table|rencana|planning|plan)"
@@ -33,6 +35,11 @@ _ALL = re.compile(r"\b(?:semua(?:nya)?|tugas(?:ku|nya)?|agenda(?:ku|nya)?|belaja
 _FRESH = re.compile(r"\b(?:dari (?:nol|awal)|ulang semua(?:nya)?|reset)\b", re.I)
 _NOT_DONE = re.compile(r"\b(?:belum|belom|blm|gak?|nggak|tidak)\s+(?:sempat |sempet |jadi |ke|ku|aku |di)*(?:kerja(?:in|kan)?|sentuh|mulai|garap|belajar)\w*\b|\b(?:skip|kelewat|terlewat|bolong)\b", re.I)
 _OTHER = re.compile(r"\b(?:buka|tutup|cari|main|cek|putar|puter|matiin|kunci)(?:in|kan)?\b|\?\s*$", re.I)
+
+
+_NO_NAME = set("semua semuanya agenda agendaku kegiatan kegiatanku aktivitas kerjaan kerjaanku tugasku tugasnya jadwal mulai sampai sampe hari buat bantu bantuannya coba bisa gak nggak bikin oke deh saya anda kamu levian selamat malam pagi "
+               "siang sore mohon tolong terima kasih makasih halo hai yaudah belajar ngerjain kerjain ngerjainnya mengerjakan pengerjaan besok lusa apakah melakukannya sekarang nanti ulang lagi lanjut".split())
+"""Kata di sekitar permintaan jadwal yang bukan nama acaranya."""
 
 
 class Scheduling:
@@ -74,7 +81,7 @@ class Scheduling:
             return self._start(Command("susun_jadwal", text=agenda.said_after(draft[1], text)), text)
         if one := self._asked_when(text):
             return self._start(one, text)
-        if self._asks_schedule(text) and not _ADDS.search(text) and not self._one_event(text) and not self._new_work(text):
+        if self._asks_schedule(text) and not _ADDS.search(text) and not self._one_event(text) and not self._new_work(text) and not self._first_event(text):
             return self._start(Command("susun_jadwal", text=agenda.said_after(Command("susun_jadwal"), text, fresh=bool(_FRESH.search(text)))), text)
         if _SHOW.search(text):
             day = timeparse.parse(text, now) if any(kind in ("relatif", "hari", "tgl", "bulan") for _, _, kind, _ in timeparse.find(text)) else now if re.search(r"\b(?:malam|malem|sore|siang|pagi) ini|\bsekarang|\b(?:abis|habis) ini", text, re.I) else None
@@ -107,7 +114,17 @@ class Scheduling:
 
     def _without_request(self, text: str) -> str:
         """Tugas baru dan permintaan menjadwalkan di satu pesan: otak cukup membaca tugasnya, jadwalnya diurus di sini."""
-        return f"catat {new}" if self._asks_schedule(text) and (new := self._new_work(text)) else text
+        if not self._asks_schedule(text):
+            return text
+        if new := self._new_work(text):
+            return f"catat {new}"
+        return f"catat acara {_ARRANGE.sub(' ', text)}" if self._first_event(text) else text
+
+    def _first_event(self, text: str) -> bool:
+        """"Bikin jadwal besok, jam 9 sampai 12 riset" padahal belum ada tugas: yang dimaksud satu acara, bukan membagi waktu."""
+        busy = [t for t in self.ctx.memory.tasks() if t["due"] > self.ctx.now().isoformat() and not planner.is_event(t["title"])]
+        spare = re.sub(r"\W+", " ", "".join(c if not any(a <= n < b for a, b, *_ in timeparse.find(text)) else " " for n, c in enumerate(_ARRANGE.sub(lambda m: " " * len(m[0]), text))))
+        return not busy and timeparse.has_clock(text) and bool(set(study.words(spare)) - PENGISI - _NO_NAME) and not self._new_work(text)
 
     def _asked_when(self, text: str) -> Command | None:
         """"Tubes sisop kukerjain kapan aja?" setelah jadwalnya ada."""

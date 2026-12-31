@@ -14,7 +14,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from levian import habits, routines
-from levian.actions import launch
+from levian.actions import desktop, launch
 from levian.actions.base import Choice, Context
 from levian.config import DEFAULTS
 from levian.contracts import Command, Item, Question
@@ -42,6 +42,15 @@ _NICKNAME = re.compile(r"^(?:(?:kalau|kalo|klo|tiap|setiap|jika)\s+)?(?:(?:aku|g
                        r"(?:=|maksud(?:nya|ku)?|artinya|berarti|alias|sama dengan|sebutan(?:ku)? buat|julukan(?:ku)? buat)\s+(?:(?:ya|itu|adalah|si|app|aplikasi)\s+)*[\"']?([\w .+:&-]{2,60}?)[\"']?(?:\s+(?:ya|yah|dong|deh))*[\s.!]*$", re.I)
 
 
+_KEEP_AS = re.compile(r"\b(?:me)?(?:nyimp[ae]n|simp[ae]n|ing[ae]t|rekam|jadi(?=in|kan)|save|remember)\w*\b(.*?)\b(?:sebagai|(?:men)?jadi(?!in|kan)|dengan\s+nama|bernama|namanya|as)\s+(?:(?:satu|sebuah|suatu|rutinitas|kegiatan|mode|perintah|paket|bernama|dengan\s+nama|namanya|saya|aku)\s+)*"
+                      r"[\"'“‘]?(\w[\w +-]{1,38}?)[\"'”’]?(?=\s*(?:$|[.,!?]|[\"'”’]|\b(?:agar|biar|supaya|ya|dong|tersebut|itu|tadi)\b))", re.I)
+"""Menyimpan yang barusan dibuka: "simpan yang tadi sebagai mulai kerja"."""
+_QUOTED = re.compile(r"[\"'“‘](\w[\w +-]{1,38}?)[\"'”’]")
+_JUST_NOW = re.compile(r"\b(?:ini|itu|tadi|barusan|tersebut|rangkaian|urutan|semua(?:nya)?|perintah)\b", re.I)
+_HOW_TO_TEACH = re.compile(r"\b(?:cara(?:nya)?|gimana|bagaimana|langkah|(?:pen)?jelas(?:an|kan|in)\w*|ajar(?:i|in|kan)\s+(?:aku|saya|gw|gue))\b.*(?:\brutinitas|\bkegiatan|\bshortcut|\bpintasan|\bsatu\s+perintah|\bsekali\s+(?:perintah|ketik|bilang)|\bnga?jar(?:i|in)\b|\bmengajar(?:i|kan)?\b|\bajar(?:in|i)\s+(?:kamu|levian|lu|lo|anda)\b)", re.I)
+_JUST = 1800  # "yang tadi" paling lama setengah jam
+
+
 class Learning:
     ctx: Context
     router: Router
@@ -58,6 +67,8 @@ class Learning:
         """Kelompok app yang menunggu diberi nama."""
         self._lost: tuple[str, float] | None = None
         """Nama yang tadi tidak ditemukan. Bila user lalu menyebut nama aslinya, julukan itu bisa diingat."""
+        self._did: list[tuple[float, Item]] = []
+        """Yang baru saja dibuka lewat obrolan, supaya bisa disimpan sebagai satu rutinitas."""
 
     def _button(self, label: str, deed: Deed) -> dict[str, str]:
         with self._lock:
@@ -88,9 +99,11 @@ class Learning:
             return gone
         if less := self._less(text):
             return less
+        if kept := self._keep_as(text):
+            return kept
         if nick := self._nickname(text):
             return nick
-        if lesson := routines.read(text, self.ctx.catalog):
+        if lesson := routines.read(text, self.ctx.catalog, self._folder):
             return self._propose(lesson)
         if naming and naming[1] > now and (named := self._named(text, naming[0])):
             return named
@@ -99,6 +112,29 @@ class Learning:
         if row := next((r for r in memory.routines() if r["key"] == routines.phrase_key(text)), None):
             return self._run_routine(row["steps"])
         return None
+
+    def _folder(self, name: str) -> Item | None:
+        found = desktop.locate(self.ctx, Command("buka_folder", text=name))
+        return found.items[0] if isinstance(found, Command) else None
+
+    def _just_opened(self) -> tuple[Item, ...]:
+        return tuple(dict.fromkeys(i for at, i in self._did if at > time.monotonic() - _JUST))
+
+    def _keep_as(self, text: str) -> dict[str, Any] | None:
+        """"Simpan yang tadi sebagai mulai kerja", atau bertanya bagaimana caranya."""
+        m, how = _KEEP_AS.search(text), _HOW_TO_TEACH.search(text)
+        done = self._just_opened()
+        name = q[1] if (q := _QUOTED.search(text)) else m[2] if m else ""
+        name = re.sub(r"\s+(?:tersebut|itu|tadi|ya|dong)$", "", name.strip(), flags=re.I)
+        if done and name and (how or m and _JUST_NOW.search(m[1])) and routines.words(name):
+            also = tuple(i for i in routines.steps_in(text, self.ctx.catalog)[0] if i.kind in ("app", "situs"))
+            return self._propose(routines.Lesson(name, tuple(dict.fromkeys((*done, *also)))))
+        if not how:
+            return None
+        some = [i.label for i in done[:2]] or [a.name for n in ("Google Chrome", "Microsoft Edge", "Word", "Excel", "Spotify", "WhatsApp") for a in self.ctx.apps.values() if a.name.removeprefix("Microsoft ") == n.removeprefix("Microsoft ")][:2]
+        phrase = name if name and routines.words(name) else "mulai kerja"
+        now = f" Atau simpan yang barusan kubuka, bilang \"simpan yang tadi sebagai {phrase}\"." if done else ""
+        return self._reply("ngobrol", f"Tulis saja kegiatannya dan apa yang dibuka, misalnya \"kalau {phrase}, buka {' sama '.join(some) or 'chrome'}\". Kutunjukkan dulu yang kutangkap, kamu setujui sekali, dan sejak itu cukup bilang \"{phrase}\".{now}")
 
     def _built_in(self, phrase: str) -> Command | None:
         """Perintah yang sudah dipahami tanpa diajari, kalau ada."""
@@ -134,7 +170,7 @@ class Learning:
             if {"tutup", "tutupin", "close"} & set(lesson.unknown.lower().split()):
                 return self._reply("ditolak", "Rutinitas baru bisa membuka sesuatu, belum bisa menutup. Sebut yang dibuka saja.")
             missing = f"Aku belum nemu \"{lesson.unknown[:40]}\" di laptop ini." if lesson.unknown else "Yang harus dibuka apa saja?"
-            return self._reply("pilih", f"{missing} Sebut nama app, game, atau mata kuliahnya. Untuk situs, tulis alamatnya, misalnya netflix.com.")
+            return self._reply("pilih", f"{missing} Sebut nama app, game, atau foldernya. Untuk situs, tulis alamatnya, misalnya netflix.com.")
         if red.find(lesson.phrase):
             return self._reply("ditolak", "Kalimat itu memuat data pribadi, jadi tidak kusimpan. Coba nama yang lebih pendek.")
         return None
@@ -206,7 +242,7 @@ class Learning:
         phrase, _, command = learning
         if _OTHER_DEED.match(text) or text.endswith("?"):
             return None
-        items, unknown = routines.steps_in(text, self.ctx.catalog)
+        items, unknown = routines.steps_in(text, self.ctx.catalog, self._folder)
         if not items or unknown and len(unknown.split()) > 2:
             return None
         if unknown:  # satu nama meleset: user cukup menyebut ulang

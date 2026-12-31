@@ -116,6 +116,8 @@ class Command:
     using: Item | None = None
     lasts: int = 0
     """Lama acara dalam menit, bila disebut."""
+    every: str = ""
+    """Aturan pengulangan pengingat dari `timeparse.repeats`."""
 
 
 @dataclass(frozen=True)

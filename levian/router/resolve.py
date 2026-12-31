@@ -100,11 +100,15 @@ def _tepat(text: str, awal: int, akhir: int, isi: list) -> list:
     return persis if len(isi) > 1 and len(persis) == 1 else isi
 
 
+_BUKAN_NAMA = set("jelaskan jelasin terangin folder foldernya file filenya berkas berkasnya situs situsnya website web lalu kemudian terus trus lihat liat tampilkan tampilin bantu kasih cek cari catat ingetin ingatkan jadwalkan jadwalin simpan".split())
+"""Setelah "dan", kata ini memulai permintaan lain atau menyebut jenis benda, jadi bukan nama yang tidak ditemukan."""
+
+
 def _asing(text: str, hasil) -> str | None:
     """Nama tak dikenal yang disambung ke nama yang dikenal: "chrome sama photoshop", "buka photoshop dan chrome"."""
     tok = [t[0] for t in tokens(text)]
     kena = {k for k, (_, a, b) in enumerate(tokens(text)) for s, e, _ in hasil if a >= s and b <= e}
-    lewati = PENGISI | SAMBUNG
+    lewati = PENGISI | SAMBUNG | _BUKAN_NAMA
     for k, kata in enumerate(tok):
         if kata not in SAMBUNG:
             continue
@@ -116,6 +120,11 @@ def _asing(text: str, hasil) -> str | None:
         if k + 1 in kena and k >= 2 and tok[k - 2] in _KERJA and k - 1 not in kena and tok[k - 1] not in lewati:
             return tok[k - 1]
     return None
+
+
+def _kalimat(text: str, pool: list[tuple[str, Entry]]) -> str:
+    """Kalimat yang menyebut bendanya. Pesan panjang juga berisi cerita dan permintaan lain."""
+    return next((s for s in re.split(r"[.!?;\n]+(?=\s|$)", text) if match(s, pool)), text)
 
 
 def _pool(catalog: Catalog, *jenis: str) -> list[tuple[str, Entry]]:
@@ -142,11 +151,15 @@ def resolve(guess: Guess, text: str, catalog: Catalog, now: datetime) -> Command
         return Question("Menghapus belum bisa kulakukan.", refused=True)
     if action == "tandai_selesai" and _SETOR.search(text) and not re.search(r"\b(?:udah|udh|uda|dah|sudah|sdh|telah|tadi|barusan)\b", text, re.I):
         return Question("Mengumpulkan tugas harus kamu sendiri. Setelah terkumpul, bilang saja \"sudah kukumpul\" dan kutandai selesai.", refused=True)
-    if action in _BUKA and re.search(_LEWAT_BROWSER, text, re.I) and match(re.sub(_LEWAT_BROWSER, " ", text, flags=re.I), _pool(catalog, "situs")):
-        text = re.sub(_LEWAT_BROWSER, " ", text, flags=re.I)  # "gemini di browser": browsernya cara membuka, bukan app kedua
-        guess = replace(guess, target=re.sub(_LEWAT_BROWSER, " ", guess.target, flags=re.I))
+    lewat, pembuka = through(text, catalog)
+    if action not in _BUKA or lewat == text or not match(lewat, _pool(catalog, "situs")):
+        pembuka = None
+    else:  # "gemini di browser": browsernya cara membuka, bukan app kedua
+        text, guess = lewat, replace(guess, target=", ".join(p.strip() for p in through(guess.target, catalog)[0].split(",") if p.strip() and not _BROWSER.fullmatch(p.strip())))
     guess = _luruskan(guess, text, catalog)
     hasil = _isi(guess, guess.action, text, catalog, now)
+    if pembuka:
+        hasil = replace(hasil, using=pembuka) if isinstance(hasil, Command) and hasil.action == "buka_situs" else hasil
     if isinstance(hasil, Command) and hasil.action in _BUKA | {"tutup_app"}:
         hasil = _pastikan(hasil, text, catalog)
     if guess.source == "lokal" and guess.confidence < THRESHOLD and isinstance(hasil, Command):
@@ -158,7 +171,20 @@ _DOKUMEN = re.compile(r"\b(?:ppt|slide|pdf|file|dokumen|makalah|proposal|modul|m
 _PENUNJUK = re.compile(r"\b(?:kelompok|kemarin|kmrn|kemaren|bab|pertemuan|pert|minggu|tugas|terakhir|barusan)\b", re.I)
 _SETOR = re.compile(r"\b(?:submit(?:in|kan)|kumpul(?:in|kan)|upload(?:in|kan)|setor(?:in|kan)|serah(?:in|kan))\b", re.I)
 """Bentuk menyuruh. "sudah kukumpul" dan "dah disubmit" tidak termasuk."""
-_LEWAT_BROWSER = r"\b(?:di|lewat|pakai|pake|via)\s+(?:browser|chrome|edge|web)(?:\s+aja)?\b"
+_BROWSER = re.compile(r"(?:google\s+)?chrome|krom|(?:microsoft\s+)?edge|(?:mozilla\s+)?firefox|mozilla|brave|opera(?:\s+gx)?|vivaldi|browser|web", re.I)
+_LEWAT_BROWSER = re.compile(rf"\b(?:di|lewat|pakai|pake|pakek|via|dengan|in|on|using)\s+({_BROWSER.pattern})(?:nya)?(?:\s+(?:aja|saja))?\b", re.I)
+
+
+def through(text: str, catalog: Catalog) -> tuple[str, Item | None]:
+    """("buka youtube", Edge) dari "buka youtube di edge". Item tanpa id: browser itu tidak ada di laptop ini."""
+    kena = _LEWAT_BROWSER.search(text)
+    if not kena:
+        return text, None
+    nama = kena[1].lower()
+    app = next((_item(k, e) for _, _, isi in match(nama, _pool(catalog, "app")) for k, e in isi), None)
+    return f"{text[:kena.start()]} {text[kena.end():]}", None if nama in ("browser", "web") else app or Item("app", "", nama.title())
+
+
 _BUKA = {"buka_app", "main_game", "buka_situs", "buka_proyek"}
 
 
@@ -288,7 +314,7 @@ def _isi(guess: Guess, action: str, text: str, catalog: Catalog, now: datetime) 
                 return _isi(guess, "jalankan_mode", text, catalog, now)
             return Question("Yang mana? Aku tidak menemukan namanya di laptop ini.")
         # Otak yang sudah menyebut semua bendanya tidak perlu dicurigai lagi: "yutub sama netflix" -> "YouTube, Netflix".
-        if (guess.source == "lokal" or "," not in target) and (x := _asing(text, match(text, pool))):
+        if (guess.source == "lokal" or "," not in target) and (x := _asing(dekat := text if guess.source == "lokal" else _kalimat(text, pool), match(dekat, pool))):
             return Question(_HILANG.format(x[:40]), needs="nama", lost=x[:40])
 
         def jadikan(k: str) -> str:
@@ -297,8 +323,9 @@ def _isi(guess: Guess, action: str, text: str, catalog: Catalog, now: datetime) 
             return {"app": "buka_app", "game": "main_game", "situs": "buka_situs"}[k]
 
         for _, _, isi in hasil:
-            if len(isi) > 1:
+            if len(isi) > 1 and len({e.label.lower() for _, e in isi}) > 1:
                 return Question("Yang mana?", tuple(Command(jadikan(k), (_item(k, e),), source=kirim) for k, e in isi))
+        hasil = [(a, b, sorted(isi, key=lambda x: x[0] != "game")) for a, b, isi in hasil]  # Valorant sebagai app dan sebagai game itu benda yang sama
         items = tuple(dict.fromkeys(_item(*isi[0]) for _, _, isi in hasil))
         aksi = {jadikan(i.kind) for i in items}
         satu_saja = aksi & {"main_game", "buka_proyek"}
@@ -325,8 +352,15 @@ def _isi(guess: Guess, action: str, text: str, catalog: Catalog, now: datetime) 
 
     if action == "serahkan_ke_claude":
         target = target or text.strip()
+    ulang = timeparse.every(guess.time, now) or timeparse.every(text, now) if action in ("ingatkan", "tambah_tugas") else None
+    if ulang:
+        if kena := timeparse.repeats(target):
+            target = f"{target[:kena[0]]} {target[kena[1]:]}"
+        target = " ".join(re.sub(r"(?i)\b(?:setiap|tiap|saban)\s*$|^\s*(?:setiap|tiap|saban)\b", " ", target).split())
     if not any(k not in PENGISI for k in _KATA.findall(target.lower())):
         return Question("Isinya apa? Tulis saja.", needs="isi")
+    if ulang:  # tenggat hanya sekali, jadi yang berulang selalu berupa pengingat
+        return Command("ingatkan", text=target, when=ulang[1], source=kirim, every=ulang[0])
     when = None
     if spec.time == "wajib":
         when = _waktu(guess.time, text, now, akhir_hari=action == "tambah_tugas")

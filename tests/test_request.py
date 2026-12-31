@@ -6,10 +6,11 @@ import pytest
 
 from levian.actions import desktop, launch, work
 from levian.actions.base import ActionError
-from levian.contracts import Command, Guess, Item, Plan, Question
+from levian.contracts import Command, Entry, Guess, Item, Plan, Question
 from levian.engine import _excused, _honest, _merged
 from levian.router import timeparse
 from levian.router.steps import Scene, asked, completed, settle
+from levian.sources.apps import App
 from levian.sources.win import Window
 from tests.test_engine import UNSURE, Brain, engine
 from tests.test_place import campus  # noqa: F401
@@ -214,3 +215,29 @@ def test_the_most_urgent_one_is_opened_without_asking(campus, nothing_real):  # 
 @pytest.mark.parametrize("text", ["udah aman belum kalo aku matiin laptop", "aman ga nih kalo laptopnya kumatiin sekarang", "boleh kucabut gak laptopnya, udah aman?"])
 def test_safe_to_shut_down_is_checked_not_guessed(ctx, text):
     assert [s.action for s in completed(Plan(say="Aman."), text, ctx.catalog).steps] == ["status_git"]
+
+
+@pytest.mark.parametrize("text, guess, site, browser", [
+    ("buka youtube di edge", Guess("buka_situs", "YouTube, Microsoft Edge", source="otak"), "youtube", "edge"),
+    ("buka youtube pake edge dong", Guess("buka_app", "youtube"), "youtube", "edge"),
+    ("buka detik.com lewat edge", Guess("buka_situs", "detik.com", source="otak"), "detik.com", "edge"),
+    ("buka youtube di browser", Guess("buka_situs", "YouTube", source="otak"), "youtube", None),
+    ("buka youtube di firefox", Guess("buka_situs", "YouTube", source="otak"), "youtube", ""),  # Firefox tidak terpasang
+])
+def test_the_browser_the_user_named_is_how_not_what(ctx, nothing_real, text, guess, site, browser):
+    ctx.apps |= {"chrome": App("chrome", "Google Chrome", r"c:\chrome.exe"), "edge": App("edge", "Microsoft Edge", r"c:\edge.exe")}
+    ctx.catalog.app = [Entry("chrome", "Google Chrome", ("chrome", "browser")), Entry("edge", "Microsoft Edge", ("edge",))]
+    ctx.catalog.situs = [Entry("youtube", "YouTube")]
+    ctx.settings.update(browser="Google Chrome")
+    found = settle(guess, text, Scene(), ctx.catalog, ctx.now())
+    assert found.action == "buka_situs" and [i.id for i in found.items] == [site] and (found.using.id if found.using else None) == browser
+    told = launch.open_sites(ctx, found).message
+    assert nothing_real[-1][0] == (r"c:\edge.exe" if browser == "edge" else r"c:\chrome.exe")
+    assert ("Firefox tidak ada" in told) == (browser == "")
+
+
+def test_a_search_uses_the_browser_the_user_named(ctx, nothing_real):
+    ctx.apps |= {"chrome": App("chrome", "Google Chrome", r"c:\chrome.exe"), "edge": App("edge", "Microsoft Edge", r"c:\edge.exe")}
+    ctx.catalog.app = [Entry("chrome", "Google Chrome", ("chrome", "browser")), Entry("edge", "Microsoft Edge", ("edge",))]
+    found = settle(Guess("cari_web", "resep soto di edge", source="otak"), "cariin resep soto di edge", Scene(), ctx.catalog, ctx.now())
+    assert (found.text, found.using.id) == ("resep soto", "edge")

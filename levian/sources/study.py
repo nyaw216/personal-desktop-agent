@@ -18,7 +18,15 @@ from urllib.parse import unquote, urlparse
 from levian.contracts import Entry
 
 DOCUMENTS = {".pdf", ".docx", ".doc", ".pptx", ".ppt", ".xlsx", ".xls", ".csv", ".md", ".txt", ".ipynb", ".drawio"}
-OPENABLE = DOCUMENTS | {".png", ".jpg", ".jpeg", ".mp4", ".mp3"}  # tidak pernah yang bisa dijalankan
+OPENABLE = DOCUMENTS | {f".{s}" for s in (
+    "rtf odt ods odp xlsm xlsb tsv tex bib epub mobi pub vsdx mpp one pages numbers key json xml yaml yml toml log srt vtt html htm "
+    "png jpg jpeg gif webp bmp tif tiff heic svg raw cr2 nef arw dng mp4 mov mkv avi webm wmv m4v mp3 wav flac m4a aac ogg wma mid "
+    "ai psd psb eps indd idml xd fig sketch cdr afdesign afphoto afpub kra clip procreate blend skp dwg dxf rvt stl obj fbx step "
+    "prproj aep drp veg kdenlive mlt aup3 flp als sav dta zip rar 7z").split()}
+"""Berkas kerja dari berbagai pekerjaan. Yang bisa menjalankan sesuatu (exe, bat, lnk, js, py, dan sejenisnya) sengaja tidak ada."""
+CODE = {f".{s}" for s in "py js mjs ts tsx jsx css scss vue svelte java kt kts swift dart c cc cpp h hpp cs go rs php rb lua r sql sh bash ps1 bat cmd ini cfg conf env gradle tf ino".split()}
+"""Hanya ditampilkan di editor, tidak pernah dijalankan."""
+SEEN = OPENABLE | CODE
 SLIDES = {".pptx", ".ppt"}
 _SKIP_DIRS = {"node_modules", ".git", "venv", ".venv", "__pycache__", "dataset", "datasets", "build", "dist", "site-packages", ".idea", ".vscode"}
 _CROWDED = 400  # folder berisi ratusan gambar adalah dataset, bukan materi
@@ -164,9 +172,9 @@ def courses(root: Path | None, extra: dict[str, list[str]]) -> tuple[list[Entry]
 
 
 def projects() -> tuple[list[Entry], dict[str, Path]]:
-    """Folder yang terakhir dibuka di Antigravity atau VS Code, terbaru lebih dulu."""
+    """Folder yang terakhir dibuka di editor kode, terbaru lebih dulu."""
     found: dict[str, Path] = {}
-    for editor in ("Antigravity IDE", "Antigravity", "Code"):
+    for editor in ("Antigravity IDE", "Antigravity", "Code", "Cursor", "Windsurf"):
         store = Path(os.environ["APPDATA"]) / editor / "User/globalStorage/state.vscdb"
         if not store.is_file():
             continue

@@ -22,11 +22,12 @@ from levian.contracts import ACTIONS, Command, Guess, Item, Plan, Question
 from levian.learning import TOKEN_LIFE, Learning
 from levian.privacy.gateway import Blocked, Gateway, Unavailable
 from levian.privacy.providers import ALL as PROVIDERS
+from levian.reminding import Reminding
 from levian.router import steps, timeparse
 from levian.router.classifier import Router, isian
 from levian.router.resolve import THRESHOLD, resolve
 from levian.scheduling import Scheduling
-from levian.social import ABILITIES, called, greeting
+from levian.social import ABILITIES, asks_abilities, called, greeting, plainly
 from levian.talk import NO, Talk
 
 log = logging.getLogger("levian")
@@ -123,9 +124,10 @@ class _Turn:
     emit: Emit = _silent
     source: str = "lokal"
     meaning: str = ""
+    skip: tuple[str, ...] | None = None
 
 
-class Engine(Learning, Scheduling):
+class Engine(Learning, Scheduling, Reminding):
     def __init__(self, ctx: Context, router: Router, brain: LocalBrain, gateway: Gateway) -> None:
         super().__init__()
         self.ctx, self.router, self.brain, self.gateway = ctx, router, brain, gateway
@@ -222,12 +224,13 @@ class Engine(Learning, Scheduling):
         if amended := self._amend(text) or self._insisted(text, skip):
             return amended
         bare, social = called(text)
-        if social:
-            return self._chat(social)
+        bare = plainly(bare)
+        if social or asks_abilities(bare) and not steps.asked(bare):
+            return self._chat(social or "bantuan")
         if _WRONG.fullmatch(bare):
             return self._correct(self._last)
-        self._turn.text = bare
-        return self._explain(bare) or self._teach(bare) or self._arrange(bare) or self._understand(bare)
+        self._turn.text, self._turn.skip = bare, None if skip is None else tuple(skip)
+        return self._explain(bare) or self._reminding(bare) or self._teach(bare) or self._arrange(bare) or self._understand(bare)
 
     def _chat(self, social: str) -> dict[str, Any]:
         self._turn.text = ""  # basa-basi tidak masuk riwayat perintah
@@ -278,6 +281,20 @@ class Engine(Learning, Scheduling):
         unticked = frozenset([c["id"] for c in asked["choices"] if not c["checked"]] if skip is None else skip)
         closing = {i.id for c in entry.job.commands if c.action == "tutup_app" for i in c.items if i.id not in unticked} if entry else set()
         return self._take(asked["confirm"]["token"], unticked) if steps.insists(text, closing, self.ctx.catalog) else None
+
+    def _asked_twice(self, job: _Job) -> dict[str, Any] | None:
+        """Menyuruh menutup hal yang sama lagi, setelah daftarnya ditunjukkan, adalah persetujuan. Bagaimana pun kalimatnya."""
+        asked = self.talk.waiting
+        if not asked or not asked["confirm"] or not self._turn.text or any(c.action != "tutup_app" for c in job.commands) or steps.hesitates(self._turn.text, self.ctx.catalog):
+            return None
+        with self._lock:
+            entry = self._pending.get(asked["confirm"]["token"])
+        before = {i.id for c in entry.job.commands if c.action == "tutup_app" for i in c.items} if entry and entry.approved else set()
+        now = {i.id for c in job.commands for i in c.items}
+        unticked = {c["id"] for c in asked["choices"] if not c["checked"]} if self._turn.skip is None else set(self._turn.skip)
+        if not now or not now <= before:
+            return None
+        return self._take(asked["confirm"]["token"], frozenset(unticked if now == before else before - now))
 
     def _amend(self, text: str) -> dict[str, Any] | None:
         """"Discord jangan" saat daftar yang mau ditutup masih menunggu persetujuan: daftarnya dikurangi, bukan dibuat baru."""
@@ -453,9 +470,10 @@ class Engine(Learning, Scheduling):
         ready: list[Command] = []
         open_: list[tuple[Guess, Question]] = []
         wanted = [s for s in plan.steps if not steps.unasked(s, text, self.ctx.catalog)] or plan.steps
-        if self._asks_schedule(text) and any(s.action == "tambah_tugas" for s in wanted) and all(s.action != "susun_jadwal" for s in wanted) and not self._one_event(text):
+        if self._asks_schedule(text) and any(s.action == "tambah_tugas" for s in wanted) and all(s.action != "susun_jadwal" for s in wanted) and not self._one_event(text) and not self._first_event(text):
             wanted = [*wanted, Guess("susun_jadwal", confidence=1.0, source=source)]  # "catat ujiannya, sekalian susun jadwalnya"
-        wanted = steps.own_times(list(wanted), self._without_request(text), now)
+        wanted = [part for s in steps.own_times(list(wanted), self._without_request(text), now) for part in self._apart(s, text, scene, now)]
+        alone = alone and len(wanted) == 1
         for step in wanted:
             found = steps.settle(step, text, scene, self.ctx.catalog, now, alone)
             if isinstance(found, Command) and found.action == "buka_folder":
@@ -471,6 +489,13 @@ class Engine(Learning, Scheduling):
             else:
                 open_.append((step, found))
         return self._settled(_merged(ready), [*open_, *asks], text, plan, source)
+
+    def _apart(self, step: Guess, text: str, scene: steps.Scene, now: datetime) -> list[Guess]:
+        """Satu nama yang tidak dikenal tidak boleh menahan nama lain yang jelas ada."""
+        if "," not in step.target or step.action not in ("buka_app", "buka_situs", "main_game"):
+            return [step]
+        found = steps.settle(step, text, scene, self.ctx.catalog, now, True)
+        return [replace(step, target=p.strip()) for p in step.target.split(",") if p.strip()] if isinstance(found, Question) and found.lost else [step]
 
     def _due_work(self, step: Guess, found: Question, text: str, scene: steps.Scene) -> Command | Question | None:
         """"Temenin nugas" tanpa menyebut yang mana: tawarkan yang tenggatnya paling dekat, bukan tebakan."""
@@ -565,6 +590,8 @@ class Engine(Learning, Scheduling):
         if any(c.action == "susun_jadwal" for c in job.commands):  # usul lama tidak boleh bisa dipakai lagi setelah ada yang baru
             with self._lock:
                 self._pending = {t: e for t, e in self._pending.items() if not any('"blocks"' in c.text for c in e.job.commands)}
+        if again := self._asked_twice(job):
+            return again
         previews: list[Preview] = []
         commands: list[Command] = []
         rows = list(job.rows)
@@ -669,6 +696,7 @@ class Engine(Learning, Scheduling):
                 closed |= {i.id for i in command.items} if command.action == "tutup_app" else set()
             shown()
         self.talk.remember(opened, closed)
+        self._did = [*self._did[-20:], *((time.monotonic(), i) for c, r in zip(commands, rows) if r["state"] == "selesai" and c.action in routines.OPENS.values() for i in c.items if i.kind in routines.OPENS)]
         halted = self._halt.is_set()
         if again and ACTIONS[again[0].action].permission == "hijau":
             options.append(("Coba lagi", _Job(tuple(again), job.text, job.meaning, source="klik", habits=False)))

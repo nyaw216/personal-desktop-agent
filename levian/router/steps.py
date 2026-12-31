@@ -17,7 +17,7 @@ from levian.contracts import ACTIONS, Catalog, Command, Guess, Item, Plan, Quest
 from levian.routines import addresses
 
 from . import timeparse
-from .resolve import _HAPUS, _LARANG, PENGISI, SAMBUNG, THRESHOLD, _disebut, match, resolve, tokens
+from .resolve import _HAPUS, _LARANG, PENGISI, SAMBUNG, THRESHOLD, _disebut, match, resolve, through, tokens
 
 
 @dataclass(frozen=True)
@@ -192,6 +192,11 @@ def insists(text: str, waiting: set[str], catalog: Catalog) -> bool:
     return not left and (not named or {i for _, i in named} == waiting)
 
 
+def hesitates(text: str, catalog: Catalog) -> bool:
+    """Pesan yang bertanya, melarang, atau mengecualikan. Bukan pengulangan perintah."""
+    return text.rstrip().endswith("?") or bool(_LARANG.search(text)) or bool(kept(text, catalog))
+
+
 def unasked(step: Guess, text: str, catalog: Catalog) -> bool:
     """Menutup app yang tidak disebut, di pesan yang sama sekali tidak bicara soal menutup."""
     return step.action == "tutup_app" and not (step.exclude or _SHUTTING.search(text) or _WIDE.search(text) or kept(text, catalog)) and not any(_mentioned(i, text, catalog) for i in _listed(step.target, catalog)[0])
@@ -314,7 +319,22 @@ def _free(step: Guess, text: str, catalog: Catalog) -> Command | Question:
     if ACTIONS[step.action].target == "wajib" and not target:
         return Question("Apa yang mau dicari?" if step.action in ("cari_web", "putar_lagu") else "Volumenya mau diapakan? Misalnya \"kecilin\", \"senyapkan\", atau \"30 persen\".", needs="isi")
     single = next(iter(_names(text, catalog, "app").values()), None) if step.action == "atur_suara" and re.search(r"\b(?:suara|volume|vol)\b", text, re.I) else None
+    if step.action == "cari_web":
+        target, single = through(target, catalog)[0].strip() or target, through(text, catalog)[1]
     return Command(step.action, text=target, source=step.source, using=single)
+
+
+_OPENER = re.compile(r"\b(?:pakai|pake|pakek|lewat|via|dengan|using|with|di|in)\s+(?:app\s+|aplikasi\s+)?", re.I)
+
+
+def _opened_with(target: str, text: str, catalog: Catalog) -> tuple[str, Item | None]:
+    """("logo.ai", Illustrator) dari "buka logo.ai pake illustrator"."""
+    for m in _OPENER.finditer(text):
+        same = next((e for s, _, e in match(text[m.end():], [("app", a) for a in catalog.app]) if s == 0), None)
+        if same:
+            app, inside = same[0][1], next((x for x in _OPENER.finditer(target) if match(target[x.end():], [("app", same[0][1])])), None)
+            return (target[:inside.start()].strip(" ,") or target) if inside else target, Item("app", app.id, app.label)
+    return target, None
 
 
 def _folder_words(text: str) -> list[str]:
@@ -323,7 +343,7 @@ def _folder_words(text: str) -> list[str]:
 
 def own_times(wanted: list[Guess], text: str, now: datetime) -> list[Guess]:
     """Waktu tugas diambil dari pesannya, bukan dari salinan otak: otak kecil kadang mencampur tanggal tugas lain di obrolan."""
-    spans, low = timeparse.groups(text), text.lower()
+    spans, low = timeparse.moments(text), text.lower()
     noted = [n for n, s in enumerate(wanted) if s.action == "tambah_tugas" and s.source != "lokal"]
     where: dict[int, tuple[int, int]] = {}
     for n in noted:
@@ -340,9 +360,11 @@ def own_times(wanted: list[Guess], text: str, now: datetime) -> list[Guess]:
         if len(spans) == len(ordered):
             span = spans[place]
         else:
-            after = [s for s in spans if s[0] >= where[n][0]]
+            after = [s for s in spans if s[0][0] >= where[n][0]]
             span = after[0] if after else spans[-1]
-        result[n] = replace(result[n], time=text[span[0]:span[1]])
+        start = span[0][0]
+        ahead = re.search(r"\b(?:setiap|tiap|saban|hari kerja)\b[^,.;]{0,25}$", text[:start], re.I)  # "tiap senin jam 8": kata "tiap" bagian dari waktunya
+        result[n] = replace(result[n], time=" ".join(text[ahead.start() if ahead and a == start else a:b] for a, b in span))
     return result
 
 
@@ -352,15 +374,17 @@ def settle(step: Guess, text: str, scene: Scene, catalog: Catalog, now: datetime
         return _group(step, text, scene, catalog)
     if step.action == "serahkan_ke_claude" and _HAPUS.search(text) and (not _CODE.search(text) or re.search(rf"{_HAPUS.pattern}\W+(?:\w+\W+){{0,3}}?(?:file|folder|direktori|dokumen|foto|gambar|isi|semua)", text, re.I)):
         return Question("Menghapus atau mencopot sesuatu belum bisa kulakukan, dan tidak kuserahkan ke siapa pun. Untuk app, buka Setelan Windows lalu Apps. Untuk file, bukakan foldernya bisa kubantu.", refused=True)
+    if step.action == "serahkan_ke_claude" and not re.search(r"\bclaude\b", text, re.I) and (ai := _names(text, catalog, "situs")):
+        return Command("buka_situs", tuple(ai.values()), source=step.source)  # "bantu kerjain pake chatgpt"
     if step.action == "tandai_selesai" and _HAPUS.search(text) and _LISTED.search(text):
         return Command("tandai_selesai", text=re.sub(r"(?i)\b(?:tugas|catatan|daftar)\b", " ", step.target).strip() or step.target, source=step.source, where="coret")
     if step.action == "tandai_selesai" and step.source != "lokal" and not _DONE.search(text):
         return Question("Mengumpulkan tugas harus kamu sendiri. Kalau sudah, bilang saja, nanti kutandai selesai.", refused=True)
     if step.action in ("buka_situs", "buka_app", "cari_web") and (site := _site(step, text)):
-        return Command("buka_situs", (site,), source=step.source)
+        return Command("buka_situs", (site,), source=step.source, using=through(text, catalog)[1])
     if step.action == "tambah_tugas" and not timeparse.find(text) and _ASKS_TASKS.search(text) and not _REMIND.search(text):
         step = replace(step, action="cek_tugas", target="", time="")
-    if step.source != "lokal" and step.action in ("tambah_tugas", "ingatkan") and not timeparse.find(text) and not _REMIND.search(text):
+    if step.source != "lokal" and step.action in ("tambah_tugas", "ingatkan") and not timeparse.find(text) and not timeparse.repeats(text) and not _REMIND.search(text):
         return Question("Belum ada yang kucatat, karena tidak ada waktunya di pesanmu. Kalau mau dicatat atau diingatkan, sebut kapan.")  # waktu karangan otak tidak pernah dipakai
     if step.action in FREE:
         if alone and step.action == "buka_folder" and len(said := _names(text, catalog, "matkul", "proyek")) == 1 and (guessed := _names(step.where, catalog, "matkul", "proyek")) and not set(guessed) & set(said):
@@ -369,6 +393,9 @@ def settle(step: Guess, text: str, scene: Scene, catalog: Catalog, now: datetime
     own = surviving(text) if alone else " ".join(p for p in (step.target, step.time) if p) or text
     banned = barred(text, catalog)
     found = resolve(step, own or text, catalog, now)
+    if isinstance(found, Command) and found.action == "buka_file":
+        name, app = _opened_with(found.text, text, catalog)
+        return replace(found, text=name, using=app)
     if isinstance(found, Command) and banned & {(i.kind, i.id) for i in found.items}:
         left = tuple(i for i in found.items if (i.kind, i.id) not in banned)
         if not left:
