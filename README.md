@@ -59,7 +59,9 @@ Kegiatan yang belum dikenal bisa diajarkan lewat kalimat biasa:
 | `simpan yang tadi sebagai rekap bulanan` | App, situs, dan folder yang barusan dibuka menjadi satu rutinitas |
 | `kamu sudah diajari apa aja` · `lupain nonton anime` | Melihat dan melupakan |
 
-Levian menunjukkan dulu apa yang ditangkapnya dan baru mengingat setelah satu klik. Yang bisa diajarkan hanya **membuka** app, game, situs, dan folder; menutup, menghapus, dan mengirim tidak bisa. Kalimat ajaran dibaca dengan aturan pasti dulu, dan yang bentuknya tidak baku dibaca otak lokal. Kalau kamu sendiri menyalakan AI luar, kalimat yang tidak dikenali aturan bisa ikut dikirim ke sana dalam bentuk tersamar.
+Dengan otak besar, ajaran langsung disimpan dan bisa dibatalkan lewat satu tombol: sebutan pribadi ("si ijo itu Excel"), perintah buatan yang boleh juga menutup app, siapa mengerjakan apa, dan caramu ingin dijawab. Meralatnya cukup dengan "spotify-nya ganti discord". Menutup app tetap minta persetujuan setiap kali.
+
+Dengan otak kecil, Levian menunjukkan dulu apa yang ditangkapnya dan baru mengingat setelah satu klik, dan yang bisa diajarkan hanya **membuka** app, game, situs, dan folder. Kalimat ajaran dibaca dengan aturan pasti dulu, dan yang bentuknya tidak baku dibaca otak lokal. Kalau kamu sendiri menyalakan AI luar, kalimat yang tidak dikenali aturan bisa ikut dikirim ke sana dalam bentuk tersamar.
 
 Levian juga belajar dari pemakaian: app yang berkali-kali dibuka bersamaan ditawarkan sebagai satu rutinitas, dan tidak pernah dijalankan tanpa persetujuan. Ini bisa dimatikan di Setelan.
 
@@ -67,6 +69,7 @@ Levian juga belajar dari pemakaian: app yang berkali-kali dibuka bersamaan ditaw
 
 | Laptop | Yang terjadi |
 |---|---|
+| RAM 32 GB dan GPU 8 GB | Otak besar (Gemma 4 26B) dipilih sendiri: menjawab dalam ±4–6 detik, soal hitungan bertahap sampai ±30 detik. Selama RAM sedang penuh, otak kecil menggantikannya |
 | GPU dengan VRAM 4 GB ke atas | Otak lokal memakai ±2,9 GB VRAM dan menjawab dalam ±0,3 detik |
 | Tanpa GPU, RAM 16 GB | Levian pindah sendiri ke prosesor: ±1,4 detik per kalimat, RAM ±4,5 GB, muat pertama ±16 detik (diukur dengan 4 inti Intel laptop kelas gaming; prosesor lebih lama akan lebih lambat) |
 | Lebih kecil dari itu | Tanpa otak lokal, pengenal cepat tetap mengenali perintah umum. AI luar bisa dipasang di Setelan dengan kunci sendiri |
@@ -74,7 +77,7 @@ Levian juga belajar dari pemakaian: app yang berkali-kali dibuka bersamaan ditaw
 ## Cara kerja
 
 1. **Pengenal cepat** (e5-small dan TF-IDF, di prosesor) mengenali perintah pendek yang jelas dalam hitungan milidetik.
-2. Selain itu, **otak lokal** (llama.cpp di GPU) membaca kalimatnya bersama obrolan sebelumnya dan app yang sedang terbuka, lalu menyusun rencana berisi satu sampai enam langkah. Model dilepas dari GPU setelah 5 menit menganggur atau saat game berjalan.
+2. Selain itu, **otak lokal** (llama.cpp di GPU) membaca kalimatnya bersama obrolan sebelumnya dan app yang sedang terbuka, lalu menyusun rencana berisi satu sampai enam langkah. Model dilepas dari GPU setelah 5 menit menganggur (30 menit selagi dicas dan RAM lega) atau saat game berjalan.
 3. **Kode memastikan setiap langkah** sebelum jalan: yang disuruh disisakan tidak pernah ditutup, folder dicari di dalam mata kuliah yang disebut, dan benda yang tidak disebut user ditanyakan dulu.
 4. Setiap langkah **diperiksa hasilnya**, lalu dilaporkan satu per satu. Janji atau keterangan karangan model dibuang; yang tampil hanya hasil pemeriksaan.
 
@@ -106,7 +109,7 @@ Butuh Windows 11 dan Python 3.13.
 ```powershell
 python -m venv .venv
 .venv\Scripts\pip install -r requirements-dev.txt
-.venv\Scripts\python scripts\siapkan.py   # mesin llama.cpp dan pengenal kalimat, dengan checksum
+.venv\Scripts\python scripts\siapkan.py   # mesin llama.cpp (ditambah versi CUDA ±810 MB bila GPU-nya NVIDIA) dan pengenal kalimat, dengan checksum
 .venv\Scripts\python run_levian.py
 .venv\Scripts\python -m pytest
 ```
