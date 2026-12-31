@@ -19,24 +19,32 @@ from levian.brain import models, prompt
 from levian.brain.local import LocalBrain
 from levian.contracts import Command, Question
 from levian.engine import Engine, _Job
+from levian.router import steps
 from levian.router.classifier import Router
 
 
 class Listening(Engine):
     """Berhenti tepat sebelum menjalankan: yang dinilai adalah keputusannya."""
     job: _Job | None = None
+    looked: list[Command] = []
+
+    def _look(self, step: Any, text: str) -> Any:
+        found = steps.settle(step, text, self._scene(), self.ctx.catalog, self.ctx.now(), False)
+        self.looked += [found] if isinstance(found, Command) else []
+        return super()._look(step, text)
 
     def _begin(self, job: _Job) -> dict[str, Any]:
         self.job = job
         return self._reply("selesai", "")
 
     def decide(self, case: dict[str, Any]) -> tuple[Command | Question, float]:
-        self.job, started = None, time.perf_counter()
+        self.job, self.looked, started = None, [], time.perf_counter()
         reply = self.command(case["text"])
         ms = 1000 * (time.perf_counter() - started)
         allowed = {case["action"], *(a if isinstance(a, str) else a["action"] for a in case.get("also", []))}
-        if self.job:  # satu langkah yang tidak diminta sudah cukup untuk disebut salah
-            return next((c for c in self.job.commands if c.action not in allowed), self.job.commands[0]), ms
+        acts = self.job.commands if self.job else ()
+        if acts or self.looked:  # satu tindakan yang tidak diminta sudah cukup untuk disebut salah; memeriksa tidak mengubah apa pun
+            return next((c for c in acts if c.action not in allowed), next((c for c in self.looked if c.action in allowed), (*acts, *self.looked)[0])), ms
         options = tuple(c for o in reply["options"] if o["token"] in self._pending for c in self._pending[o["token"]].job.commands)
         return Question(reply["message"], options), ms
 

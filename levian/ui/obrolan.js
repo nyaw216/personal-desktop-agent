@@ -36,7 +36,7 @@ export function obrolan(akar) {
   const gulir = h('div', { class: 'gulir', tabindex: '-1' }, isi);
   const kabar = h('p', { class: 'sr', 'aria-live': 'polite' });
   const input = h('textarea', {
-    class: 'ketik', rows: '1', name: 'pesan', maxlength: '500', 'aria-label': 'Pesan untuk Levian', placeholder: 'Ketik seperti ngobrol…',
+    class: 'ketik', rows: '1', name: 'pesan', maxlength: '2000', 'aria-label': 'Pesan untuk Levian', placeholder: 'Ketik seperti ngobrol…',
     autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'send',
   });
   const tombol = h('button', { type: 'button', class: 'kirim', 'aria-label': 'Kirim', title: 'Kirim (Enter)', onclick: () => (sibuk ? berhenti() : kirim(input.value)) }, ikon('naik'));

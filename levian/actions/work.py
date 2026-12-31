@@ -104,7 +104,9 @@ def open_work(ctx: Context, cmd: Command) -> Outcome:
     top = files[0].path.relative_to(root).parts
     folder = root / top[0] if len(top) > 1 else root
     note = next((f.path for f in files if f.suffix == ".md"), None)
-    material = next((f.path for f in files if f.suffix == ".pdf"), None)
+    due = [set(study.words(t["title"])) for t in ctx.memory.tasks() if t["course"] == item.id]  # yang terdekat lebih dulu
+    fitting = next((f.path for title in due for f in files if f.suffix in (".pdf", ".pptx", ".docx", ".xlsx") and title & set(study.words(f.path.stem))), None)
+    material = fitting or next((f.path for f in files if f.suffix == ".pdf"), None)
     os.startfile(folder)
     for path in (note, material):
         if path:
@@ -310,7 +312,8 @@ def add_task(ctx: Context, cmd: Command) -> Outcome:
         return Outcome(f"Kubetulkan: {cmd.text.strip()}, {span(cmd.when, cmd.lasts, ctx.now())}.", proof=(row["id"], cmd.when))
     course = next((i for i in cmd.items if i.kind == "matkul"), None) or _course_in(ctx, cmd.text)
     aside = f" Tanggal yang kamu tulis bukan hari {_DAYS[cmd.when.weekday()]}, melainkan {_DAYS[(cmd.when + timedelta(days=int(gap[1]))).weekday()]}; kuikuti nama harinya." if (gap := re.search(r"nama (-?\d)", cmd.where)) else ""
-    same = next((t for t in ctx.memory.tasks() if set(study.words(cmd.text)) and set(study.words(cmd.text)) == set(study.words(t["title"]))), None)
+    count = study._numbers(cmd.text)  # "praktikum 3" dan "praktikum 4" dua tugas
+    same = next((t for t in ctx.memory.tasks() if set(study.words(cmd.text)) and set(study.words(cmd.text)) == set(study.words(t["title"])) and (not count or study._numbers(t["title"]) in (count, set()))), None)
     if same:
         old = datetime.fromisoformat(same["due"])
         due = cmd.when.replace(hour=old.hour, minute=old.minute) if cmd.where.startswith("hari") else cmd.when  # yang diralat harinya, jamnya tetap

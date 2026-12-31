@@ -234,3 +234,13 @@ def test_only_privacy_package_touches_the_network():
 
 def test_new_style_google_key_is_red():
     assert red.find("ini AQ.Xy0CONTOHabcdefghijklmnopqrstuvwxyz012345") == ["kunci atau token"]
+
+
+def test_balance_refusal_is_told_apart_from_a_bad_request(monkeypatch):
+    """Anthropic menjawab saldo kosong dengan 400, sama seperti permintaan yang salah bentuk."""
+    client = httpx.Client
+    for message, status in (("Your credit balance is too low to access the Anthropic API.", 402), ("messages: field required", 400)):
+        monkeypatch.setattr(egress.httpx, "Client", lambda **k: client(transport=httpx.MockTransport(lambda r: httpx.Response(400, json={"error": {"message": message}}))))
+        with pytest.raises(egress.Refused) as error:
+            egress.post_ai(b"{}", "kunci", providers.ALL["haiku"])
+        assert error.value.status == status

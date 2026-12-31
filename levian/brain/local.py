@@ -61,6 +61,8 @@ class LocalBrain:
         self._cancel, self._stopping = threading.Event(), threading.Event()
         self._downloading = False
         self.error = ""
+        self.sharp = False
+        """Cukup pintar untuk menulis nama dan waktu pastinya sendiri. Model kecil butuh kalimat user dicocokkan ulang oleh kode."""
         self.names: Callable[[], str] = lambda: ""
         """Daftar benda di laptop, ditambahkan ke perintah sistem. Tidak keluar dari loopback."""
         self._weighed: dict[str, tuple[float, str]] = {}
@@ -122,7 +124,7 @@ class LocalBrain:
         """Perintah sistemnya selalu sama, supaya cache yang sudah hangat tetap terpakai untuk pertanyaan jenis apa pun."""
         raw, deadline = "", time.monotonic() + _LONGEST
         for piece in egress.loopback_stream(self._port, "/v1/chat/completions", {
-            "messages": [{"role": "system", "content": prompt.system() + self.names()}, {"role": "user", "content": text}],
+            "messages": [{"role": "system", "content": prompt.system(self.sharp) + self.names()}, {"role": "user", "content": text}],
             "temperature": 0, "max_tokens": _WORDS, "cache_prompt": True, "chat_template_kwargs": {"enable_thinking": False},
             "response_format": {"type": "json_schema", "json_schema": {"name": "rencana", "strict": True, "schema": schema}},
         }, timeout, self._key):

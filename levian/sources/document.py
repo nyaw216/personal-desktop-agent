@@ -50,18 +50,19 @@ def _part(z: zipfile.ZipFile, name: str) -> str:
 
 def _flowing(xml: str) -> str:
     """Tag dibuang tanpa pengurai XML, jadi entitas berantai di dalam berkas tidak punya arti."""
-    lines = re.sub(r"</(?:w:p|a:p|text:p|text:h)>|<(?:w:br|a:br)[^>]*>", "\n", xml)
-    return html.unescape(re.sub(r"<[^>]+>", "", re.sub(r"<w:tab[^>]*>", " ", lines))).strip()
+    lines = re.sub(r"</(?:w:p|a:p|text:p|text:h)>|<(?:w:br|a:br)[^<>]*>", "\n", xml)
+    return html.unescape(re.sub(r"<[^<>]+>", "", re.sub(r"<w:tab[^<>]*>", " ", lines))).strip()  # [^<>], supaya berkas yang tagnya tidak ditutup tetap selesai dalam sekali jalan
 
 
 def _sheets(z: zipfile.ZipFile) -> str:
-    shared = [_flowing(s) for s in re.findall(r"<si>(.*?)</si>", _part(z, "xl/sharedStrings.xml"), re.S)] if "xl/sharedStrings.xml" in z.namelist() else []
+    shared = [_flowing(s.split("</si>")[0]) for s in _part(z, "xl/sharedStrings.xml").split("<si>")[1:]] if "xl/sharedStrings.xml" in z.namelist() else []
     rows = []
     for name in _parts(z, r"xl/worksheets/sheet\d+\.xml"):
-        for row in re.findall(r"<row\b[^>]*>(.*?)</row>", _part(z, name), re.S):
+        for row in _part(z, name).split("<row")[1:]:
             cells = []
-            for kind, body in re.findall(r"<c\b([^>]*?)(?:/>|>(.*?)</c>)", row, re.S):
-                value = m[1] if (m := re.search(r"<v>(.*?)</v>", body, re.S)) else _flowing(body)
+            for cell in re.split(r"<c(?=[\s>])", row)[1:]:
+                kind, _, body = cell.split("</c>")[0].partition(">")
+                value = body.partition("<v>")[2].split("</v>")[0] or _flowing(body)
                 cells.append(shared[int(value)] if 't="s"' in kind and value.isdigit() and int(value) < len(shared) else html.unescape(value))
             if any(cells):
                 rows.append(" | ".join(c for c in cells if c))

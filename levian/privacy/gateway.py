@@ -103,7 +103,7 @@ class Gateway:
             return text
         except egress.Refused as error:
             self._settle(row, ceiling, 0)
-            reason = {400: "Kunci atau permintaannya ditolak.", 401: "Kuncinya ditolak.", 402: "Saldonya habis.", 403: "Kuncinya ditolak.", 429: "Jatahnya sedang habis, coba lagi nanti."}
+            reason = {400: "Kunci atau permintaannya ditolak.", 401: "Kuncinya ditolak.", 402: "Saldo API-nya kosong (terpisah dari langganan).", 403: "Kuncinya ditolak.", 429: "Jatahnya sedang habis, coba lagi nanti."}
             raise Unavailable(f"{to.label}: {reason.get(error.status, f'sedang bermasalah (kode {error.status}).')}") from None
         except (OSError, ValueError, KeyError, IndexError, TypeError):
             raise Unavailable(f"{to.label} tidak bisa dihubungi.") from None

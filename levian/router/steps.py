@@ -478,6 +478,21 @@ def _as_written(target: str, text: str) -> str:
     return re.sub(r"\w+", lambda m: w if (w := said.get(single(m[0]))) and len(w) < len(m[0]) else m[0], target)
 
 
+_MONTH_NAMES = ("Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember")
+_CLEAR = {"buka_app": "buka {0}", "tutup_app": "tutup {0}{1}", "kecilkan": "kecilkan {0}{1}", "main_game": "main {0}", "buka_proyek": "lanjut {0}", "buka_situs": "buka situs {0}", "ingatkan": "ingatkan {0} {2}", "tambah_tugas": "catat tugas {0} {2}",
+          "tandai_selesai": "tugas {0} sudah selesai", "cek_tugas": "cek tugas {0} {2}", "lihat_jadwal": "lihat jadwal {2}", "buka_folder": "buka folder {0}{3}{4}", "buka_file": "buka file {0}{4}", "cari_file": "cari file {0}",
+          "cari_web": "cari di internet {0}", "putar_lagu": "putar lagu {0}", "atur_suara": "volume {0}", "jalankan_mode": "mode {0}", "catat": "catat {0}"}
+
+
+def clear(step: Guess) -> tuple[Guess, str]:
+    """Langkah dari otak yang tajam sebagai satu kalimat perintah yang tidak ambigu. Kalimat asli user tidak ditafsirkan ulang oleh pola."""
+    time = re.sub(r"\b\d{4}-(\d{2})-(\d{2})(?:T|\s*)", lambda m: f"{int(m[2])} {_MONTH_NAMES[(int(m[1]) - 1) % 12]} ", step.time)
+    time = re.sub(r"(\b[A-Za-z]+) 20\d\d\b", r"\1", time).strip()
+    time = re.sub(r"(?<!jam )(?<![\d.:])(\d{1,2}[.:]\d{2})\b", r"jam \1", time)
+    line = _CLEAR.get(step.action, "{0}").format(step.target, f" kecuali {step.exclude}" if step.exclude else "", time, f" di {step.where}" if step.where else "", f" pakai {step.using}" if step.using else "")
+    return replace(step, time=time), " ".join(line.split())
+
+
 def settle(step: Guess, text: str, scene: Scene, catalog: Catalog, now: datetime, alone: bool = True) -> Command | Question:
     """Satu langkah rencana menjadi perintah pasti, atau pertanyaan. `alone`: satu-satunya langkah, jadi seluruh pesan miliknya."""
     if step.action in ("tutup_app", "kecilkan"):

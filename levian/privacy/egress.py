@@ -29,7 +29,7 @@ def post_ai(body: bytes, key: str, to: Provider) -> dict[str, Any]:
     with httpx.Client(timeout=httpx.Timeout(8, connect=4), follow_redirects=False, trust_env=False) as client:
         reply = client.post(to.url, content=body, headers={to.key_header: key, "content-type": "application/json", **dict(to.headers)})
     if reply.status_code != 200:
-        raise Refused(reply.status_code)
+        raise Refused(402 if reply.status_code == 400 and b"credit balance" in reply.content else reply.status_code)  # saldo kosong dijawab Anthropic dengan 400
     return reply.json()
 
 

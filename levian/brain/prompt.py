@@ -105,8 +105,24 @@ SCOLD = ("(Catatan: jawabanmu barusan berjanji mengerjakan sesuatu padahal langk
          "Bila memang tidak ada aksinya, katakan terus terang di kalimat pertama bahwa kamu tidak bisa, lalu beri jalan lain.)\n")
 
 
+_EXACT = (
+    "\n\nLangkahmu dijalankan PERSIS seperti yang kamu tulis, tanpa dicocokkan lagi dengan kalimat user:\n"
+    "- target: nama lengkap dari daftar, [Keadaan], atau [Hasil]. Semua yang diminta ada, semua yang dibatalkan atau diralat tidak ada.\n"
+    "- waktu untuk tambah_tugas dan ingatkan: tanggal dan jam pasti, YYYY-MM-DD HH.MM, dihitung dari waktu sekarang di [Keadaan]. Jamnya tidak disebut user: tulis tanggalnya saja. Untuk pengingat, waktu itu harus belum lewat.\n"
+    "- Tenggat yang sekaligus minta diingatkan = dua langkah: tambah_tugas dan ingatkan.\n"
+    "- Laporan \"sudah dibuka\", \"sudah dicatat\", \"kututup\" ditambahkan sendiri oleh aplikasi sesudah benar-benar terjadi. Di jawab, jangan mengatakannya; tulis isi yang lain saja, atau kosongkan.\n"
+    "- cek_tugas atau lihat_jadwal tidak perlu bila tugas dan waktunya sudah tertulis di [Keadaan]: jawab langsung dari sana, termasuk nama hari dan sisa waktunya.\n"
+    "- \"Yang itu\", \"bahannya\", \"filenya\" menunjuk hal yang terakhir dibicarakan. Belum tahu nama filenya: cari_file dengan topiknya, atau buka_proyek mata kuliahnya. Bertanya hanya bila mencari pun tidak akan menolong.\n"
+    "- App yang terbuka belum tentu menampilkan file yang diminta: file yang diminta tetap dibuka.\n"
+    "- Meralat isi atau judul tugas yang sudah tercatat: tandai_selesai yang lama, lalu tambah_tugas yang benar.\n"
+    "- Rincian yang user minta diingat (bagiannya apa, ruangnya di mana, dengan siapa) -> ingat, di samping tambah_tugas untuk tenggatnya.\n"
+    "- Tulisan yang dikirim atas nama user memakai namanya bila tertulis di [Keadaan]."
+)
+"""Tambahan untuk otak yang tajam (`sharp`): tidak ada kode yang menebak ulang nama dan waktunya."""
+
+
 @lru_cache(1)
-def system() -> str:
+def system(sharp: bool = False) -> str:
     actions = "\n".join(f"- {k}: {v}" for k, v in _CHOICES.items())
     examples = "\n\n".join(f"{t if t.startswith('[') else '[Pesan]' + chr(10) + t}\n-> {json.dumps(a, ensure_ascii=False)}" for t, a in _EXAMPLES)
     return (
@@ -168,6 +184,7 @@ def system() -> str:
         "- Keluhan yang bisa diringankan dari laptop (berisik, silau, lemot, buru-buru mau presentasi): langsung kerjakan yang ringan dan mudah dibatalkan (kecilkan suara, buka halaman setelannya, buka bahannya), bukan hanya menasihati.\n"
         "- Bila tindakan atau bendanya tetap tidak jelas -> langkah kosong dan bertanya. Jangan menebak.\n\n"
         f"Contoh:\n{examples}"
+        f"{_EXACT if sharp else ''}"
     )
 
 
@@ -265,9 +282,13 @@ def message(text: str, scene: str = "") -> str:
     return f"{scene}[Pesan]\n{text}"
 
 
+_FENCE = re.compile(r"[<>]{2,}")
+"""Penanda isi berkas. Tidak boleh bisa ditulis oleh berkasnya sendiri."""
+
+
 def findings(text: str, seen: Iterable[tuple[str, str]], left: Iterable[Guess]) -> str:
     """Pesan yang sama, ditambah yang baru saja diperiksa. Ditaruh di ujung supaya bagian depannya tetap terpakai dari cache."""
-    rows = [f"- {said}" + (f" Isi berkasnya:\n<<<\n{inside.replace('<<<', '').replace('>>>', '')}\n>>>" if inside else "") for said, inside in seen]
+    rows = [f"- {said}" + (f" Isi berkasnya:\n<<<\n{_FENCE.sub(' ', inside)}\n>>>" if inside else "") for said, inside in seen]
     waiting = "; ".join(f"{s.action} {s.target}{f' ({s.time})' if s.time else ''}".strip() for s in left)
     return (f"{text}\n[Hasil]\n" + "\n".join(rows) + (f"\n(Tindakan yang tadi kamu rencanakan dan belum dikerjakan: {waiting}. Tulis lagi di langkah bila masih perlu, dengan isi yang sudah pasti.)" if waiting else "")
             + "\n(Langkah periksa di atas sudah selesai. Tulis jawab untuk user dari hasilnya, dan langkah untuk tindakan yang masih perlu.)")

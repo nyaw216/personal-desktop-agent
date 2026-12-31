@@ -8,7 +8,7 @@ from collections.abc import Callable, Iterable
 from datetime import datetime, timedelta
 from typing import Any
 
-from levian.actions.work import when
+from levian.actions.work import _MONTHS, when
 from levian.contracts import Item
 from levian.memory.db import Memory
 from levian.router.steps import Scene, names
@@ -17,12 +17,23 @@ from levian.router.timeparse import NAMED_NOT
 _QUIET_HOURS = 3
 _FRESH_SECONDS = 600
 """Setelah jam segini tidak ada kabar, pesan berikutnya memulai obrolan baru."""
-_KEEP = ("id", "status", "steps", "details", "plan", "how", "source", "ms", "opened")
+_KEEP = ("id", "status", "steps", "details", "plan", "how", "source", "ms", "opened", "notice")
 YES = re.compile(r"(?:ya+|iya+|iyo+|y|yes|yoi|yup|yep|oke?|okay|sip+|gas+|gaskeun|boleh|lanjut(?:in|kan)?|setuju|betul|bener|silakan|jalanin|kerjakan|kerjain|do it|sure)(?:[\s,]+(?:ya|dong|deh|aja|lah|ingat|lanjut(?:in|kan)?|gas|boleh|betul|bener|sekarang|semua(?:nya)?|tutup))*[\s.!]*", re.I)
 NO = re.compile(r"(?:g|ga+|gak|ngga+k?|engga+k?|nggak|tidak|jangan|batal(?:in|kan)?|no|nope|cancel)(?:[\s,]+(?:jadi|usah|dulu|deh|dong|ah|aja))*[\s.!]*", re.I)
 _DATED = re.compile(r"(?:Senin|Selasa|Rabu|Kamis|Jumat|Sabtu|Minggu), \d")
 _DAYS = ("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu")
 _ORDER = {w: n for n, group in enumerate((("pertama", "satu", "atas"), ("kedua", "dua"), ("ketiga", "tiga"))) for w in group}
+
+
+def _day(moment: datetime) -> str:
+    return f"{_DAYS[moment.weekday()]} {moment.day} {_MONTHS[moment.month - 1]}"
+
+
+def _exact(moment: datetime, now: datetime) -> str:
+    """"Jumat 1 Jan 23.59 (besok, 29 jam lagi)": hari dan sisa waktunya sudah dihitung, jadi otak tidak perlu menebak."""
+    days, hours = (moment.date() - now.date()).days, (moment - now).total_seconds() / 3600
+    left = f"{hours * 60:.0f} menit lagi" if 0 <= hours < 1 else f"{hours:.0f} jam lagi" if 0 <= hours < 48 else f"{days} hari lagi" if hours > 0 else "sudah lewat"
+    return f"{_day(moment)} {moment:%H.%M} ({'hari ini, ' if days == 0 else 'besok, ' if days == 1 else ''}{left})"
 
 
 class Talk:
@@ -109,10 +120,11 @@ class Talk:
         rows = self._memory.messages(self.chat, 9) if self.chat else []
         return Scene(visible, hidden, self.recent, " \n".join(r["text"] for r in rows[:-1]))
 
-    def script(self, scene: Scene) -> str:
-        """Keadaan dan obrolan untuk otak lokal. Tidak pernah dipakai untuk AI luar."""
+    def script(self, scene: Scene, known: Iterable[str] = ()) -> str:
+        """Keadaan dan obrolan untuk otak lokal. Tidak pernah dipakai untuk AI luar. `known`: baris tambahan tentang user."""
         now = self._now()
-        lines = [f"[Keadaan]\nSekarang: {_DAYS[now.weekday()]} {now:%Y-%m-%d %H.%M}", f"App terbuka: {', '.join(i.label for i in scene.visible) or 'tidak ada'}"]
+        days = "; ".join(_day(now + timedelta(days=n)) for n in range(1, 11))
+        lines = [f"[Keadaan]\nSekarang: {_DAYS[now.weekday()]} {now:%Y-%m-%d %H.%M}. Hari berikutnya: {days}", *known, f"App terbuka: {', '.join(i.label for i in scene.visible) or 'tidak ada'}"]
         if scene.hidden:
             lines.append(f"Di latar: {', '.join(i.label for i in scene.hidden[:12])}")
         if scene.playing:
@@ -123,10 +135,10 @@ class Talk:
         if taught:
             lines.append(f"Kegiatan yang diajarkan user: {'; '.join(taught[-12:])}")
         tasks = self._memory.tasks()
-        near = [f"{t['title']}{f' ({t['course']})' if t['course'] else ''} {when(datetime.fromisoformat(t['due']), now)}" for t in tasks[:8]]
+        near = [f"{t['title']}{f' ({t['course']})' if t['course'] else ''} {_exact(datetime.fromisoformat(t['due']), now)}" for t in tasks[:8]]
         lines.append(f"Tugas tercatat: {'; '.join(near) or 'tidak ada'}{f'; dan {len(tasks) - 8} lagi' if len(tasks) > 8 else ''}. (LMS belum terhubung, jadi yang hanya ada di sana tidak terlihat.)")
         if cards := self._memory.reminders(now)[:5]:
-            lines.append(f"Pengingat terpasang: {'; '.join(f'{c['title']} {when(datetime.fromisoformat(c['at']), now)}' for c in cards)}")
+            lines.append(f"Pengingat terpasang: {'; '.join(f'{c['title']} {_exact(datetime.fromisoformat(c['at']), now)}' for c in cards)}")
         if facts := self._memory.facts()[-40:]:
             lines.append(f"Yang kuingat tentang user: {'; '.join(f['text'].rstrip('.') for f in facts)}"[:4000])
         titles = {t["id"]: t["title"] for t in tasks}
@@ -141,7 +153,7 @@ class Talk:
                 notes = [f"{s['label']} {'gagal: ' + s['note'] if s['state'] == 'gagal' else s['state']}" for s in row["data"].get("steps", []) if s["state"] in ("gagal", "selesai")]
                 planned = [f"{d['day']} {i['time']} {i['title']}" for d in row["data"].get("plan", []) for i in d["items"]][:6]
                 shown = "; ".join((*planned, *row["data"].get("details", [])[:5], *notes))
-                lines.append(f"{'Levian' if row['role'] == 'levian' else 'User'}: {row['text'][:room]}" + (f" ({shown[:300]})" if shown else ""))
+                lines.append(f"{'Levian' if row['role'] == 'levian' else 'User'}: {row['text'][:room].replace(chr(10), chr(10) + '  ')}" + (f" ({shown[:300]})" if shown else ""))
         if self.waiting:
             lines.append(f"(Levian masih menunggu jawaban: {', '.join(o['label'] for o in self.waiting['options']) or names([Item('app', '', s['label']) for s in self.waiting['steps']]) or self.waiting['message'][:120]})")
         return "\n".join(lines) + "\n"
