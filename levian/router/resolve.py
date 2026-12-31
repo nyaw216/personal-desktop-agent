@@ -279,8 +279,8 @@ def _isi(guess: Guess, action: str, text: str, catalog: Catalog, now: datetime) 
                 if bagian.strip() and not any(s < akhir and dari < e for s, e, _ in kena):  # "Interaksi Manusia dan Komputer" itu satu nama
                     dekat = [(k, e) for k, e in pool if _disebut(bagian, e)]
                     if 1 <= len(dekat) <= 3:
-                        return Question(f"Aku tidak menemukan \"{bagian.strip()[:40]}\". Maksudmu ini?", tuple(Command(action if action == "tutup_app" else _AKSI[k], (_item(k, e),), source=kirim) for k, e in dekat))
-                    return Question(_HILANG.format(bagian.strip()[:40]), needs="nama")
+                        return Question(f"Aku tidak menemukan \"{bagian.strip()[:40]}\". Maksudmu ini?", tuple(Command(action if action == "tutup_app" else _AKSI[k], (_item(k, e),), source=kirim) for k, e in dekat), lost=bagian.strip()[:40])
+                    return Question(_HILANG.format(bagian.strip()[:40]), needs="nama", lost=bagian.strip()[:40])
         hasil = match(sumber, pool)
         if not hasil:
             if action == "main_game" and not target and _PENYAKIT.search(text):
@@ -288,7 +288,7 @@ def _isi(guess: Guess, action: str, text: str, catalog: Catalog, now: datetime) 
             return Question("Yang mana? Aku tidak menemukan namanya di laptop ini.")
         # Otak yang sudah menyebut semua bendanya tidak perlu dicurigai lagi: "yutub sama netflix" -> "YouTube, Netflix".
         if (guess.source == "lokal" or "," not in target) and (x := _asing(text, match(text, pool))):
-            return Question(_HILANG.format(x[:40]), needs="nama")
+            return Question(_HILANG.format(x[:40]), needs="nama", lost=x[:40])
 
         def jadikan(k: str) -> str:
             if action in ("tutup_app", "buka_proyek"):

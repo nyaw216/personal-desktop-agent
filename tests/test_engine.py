@@ -196,12 +196,14 @@ def test_passwords_are_not_written_to_notes(ctx):
 
 
 def test_quiz_mode_without_lms_address_opens_nothing(ctx, nothing_real):
+    ctx.settings.update(modes={"kuis": {"split": ["lms", "gemini"]}})
     reply = engine(ctx, Guess("jalankan_mode", "kuis", confidence=SURE)).command("siapin kuis")
     assert reply["status"] == "ditolak" and "belum diisi" in reply["message"] and nothing_real == []
 
 
 def test_mode_reply_names_the_mode_so_the_opened_apps_make_sense(ctx, monkeypatch):
     monkeypatch.setattr(launch, "alive", lambda apps: {a.id: "jendela" for a in apps})
+    ctx.settings.update(modes={"main": {"apps": ["Steam", "Discord", "Spotify"]}})
     said = engine(ctx, Guess("jalankan_mode", "main", confidence=SURE)).command("mode main")["message"]
     assert said.startswith("Mode ") and all(name in said for name in ("Steam", "Discord", "Spotify"))
 

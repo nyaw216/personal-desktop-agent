@@ -15,11 +15,12 @@ import psutil
 
 from levian import config
 from levian.actions import launch, work
-from levian.actions.base import Context
+from levian.actions.base import Context, names
 from levian.brain import models, prompt
 from levian.brain.local import LocalBrain
-from levian.contracts import Entry
+from levian.contracts import Command, Entry, Item
 from levian.engine import Engine
+from levian.habits import clock
 from levian.memory.db import Memory
 from levian.privacy.gateway import Gateway
 from levian.router.classifier import Router
@@ -30,6 +31,7 @@ log = logging.getLogger("levian")
 _SERVICES = {"haiku": "LEVIAN_ANTHROPIC", "gemini": "LEVIAN_GOOGLE"}
 _USER = "api"
 _IDLE_SECONDS = 300
+_KNOWN_APPS = ("Spotify", "Google Chrome", "Microsoft Edge", "Firefox", "Word", "Excel", "Notion", "Figma", "Canva", "WhatsApp", "Discord", "Steam", "Notepad")
 _DAYS = ("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu")
 _MONTHS = ("Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember")
 
@@ -59,6 +61,7 @@ class Runtime:
         self._stop, self._wake = threading.Event(), threading.Event()
         self._threads: list[threading.Thread] = []
         self._showing: tuple[int, bool] | None = None
+        self._seen: set[str] | None = None
 
     # Hidup dan mati
 
@@ -87,11 +90,13 @@ class Runtime:
         self.ctx.games = apps.games()
         self.ctx.catalog.game = apps.game_entries(self.ctx.games)
         self.ctx.catalog.situs = [Entry(k, k.upper() if len(k) < 4 else k.capitalize()) for k in self.settings["sites"]]
+        self.ctx.catalog.nickname(self.settings["nicknames"])
 
     def _prepare(self) -> None:
         try:
             self.ctx.apps = apps.installed()
             self.ctx.catalog.app = apps.entries(self.ctx.apps, self.settings["app_aliases"])
+            self.ctx.catalog.nickname({"browser": self._browser(), **self.settings["nicknames"]})
             self.engine.router.predict("halo", self.ctx.catalog, datetime.now())  # memuat pengenal kalimat sebelum perintah pertama
             self._loose = [row for row in work.loose_ends(self.ctx, 6) if row[2]]
         except Exception as error:  # tanpa daftar app, Levian tetap bisa dipakai untuk tugas dan file
@@ -197,6 +202,24 @@ class Runtime:
         opened = [a.id for a in self.ctx.apps.values() if a.folder and any(a.owns(exe) for exe in shown)]
         if opened:
             self.memory.save_session(self.ctx.boot, opened[:12], next(iter(self.ctx.projects), ""))
+        if self.ctx.apps:
+            self._watch(opened, datetime.now())
+
+    def _watch(self, visible: list[str], now: datetime) -> None:
+        """Mencatat app yang baru muncul sejak pemeriksaan sebelumnya. Hanya nama app dan jamnya, hanya di laptop ini."""
+        if not self.settings["learn"]:
+            self._seen = None
+            return
+        if self._seen is None:  # Levian baru jalan: yang sudah tercatat sejak laptop menyala bukan pembukaan baru
+            self._seen = {app for _, app in self.memory.opens(datetime.fromisoformat(self.ctx.boot))}
+        self.memory.add_opens(now, [i for i in visible if i not in self._seen and not launch.is_tool(self.ctx.apps[i].name)])
+        self._seen = set(visible)
+
+    def _browser(self) -> str:
+        try:
+            return launch.browser(self.ctx).name
+        except launch.ActionError:
+            return ""
 
     # Beranda
 
@@ -222,15 +245,31 @@ class Runtime:
         for name, _, ahead in self._loose:
             items.append({"id": f"git-{name}", "level": "info", "text": f"{ahead} commit di {name} belum di-push.", "command": {"label": "Buka", "text": f"lanjut {name}"}})
         items.sort(key=lambda i: i["level"] != "mendesak")
-        chips = [{"label": "Main", "text": "mau main"}, {"label": "Ngoding", "text": "mau ngoding"}]
+        if not items and not self.settings["first_run"] and (groups := self.engine.groups()):
+            group, together = groups[0]
+            listed = names([i.label for i in together])
+            items.append({"id": f"kebiasaan-{'-'.join(group.apps)}", "level": "info", "text": f"{listed} sering kamu buka bareng, biasanya sekitar {clock(group.around)}. Mau jadi satu perintah?",
+                          "command": {"label": "Jadikan satu", "text": f"jadikan satu perintah: {', '.join(i.label for i in together)}"}})
+        chips = [{"label": label, "text": f"mau {mode}"} for mode, label in (("main", "Main"), ("ngoding", "Ngoding")) if self._ready(mode)]
         if recent := self._recent_course():
             chips.insert(0, {"label": f"Lanjut {self._short(recent)}", "text": f"lanjut {recent}"})
+        chips += [{"label": r["label"][:20].capitalize(), "text": r["label"]} for r in sorted(self.memory.routines(), key=lambda r: r["at"], reverse=True) if r["key"].startswith("=")][:max(0, 3 - len(chips))]
         if self.memory.last_session(self.ctx.boot):
             chips.append({"label": "Seperti kemarin", "text": "seperti kemarin"})
         state = self.brain.state
         label = {"siap": "Otak lokal siap", "mati": "Otak lokal istirahat", "belum_ada": "Otak lokal belum diunduh (opsional)", "mengunduh": f"Mengunduh otak lokal {self.brain.percent}%"}[state]
         return {"greeting": greeting(now, self.settings["name"]), "date_text": f"{_DAYS[now.weekday()]}, {now.day} {_MONTHS[now.month - 1]}", "items": items[:3],
-                "empty_text": "Tidak ada yang mendesak.", "chips": chips[:4], "private": self.ctx.private(), "brain": {"state": state, "label": label}, "first_run": self.settings["first_run"]}
+                "empty_text": "Tidak ada yang mendesak.", "chips": chips[:4], "private": self.ctx.private(), "brain": {"state": state, "label": label}, "first_run": self.settings["first_run"], "examples": self._examples()}
+
+    def _ready(self, mode: str) -> bool:
+        return self.engine._knows(Command("jalankan_mode", (Item("mode", mode, mode),)))
+
+    def _examples(self) -> list[str]:
+        """Contoh dari app yang benar-benar ada di laptop ini, supaya percobaan pertama pasti jalan."""
+        here = [n for n in _KNOWN_APPS if any(a.name.lower() == n.lower() for a in self.ctx.apps.values())][:2]
+        first = [f"buka {here[0].lower()}"] if here else []
+        teach = [f"kalau aku mau kerja, buka {' sama '.join(n.lower() for n in here)}"] if len(here) > 1 else []
+        return [*first, *teach, "kok laptopku ngelag?", "kamu bisa apa aja?"][:4]
 
     def _short(self, course: str) -> str:
         """Sebutan pendek mata kuliah, supaya tombolnya tidak terpotong."""

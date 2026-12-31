@@ -72,6 +72,7 @@ class Changes(_Body):
     panel: bool | None = None
     name: Annotated[str, StringConstraints(strip_whitespace=True, max_length=30)] | None = None
     lms_url: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] | None = None
+    learn: bool | None = None
 
 
 def _error(status: int, code: str, reason: str, action: str) -> JSONResponse:
@@ -232,7 +233,7 @@ def create_app(token: str, port: int, runtime: Runtime) -> FastAPI:
         s, b = runtime.settings, runtime.brain
         return {"brain_mode": s["brain_mode"], "cloud": {"chosen": runtime.gateway.provider.id, "has_key": bool(read_key(runtime.gateway.provider.id)), "month_usd": round(runtime.gateway.month_usd(), 4), "limit_usd": s["limit_usd"]},
                 "model": {"id": b.model.id, "label": b.model.label, "size_mb": b.model.size_mb, "state": b.state, "percent": b.percent, "error": b.error},
-                "autostart": autostart.enabled(), "panel": s["panel"], "hotkey": runtime.hotkey, "hotkey_ok": runtime.hotkey_ok, "name": s["name"],
+                "autostart": autostart.enabled(), "panel": s["panel"], "hotkey": runtime.hotkey, "hotkey_ok": runtime.hotkey_ok, "name": s["name"], "learn": s["learn"],
                 "retention_days": config.RETENTION_DAYS, "lms_url": s["sites"].get("lms", "")}
 
     from levian.shell import autostart
@@ -252,6 +253,8 @@ def create_app(token: str, port: int, runtime: Runtime) -> FastAPI:
             changes["sites"] = {**runtime.settings["sites"], "lms": url}
         if (on := changes.pop("autostart", None)) is not None:
             autostart.enable(on)
+        if changes.get("learn") is False:
+            runtime.memory.clear_opens()
         if "limit_usd" in changes:
             changes["limit_usd"] = float(changes["limit_usd"])
         runtime.settings.update(**changes)

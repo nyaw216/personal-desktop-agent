@@ -46,16 +46,18 @@ def test_added_step_still_runs_when_the_usual_part_fails_and_the_failure_is_told
 def test_unknown_activity_offers_to_learn_and_runs_right_away(ctx, nothing_real, everything_opens):
     levian = engine(ctx, Guess("tanya", confidence=UNSURE))
     assert "belum tahu" in levian.command("aku mau lakuin rekaman podcast")["message"]
-    asked = levian.command("discord, spotify")
-    assert asked["status"] == "konfirmasi" and "rekaman podcast" in asked["message"]
-    assert levian.choose(asked["confirm"]["token"])["status"] == "selesai" and len(nothing_real) == 2
+    done = levian.command("discord, spotify")  # Levian yang bertanya, jadi jawabannya langsung dikerjakan dan diingat
+    assert done["status"] == "selesai" and "rekaman podcast" in done["message"] and len(nothing_real) == 2 and steps(ctx) == [["Discord", "Spotify"]]
+    levian.choose(next(o["token"] for o in done["options"] if o["label"] == "Jangan diingat"))
+    assert steps(ctx) == []
 
 
 def test_misheard_app_is_named_and_the_lesson_continues(ctx):
     levian = engine(ctx, Guess("tanya", confidence=UNSURE))
     levian.command("aku mau rekaman podcast")
     assert "obs" in levian.command("discord, obs")["message"]
-    assert levian.command("discord")["details"] == ["Discord"]
+    levian.command("discord")
+    assert steps(ctx) == [["Discord"]]
 
 
 def test_juga_adds_while_a_new_lesson_replaces(ctx):

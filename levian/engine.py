@@ -19,7 +19,7 @@ from levian.actions.base import ActionError, Choice, Context, Preview
 from levian.brain import prompt
 from levian.brain.local import LocalBrain, LocalUnavailable
 from levian.contracts import ACTIONS, Command, Guess, Item, Plan, Question
-from levian.privacy import red
+from levian.learning import TOKEN_LIFE, Learning
 from levian.privacy.gateway import Blocked, Gateway, Unavailable
 from levian.privacy.providers import ALL as PROVIDERS
 from levian.router import steps, timeparse
@@ -33,7 +33,6 @@ Emit = Callable[[dict[str, Any]], None]
 # AI luar belum terbukti salah jalannya di bawah 2% (docs/HASIL_UJI.md), jadi selain membaca, ia menunggu satu klik.
 _READS = frozenset({"cek_tugas", "cek_laptop", "status_git", "cari_file", "cek_app"})
 MAX_TEXT = 500
-_TOKEN_LIFE = 300
 
 TITLES = {
     "buka_app": "Buka app", "tutup_app": "Tutup app", "jalankan_mode": "Siapkan mode", "main_game": "Main game", "buka_proyek": "Lanjut kuliah atau proyek",
@@ -45,10 +44,7 @@ TITLES = {
 _AGAIN = {"ingatkan": "ingatkan", "tambah_tugas": "catat tugas", "catat": "catat", "buka_folder": "buka folder", "cari_web": "cari di internet", "putar_lagu": "putar lagu", "atur_suara": "volume"}
 """Awal kalimat untuk menyambung jawaban ke satu langkah yang masih kurang isinya."""
 
-_DEED = re.compile(r"\b(?:di)?(?:buka|tutup|hapus|kirim|pesan|pesen|beli|bayar|transfer|ingat|inget|catat|unduh|download|install|uninstall|mati|matiin|restart|shutdown|cari|cek|close|open|jangan)(?:in|kan|i)?\b", re.I)
-"""Perintah yang gagal dikenali bukan kegiatan yang perlu diajari."""
 _PLAIN = re.compile(r"(?:(?:tolong|tlg|eh)\s+)?(ing[ae]t(?:in|kan)|catat|catet|note)\b", re.I)
-_OTHER_DEED = re.compile(r"(?:(?:tolong|tlg|coba)\s+)?(?:tutup|close|mati|main|cek|cari|catat|ingat|inget|lanjut|rapi|ada\b|apa\b|kenapa|kok\b|jangan|ga\s?jadi|gak\s?jadi)", re.I)
 _WHY = re.compile(r"\b(?:kenapa|knp|napa|ngapa|why|kok|alasan(?:nya)?|sebab(?:nya)?|penyebab(?:nya)?)\b", re.I)
 _WENT_WRONG = re.compile(r"\b(?:gagal|error|salah|belum|tadi|barusan|g[ie]tu|begitu|ditolak|nolak|fail(?:ed)?|gabisa|(?:g|ga|gak|gk|nggak|tidak|tdk)\s?(?:bisa|jalan|jadi|mau|kebuka|ketutup))\b", re.I)
 _RECALL = re.compile(r"\b(?:tadi|barusan|terakhir)\b.*\b(?:ngapain|ngelakuin|lakuin|lakukan|kerja(?:in|kan))\b|\b(?:ngapain|ngelakuin|lakuin|lakukan|kerja(?:in|kan))\b.*\b(?:tadi|barusan)\b", re.I)
@@ -114,16 +110,6 @@ class _Pending:
 
 
 @dataclass
-class _Lesson:
-    key: str
-    label: str
-    steps: tuple[Item, ...]
-    expires: float
-    run: bool
-    """Langsung dijalankan setelah disimpan: user mengajarkannya di tengah kegiatan."""
-
-
-@dataclass
 class _Past:
     text: str
     action: str
@@ -138,8 +124,9 @@ class _Turn:
     meaning: str = ""
 
 
-class Engine:
+class Engine(Learning):
     def __init__(self, ctx: Context, router: Router, brain: LocalBrain, gateway: Gateway) -> None:
+        super().__init__()
         self.ctx, self.router, self.brain, self.gateway = ctx, router, brain, gateway
         self.talk = Talk(ctx.memory, ctx.now)
         self._pending: dict[str, _Pending] = {}
@@ -148,8 +135,6 @@ class Engine:
         self._working = threading.Lock()
         self._halt = threading.Event()
         self._turn = _Turn()
-        self._lessons: dict[str, _Lesson] = {}
-        self._learning: tuple[str, float] | None = None
         self._unfinished: tuple[str, str, str, float] | None = None
         """(kalimat, aksi, yang kurang, batas waktu): pertanyaan "Kapan?" yang menunggu jawaban."""
         self._last = 0
@@ -177,7 +162,7 @@ class Engine:
     def cancel(self, token: str) -> dict[str, Any]:
         with self._lock:
             self._pending.pop(token, None)
-            self._lessons.pop(token, None)
+            self._later.pop(token, None)
         return self._guard("", lambda: self._reply("ngobrol", "Oke, tidak jadi. Tidak ada yang berubah."))
 
     def correct(self, reply_id: int) -> dict[str, Any]:
@@ -193,7 +178,7 @@ class Engine:
         """Pindah obrolan. Pertanyaan yang menunggu di obrolan lama ditinggalkan."""
         with self._working:
             self.talk.open(chat)
-            self._unfinished = self._learning = None
+            self._unfinished = self._learning = self._naming = self._lost = None
 
     def forget_chat(self, chat: int | None) -> int:
         """Hapus satu obrolan, atau semuanya. Menunggu pekerjaan yang sedang jalan supaya jawabannya tidak ditulis ke obrolan yang sudah tidak ada."""
@@ -220,7 +205,7 @@ class Engine:
             except Exception as error:  # batas terakhir: user tidak boleh melihat layar kosong
                 log.error("perintah gagal: %s", type(error).__name__)
                 reply = self._reply("gagal", "Ada yang salah di sisiku dan perintahnya tidak selesai. Coba sekali lagi, ya.")
-            return self.talk.answer(reply, _TOKEN_LIFE)
+            return self.talk.answer(reply, TOKEN_LIFE)
         finally:
             self._turn = _Turn()
             self._working.release()
@@ -263,10 +248,9 @@ class Engine:
 
     def _take(self, token: str, skip: frozenset[str] = frozenset()) -> dict[str, Any]:
         with self._lock:
-            entry, lesson = self._pending.pop(token, None), self._lessons.pop(token, None)
-        if lesson and lesson.expires > time.monotonic():
-            self._turn.text = lesson.label
-            return self._learn(lesson)
+            entry, later = self._pending.pop(token, None), self._later.pop(token, None)
+        if later and later[0] > time.monotonic():
+            return later[1](skip)
         if entry is None or entry.expires < time.monotonic():
             self._turn.text = ""
             return self._reply("ditolak", "Pilihan itu sudah kedaluwarsa. Ketik ulang perintahnya, ya.")
@@ -342,106 +326,6 @@ class Engine:
             parts.append(f"Sisanya berhasil: {', '.join(map(_spoken, fine))}.")
         self._turn.text = ""
         return self._reply("ngobrol", " ".join(parts))
-
-    # Rutinitas yang diajarkan user
-
-    def _teach(self, text: str) -> dict[str, Any] | None:
-        """Mengajari, melupakan, atau menjalankan rutinitas. None bila ini perintah biasa."""
-        rows, learning, self._learning = self.ctx.memory.routines(), self._learning, None
-        if routines.asks_for_list(text):
-            details = tuple(f"{r['label']}: {routines.shown(r)}" for r in rows)
-            message = f"Ada {len(rows)} rutinitas yang kuingat." if rows else "Belum ada. Ajari aku, misalnya \"kalau aku mau nonton, buka chrome sama spotify\"."
-            return self._reply("selesai", message, details)
-        if (phrase := routines.forget(text)) and (row := self._routine_for(phrase, rows)):
-            self.ctx.memory.delete_routine(row["id"])
-            return self._reply("selesai", f"Oke, rutinitas \"{row['label']}\" kulupakan.")
-        if lesson := routines.read(text, self.ctx.catalog):
-            return self._propose(lesson, run=False)
-        if learning and learning[1] > time.monotonic() and not _OTHER_DEED.match(text):
-            found, unknown = routines.steps_in(text, self.ctx.catalog)
-            if found:
-                self._learning = learning if unknown else None  # satu nama meleset: user cukup menyebut ulang
-                return self._propose(routines.Lesson(learning[0], found, unknown), run=True)
-        if row := next((r for r in rows if r["key"] == routines.phrase_key(text)), None):
-            return self._run_routine(row["steps"])
-        return None
-
-    def _routine_for(self, phrase: str, rows: list[dict[str, Any]]) -> dict[str, Any] | None:
-        built_in = self._built_in(phrase)
-        keys = {routines.phrase_key(phrase), routines.key(built_in) if built_in else ""}
-        return next((r for r in rows if r["key"] in keys), None)
-
-    def _built_in(self, phrase: str) -> Command | None:
-        """Perintah yang sudah dipahami tanpa diajari, kalau ada."""
-        now = self.ctx.now()
-        guess = self.router.predict(phrase, self.ctx.catalog, now)
-        found = resolve(guess, phrase, self.ctx.catalog, now) if guess.confidence >= THRESHOLD else None
-        return found if isinstance(found, Command) else None
-
-    def _propose(self, lesson: routines.Lesson, run: bool) -> dict[str, Any]:
-        """Tunjukkan dulu yang ditangkap. Tidak ada yang disimpan tanpa klik."""
-        if lesson.unknown or not lesson.steps:
-            if {"tutup", "tutupin", "close"} & set(lesson.unknown.lower().split()):
-                return self._reply("ditolak", "Rutinitas baru bisa membuka sesuatu, belum bisa menutup. Sebut yang dibuka saja.")
-            missing = f"Aku belum nemu \"{lesson.unknown[:40]}\" di laptop ini." if lesson.unknown else "Yang harus dibuka apa saja?"
-            return self._reply("pilih", f"{missing} Sebut nama app, game, atau mata kuliahnya. Untuk situs, tulis alamatnya, misalnya netflix.com.")
-        if red.find(lesson.phrase):
-            return self._reply("ditolak", "Kalimat itu memuat data pribadi, jadi tidak kusimpan. Coba nama yang lebih pendek.")
-        built_in = self._built_in(lesson.phrase)
-        if built_in and built_in.action not in routines.ATTACHABLE:
-            return self._reply("ditolak", f"\"{lesson.phrase}\" sudah punya arti sendiri ({TITLES[built_in.action].lower()}). Pakai nama lain, ya.")
-        key = routines.key(built_in) if built_in else routines.phrase_key(lesson.phrase)
-        old = self.ctx.memory.routine(key)
-        items = lesson.steps
-        if old and lesson.adds:
-            items = tuple(dict.fromkeys((*(Item(*s) for s in old["steps"]), *items)))
-        if built_in:
-            items = tuple(i for i in items if i not in built_in.items)
-            if not items:
-                return self._reply("ditolak", "Itu memang sudah kubuka setiap kali kamu minta.")
-        label = old["label"] if old else lesson.phrase
-        token = secrets.token_urlsafe(18)
-        with self._lock:
-            now = time.monotonic()
-            self._lessons = {k: v for k, v in self._lessons.items() if v.expires > now}
-            self._lessons[token] = _Lesson(key, label, items, now + _TOKEN_LIFE, run)
-        usual = ", ".join(i.label for i in built_in.items) if built_in else ""
-        what = f"Setiap \"{label}\", selain {usual or 'yang biasa'}, aku juga buka ini?" if built_in else f"Setiap \"{label}\", aku buka ini?"
-        once = []
-        if run:  # yang diketik mungkin perintah biasa, bukan jawaban
-            with self._lock:
-                self._lessons[single := secrets.token_urlsafe(18)] = _Lesson("", label, items, now + _TOKEN_LIFE, run)
-            once = [{"label": "Buka sekali ini saja", "token": single}]
-        return self._reply("konfirmasi", what, tuple(i.label for i in items), options=once, confirm={"label": "Ingat dan buka" if run else "Ya, ingat", "token": token})
-
-    def _learn(self, lesson: _Lesson) -> dict[str, Any]:
-        found = [[i.kind, i.id, i.label] for i in lesson.steps]
-        if not lesson.key:
-            return self._run_routine(found)
-        known = self.ctx.settings["sites"]
-        fresh = {i.id: f"https://{i.id}" for i in lesson.steps if i.kind == "situs" and i.id not in known}
-        if fresh:
-            self.ctx.settings.update(sites={**known, **fresh})
-        self.ctx.memory.save_routine(lesson.key, lesson.label, [(i.kind, i.id, i.label) for i in lesson.steps])
-        if lesson.run:
-            return self._run_routine((self.ctx.memory.routine(lesson.key) or {})["steps"])
-        return self._reply("selesai", f"Kuingat. Bilang saja \"{lesson.label}\". Kalau berubah pikiran: \"lupain {lesson.label}\".")
-
-    def _run_routine(self, items: list[list[str]]) -> dict[str, Any]:
-        return self._run(_Job(tuple(routines.commands(Item(*i) for i in items)), self._turn.text, "Rutinitas yang pernah kamu ajarkan.", source="klik", habits=False))
-
-    def _offer_lesson(self, text: str) -> dict[str, Any] | None:
-        """Kegiatan yang belum dikenal: tawarkan untuk diajari."""
-        phrase = self._activity(text)
-        return self._reply("pilih", f"Aku belum tahu \"{phrase[:60]}\" itu perlu apa. Sebut yang harus kubuka, misalnya \"chrome, spotify, netflix.com\", nanti kuingat.") if phrase else None
-
-    def _activity(self, text: str) -> str | None:
-        """Kegiatan yang disebut user. Diingat, jadi bila pesan berikutnya menyebut app, Levian bisa menawarkan rutinitas."""
-        phrase = routines.wanted(text)
-        if not phrase or red.find(phrase) or _DEED.search(phrase):
-            return None
-        self._learning = (phrase, time.monotonic() + _TOKEN_LIFE)
-        return phrase
 
     # Memahami
 
@@ -604,6 +488,7 @@ class Engine:
         if ready:
             return self._begin(_Job(ready, text, plan.meaning, _honest(plan.say, True, tuple(c.action for c in ready))[0], source, tuple(asks), tuple(_open_row(*a) for a in asks)))
         step, question = asks[0]
+        self._miss(asks)
         self._turn.source = source
         if len(asks) == 1 and not question.options and not question.needs and not question.refused and source == "lokal" and (offer := self._offer_lesson(text)):
             return offer
@@ -619,7 +504,7 @@ class Engine:
                 options = self._offer([(self._label(c), c) for c in question.options[:5]], text, twin=len(asks) == 1 and _twins(question))
             elif question.needs in ("waktu", "isi"):
                 again = text if len(asks) == 1 and not steps.tangled(text) else f"{_AGAIN.get(step.action, '')} {step.target}".strip()
-                self._unfinished = (again, step.action, question.needs, time.monotonic() + _TOKEN_LIFE)
+                self._unfinished = (again, step.action, question.needs, time.monotonic() + TOKEN_LIFE)
         return " ".join(dict.fromkeys(q.message for _, q in asks)), options
 
     def _nearest(self, text: str) -> list[tuple[str, Command]]:
@@ -654,7 +539,7 @@ class Engine:
             for label, thing in options:
                 token = secrets.token_urlsafe(18)
                 job = thing if isinstance(thing, _Job) else _Job((thing,), text, source=thing.source)
-                self._pending[token] = _Pending(job, approved, now + _TOKEN_LIFE, wrong, twin)
+                self._pending[token] = _Pending(job, approved, now + TOKEN_LIFE, wrong, twin)
                 result.append({"label": label, "token": token})
         return result
 
@@ -663,6 +548,14 @@ class Engine:
     def _begin(self, job: _Job) -> dict[str, Any]:
         """Satu persetujuan untuk seluruh rencana bila ada langkah yang menutup atau menyerahkan sesuatu."""
         self._turn.source, self._turn.meaning = job.source, job.meaning
+        for command in job.commands:
+            if command.action != "jalankan_mode" or self._knows(command):
+                continue
+            label = command.items[0].label
+            if len(job.commands) == 1 and not job.asks and not job.rows:
+                return self._ask_habit(label, command)
+            self._learning = (label, time.monotonic() + TOKEN_LIFE, command)
+            job = replace(job, commands=tuple(c for c in job.commands if c is not command), rows=(*job.rows, _row(self._label(command), "lewat", f"Untuk \"{label}\" aku belum tahu apa yang kamu buka. Sebut saja appnya, nanti kuingat.")))
         previews: list[Preview] = []
         commands: list[Command] = []
         rows = list(job.rows)
@@ -705,6 +598,8 @@ class Engine:
         if job.habits:
             for command in job.commands:
                 extra = self.ctx.memory.routine(routines.key(command)) if command.action in routines.ATTACHABLE else None
+                if extra and command.action == "jalankan_mode" and not launch.knows_mode(self.ctx, command.items[0].id):
+                    commands.remove(command)  # isinya hanya yang diajarkan user
                 commands += routines.commands(Item(*s) for s in extra["steps"]) if extra else []
         commands.sort(key=lambda c: c.action == "kunci_layar")
         skipped = list(job.rows)
@@ -755,8 +650,11 @@ class Engine:
         parts = [job.say if done or failed else "", *skipped_notes, *done, *failed, "Sisanya kuhentikan." if halted else "", question]
         asks = bool(question) or len(rows) == 1 and options and done and done[0].endswith("?")
         status = "ditolak" if refused else "gagal" if failed else "pilih" if asks else "selesai"
-        return self._reply(status, " ".join(p for p in parts if p), tuple(details), options=choices or self._offer(options[:3], job.text),
+        return self._reply(status, " ".join(p for p in parts if p), tuple(details), options=choices or [*self._offer(options[:3], job.text), *self._found(opened)],
                            rows=[*rows, *skipped], action=_actions(commands))
+
+    def _run_items(self, commands: tuple[Command, ...]) -> dict[str, Any]:
+        return self._run(_Job(commands, self._turn.text, "Rutinitas yang pernah kamu ajarkan.", source="klik", habits=False))
 
     def _reply(self, status: str, message: str, details: tuple[str, ...] = (), *, options: list[dict[str, str]] | None = None, confirm: dict[str, str] | None = None,
                choices: Iterable[Choice] = (), rows: list[dict[str, str]] | None = None, action: str = "") -> dict[str, Any]:

@@ -66,9 +66,8 @@ def test_next_command_after_an_offer_is_still_a_command(ctx, nothing_real, monke
     monkeypatch.setattr(launch, "alive", lambda apps: {a.id: "jendela" for a in apps})
     levian = engine(ctx, Guess("tanya", confidence=UNSURE))
     levian.command("aku mau santai")
-    asked = levian.command("buka spotify")
-    assert [o["label"] for o in asked["options"]] == ["Buka sekali ini saja"]
-    assert levian.choose(asked["options"][0]["token"])["status"] == "selesai"
+    opened = levian.command("buka spotify")
+    assert opened["status"] == "selesai" and [o["label"] for o in opened["options"]] == ["Ingat untuk \"santai\""]
     assert len(nothing_real) == 1 and ctx.memory.routines() == []
     levian.command("aku mau santai")
     assert "aku buka" not in levian.command("tutup discord")["message"]

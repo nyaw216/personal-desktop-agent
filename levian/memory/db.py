@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS history(id INTEGER PRIMARY KEY, at TEXT NOT NULL, tex
 CREATE TABLE IF NOT EXISTS corrections(id INTEGER PRIMARY KEY, at TEXT NOT NULL, text TEXT NOT NULL, wrong TEXT NOT NULL, right TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions(boot TEXT PRIMARY KEY, at TEXT NOT NULL, apps TEXT NOT NULL, project TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS routines(id INTEGER PRIMARY KEY, at TEXT NOT NULL, key TEXT NOT NULL UNIQUE, label TEXT NOT NULL, steps TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS opens(id INTEGER PRIMARY KEY, at TEXT NOT NULL, app TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS choices(text TEXT PRIMARY KEY, at TEXT NOT NULL, action TEXT NOT NULL, item TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS chats(id INTEGER PRIMARY KEY, at TEXT NOT NULL, title TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY, chat INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE, at TEXT NOT NULL, role TEXT NOT NULL, text TEXT NOT NULL, data TEXT NOT NULL DEFAULT '{}');
@@ -56,7 +57,7 @@ class Memory:
 
     def prune(self, now: datetime | None = None) -> None:
         limit = ((now or datetime.now()) - timedelta(days=RETENTION_DAYS)).isoformat()
-        for table, column in (("history", "at"), ("corrections", "at"), ("choices", "at"), ("sessions", "at"), ("cards", "at"), ("messages", "at"), ("chats", "at"), ("tasks", "done_at")):
+        for table, column in (("history", "at"), ("corrections", "at"), ("choices", "at"), ("sessions", "at"), ("opens", "at"), ("cards", "at"), ("messages", "at"), ("chats", "at"), ("tasks", "done_at")):
             self._run(f"DELETE FROM {table} WHERE {column} IS NOT NULL AND {column}<?", limit)
 
     # Tugas
@@ -135,6 +136,20 @@ class Memory:
     def delete_routine(self, routine_id: int) -> bool:
         with self._lock:
             return self._db.execute("DELETE FROM routines WHERE id=?", (routine_id,)).rowcount == 1
+
+    # App yang dibuka user, untuk mengenali kebiasaannya. Hanya nama app dan jamnya.
+    def add_opens(self, at: datetime, apps: list[str]) -> None:
+        for app in apps:
+            self._insert("INSERT INTO opens(at,app) VALUES(?,?)", at.isoformat(timespec="seconds"), app)
+
+    def opens(self, since: datetime | None = None) -> list[tuple[datetime, str]]:
+        return [(datetime.fromisoformat(r["at"]), r["app"]) for r in self._run("SELECT at,app FROM opens WHERE at>=? ORDER BY at", since.isoformat() if since else "")]
+
+    def clear_opens(self) -> None:
+        self._run("DELETE FROM opens")
+
+    def history(self) -> list[dict[str, Any]]:
+        return self._run("SELECT at,text FROM history ORDER BY id")
 
     # Sesi terakhir
     def save_session(self, boot: str, apps: list[str], project: str) -> None:

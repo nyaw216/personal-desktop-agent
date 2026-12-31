@@ -6,7 +6,7 @@ Target dan waktu masih berupa kata-kata user; `router.resolve` yang mencocokkann
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Literal
 
@@ -123,6 +123,8 @@ class Question:
     """True bila memang di luar kemampuan, bukan sekadar kurang jelas."""
     needs: str = ""
     """Yang masih kurang: "waktu", "isi", "mode", atau "nama". Jawaban berikutnya boleh hanya melengkapi itu."""
+    lost: str = ""
+    """Nama yang tidak ditemukan. Bila user lalu menyebut nama aslinya, julukannya bisa diingat."""
 
 
 @dataclass(frozen=True)
@@ -144,3 +146,8 @@ class Catalog:
 
     def of(self, kind: Kind) -> list[Entry]:
         return getattr(self, kind)
+
+    def nickname(self, words: dict[str, str], drop: str = "") -> None:
+        """Memasang julukan dari user (julukan → nama resmi), untuk benda jenis apa pun."""
+        for kind in ("app", "game", "matkul", "proyek", "situs"):
+            setattr(self, kind, [replace(e, aliases=tuple(dict.fromkeys((*(a for a in e.aliases if a != drop), *(w for w, label in words.items() if label == e.label))))) for e in self.of(kind)])

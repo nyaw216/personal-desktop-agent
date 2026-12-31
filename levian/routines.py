@@ -26,6 +26,9 @@ _NOT_TEACHING = re.compile(r"\b(?:ingat(?:kan|in)|inget(?:in|kan)|diingat(?:kan|
 """Pengingat, larangan, dan keluhan yang kebetulan diawali "kalau"."""
 _FALLBACK = re.compile(r"^\W*(?:(?:memang|emang|ternyata|masih|kamu|lu|lo|itu|semisal)\s+)*(?:(?:tidak|tdk|gak?|gk|nggak|ngga|belum|blm)\s*(?:bisa|jadi|mau|nemu|ketemu|jalan|berhasil|sanggup|boleh|kebuka|perlu)|gabisa|gajadi|gagal|error|(?:be)?gitu|bisa)\b", re.I)
 """Syarat seperti "kalau tidak bisa": lanjutan permintaan, bukan nama kegiatan."""
+_SKIP = r"(?:(?:gak?|gk|nggak|ngga|tidak|tdk)\s*(?:usah|perlu)|jangan|jgn|tanpa)"
+_NO_NEED = re.compile(rf"\b{_SKIP}\b(?:\s+(?:di)?(?:buka(?:in|kan)?|nyala(?:in|kan)|jalan(?:in|kan)|pake|pakai))?", re.I)
+_NO_NEED_WHEN = re.compile(rf"^(.+?)(?:nya)?\s+{_SKIP}(?:\s+(?:di)?(?:buka(?:in|kan)?|nyala(?:in|kan)|jalan(?:in|kan)))?(?:\s+(?:lagi|ya|dong|deh))*\s+(?:kalau|kalo|klo|pas|saat|waktu|tiap|setiap)\s+(.+)$", re.I)
 _CLOSE = {"tutup", "tutupin", "close"}
 _FILE = re.compile(r"\.(?:md|py|zip|pdf|docx?|pptx?|xlsx?|txt|csv|js|ts|html?|sh|rs|java|app|mov|mp[34]|png|jpe?g)$", re.I)
 _URL = re.compile(r"(?<!@)\b(?:https?://)?((?:[a-z0-9-]+\.)+[a-z]{2,})(/[\w./-]*)?(?![\w@])", re.I)
@@ -92,6 +95,21 @@ def read(text: str, catalog: Catalog) -> Lesson | None:
         return None
     steps, unknown = steps_in(rest, catalog)
     return Lesson(wanted(phrase) or phrase, steps, unknown, bool(re.search(r"\bjuga\b|\bsekalian\b|\btambah", rest, re.I)))
+
+
+def without(text: str, catalog: Catalog) -> Lesson | None:
+    """"Kalau main ga usah buka spotify" atau "spotify ga usah kalau main": benda yang tidak lagi ikut dibuka."""
+    if m := _WHEN.match(text):
+        body = _LEAD.sub("", m[1])
+        cut = _NO_NEED.search(body)
+        phrase, rest = (body[:cut.start()], body[cut.end():]) if cut else ("", "")
+    elif m := _NO_NEED_WHEN.match(text):
+        phrase, rest = m[2], m[1]
+    else:
+        return None
+    phrase = phrase.strip(" ,:.\"'")
+    steps, unknown = steps_in(rest, catalog)
+    return Lesson(wanted(phrase) or phrase, steps) if words(phrase) and steps and not unknown else None
 
 
 def forget(text: str) -> str | None:

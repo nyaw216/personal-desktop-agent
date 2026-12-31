@@ -18,19 +18,20 @@ HOME = Path.home()
 
 DEFAULTS: dict[str, Any] = {
     "name": "", "brain_mode": "privat", "cloud": "haiku", "limit_usd": 3.0, "autostart": False, "panel": True, "first_run": True,
-    "courses_root": "", "browser": "Google Chrome", "editor": "",
+    "courses_root": "", "browser": "", "editor": "",
+    # Yang dipelajari dari pemiliknya. Levian mulai kosong.
+    "learn": True, "nicknames": {}, "habits_skipped": [],
     # Alias pribadi, misalnya {"Kecerdasan Artifisial": ["ka", "kecerdasan buatan"]}.
     "course_aliases": {}, "app_aliases": {},
     "sites": {"lms": "", "gemini": "https://gemini.google.com/app", "claude": "https://claude.ai/new", "youtube": "https://www.youtube.com/",
               "github": "https://github.com/", "gmail": "https://mail.google.com/", "drive": "https://drive.google.com/", "whatsapp web": "https://web.whatsapp.com/",
               "chatgpt": "https://chatgpt.com/", "google classroom": "https://classroom.google.com/"},
     "modes": {
-        "main": {"apps": ["Steam", "Discord", "Spotify"]},
-        "ngoding": {"apps": ["Claude"], "project": True, "sites": ["lms"]},
-        "nugas": {"apps": ["Claude"], "sites": ["lms"]},
-        "bersih": {"apps": ["DiskPulse"], "disk": True},
+        # Isi kegiatan tiap orang berbeda: yang kosong ditanyakan saat pertama diminta, lalu diingat.
+        "main": {}, "nugas": {}, "kuis": {},
+        "ngoding": {"project": True},
+        "bersih": {"disk": True},
         "presentasi": {"slides": True, "awake": True},
-        "kuis": {"split": ["lms", "gemini"]},
     },
 }
 

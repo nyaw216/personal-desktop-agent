@@ -14,12 +14,15 @@ _SKIP = re.compile(r"uninstall|\bhelp\b|readme|documentation|release notes|suppo
 _SHARED = tuple(os.path.normcase(p) for p in (r"C:\Windows",))
 # Nama panggilan umum. Kunci: potongan nama resmi, huruf kecil.
 _NICK = {
-    "google chrome": ("chrome", "crome", "browser"), "microsoft edge": ("edge",), "visual studio code": ("vscode", "vs code", "code"),
+    "google chrome": ("chrome", "crome"), "microsoft edge": ("edge",), "visual studio code": ("vscode", "vs code", "code"),
     "antigravity ide": ("antigravity ide",), "antigravity": ("anti gravity",), "discord": ("dc", "disc"), "spotify": ("spoti", "musik", "lagu"),
     "whatsapp": ("wa",), "powerpoint": ("ppt",), "zoom workplace": ("zoom",), "docker desktop": ("docker",), "calculator": ("kalkulator",),
-    "file explorer": ("explorer", "windows explorer", "jendela folder"), "diskpulse": ("disk pulse",), "framecraft": ("frame craft",), "microsoft teams": ("teams",),
-    "obs studio": ("obs",), "vlc media player": ("vlc",),
+    "file explorer": ("explorer", "windows explorer", "jendela folder"), "microsoft teams": ("teams",),
+    "obs studio": ("obs",), "vlc media player": ("vlc",), "telegram desktop": ("tele",), "opera gx browser": ("opera",), "google drive": ("gdrive",),
 }
+
+_MAKER = re.compile(r"^(?:adobe|microsoft|google|autodesk|jetbrains|mozilla|apache|corel|oracle|cisco|wondershare|blackmagic design)\s+(?=\S)", re.I)
+_EDITION = re.compile(r"\(.*?\)|\b(?:v?\d+(?:\.\d+)+|20\d\d|x64|x86|64-bit|32-bit|(?:community|professional|enterprise|ultimate|free|home|student)(?: edition)?)\b", re.I)
 
 EXPLORER = "Microsoft.Windows.Explorer"
 _SETTINGS = {
@@ -86,7 +89,28 @@ def apart(apps: dict[str, App]) -> dict[str, App]:
 def entries(apps: dict[str, App], extra: dict[str, list[str]]) -> list[Entry]:
     personal = {k.lower(): tuple(v) for k, v in extra.items() if isinstance(v, list)}
     pages = {name.lower(): nick for name, nick in _SETTINGS.values()}
-    return [Entry(a.id, a.name, (*_NICK.get(a.name.lower(), ()), *pages.get(a.name.lower(), ()), *personal.get(a.name.lower(), ()))) for a in apps.values()]
+    return [Entry(a.id, a.name, tuple(dict.fromkeys((*_NICK.get(a.name.lower(), ()), *pages.get(a.name.lower(), ()), *personal.get(a.name.lower(), ()), *_shorter(a.name))))) for a in apps.values()]
+
+
+def _shorter(name: str) -> list[str]:
+    """Sebutan sehari-hari: tanpa nama pembuat dan versinya ("Adobe Photoshop 2025" → "photoshop"), dan nama yang tersambung dipisah ("DiskPulse" → "disk pulse")."""
+    plain = _EDITION.sub(" ", name)
+    bare = " ".join(_MAKER.sub("", " ".join(plain.split())).split()).strip(" -.")
+    split = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", name)
+    return [s.lower() for s in (bare, split) if s.lower() != name.lower() and len(s) > 2 and not s.isdigit()]
+
+
+def default_browser(apps: dict[str, App]) -> App | None:
+    """Browser bawaan Windows milik user."""
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice") as key:
+            kind = winreg.QueryValueEx(key, "ProgId")[0]
+        with winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, rf"{kind}\shell\open\command") as key:
+            command = winreg.QueryValueEx(key, "")[0]
+    except OSError:
+        return None
+    exe = os.path.normcase(command.split('"')[1] if command.startswith('"') else command.split(" ")[0])
+    return next((a for a in apps.values() if a.exe == exe), None)
 
 
 def games() -> dict[str, App]:

@@ -14,7 +14,8 @@ from levian.actions.base import ActionError, Choice, Context, Outcome, Preview, 
 from levian.config import safe_url
 from levian.contracts import Command, Item
 from levian.sources import laptop, study, win
-from levian.sources.apps import EXPLORER, App
+from levian.habits import favourites
+from levian.sources.apps import EXPLORER, App, default_browser
 
 _WAIT = 12.0
 _PROTECTED = frozenset(n + ".exe" for n in (
@@ -121,7 +122,7 @@ def play(ctx: Context, cmd: Command) -> Outcome:
     if game is None:
         raise ActionError("Game itu tidak ada di Steam laptop ini.")
     os.startfile(f"steam://rungameid/{int(game.id)}")
-    discord = [a for a in ctx.apps.values() if a.name == "Discord"]
+    discord = [ctx.apps[i.id] for i in usual(ctx, "main") if i.id in ctx.apps and _VOICE.search(i.label)]  # teman mabar, kalau memang bagian dari kebiasaannya
     for app in discord:
         _open(app)
     return Outcome("", proof=(game, discord), failed=f"Steam sudah kuminta menjalankan {game.name}, tapi gamenya belum terlihat jalan. Cek jendela Steam, mungkin sedang memperbarui.")
@@ -132,7 +133,7 @@ def check_play(ctx: Context, cmd: Command, outcome: Outcome) -> Outcome | None:
     deadline = time.monotonic() + 25
     while time.monotonic() < deadline:
         if game.id in alive([game]):
-            extra = " Discord juga." if discord and alive(discord) else ""
+            extra = f" {names([a.name for a in discord])} juga." if discord and alive(discord) else ""
             return with_message(outcome, f"{game.name} sudah jalan.{extra} Selamat main.")
         time.sleep(0.5)
     return None
@@ -142,6 +143,10 @@ _QUIET = re.compile(r"nvidia|geforce|armou?ry|asus|\bmsi\b|dragon center|lenovo|
 """Pengatur perangkat dan jaringan. Jendelanya boleh ditutup, tetapi centangnya mulai kosong."""
 _LOUNGE = re.compile(r"steam|discord|spotify|whatsapp|telegram|zoom|teams|slack|epic games|riot|\bea\b|ubisoft|battle\.net|roblox|minecraft|chrome|edge|firefox|brave|opera|\bobs\b|vlc|word|excel|powerpoint|notion|obsidian|figma|canva|tiktok|instagram|netflix|line\b", re.I)
 """App sehari-hari yang suka tinggal di latar. Selain ini, app latar ditawarkan tanpa centang: bisa saja VPN atau alat kerja."""
+
+
+def is_tool(name: str) -> bool:
+    return bool(_QUIET.search(name))
 
 
 def running(ctx: Context) -> tuple[list[App], list[App]]:
@@ -247,7 +252,7 @@ def check_close(ctx: Context, cmd: Command, outcome: Outcome) -> Outcome | None:
 
 
 def browser(ctx: Context) -> App:
-    found = next((a for a in ctx.apps.values() if a.name == ctx.settings["browser"]), None) or next((a for a in ctx.apps.values() if a.name == "Microsoft Edge"), None)
+    found = _app_named(ctx, ctx.settings["browser"]) or default_browser(ctx.apps) or _app_named(ctx, "Google Chrome") or _app_named(ctx, "Microsoft Edge")
     if found is None or not found.exe:
         raise ActionError("Browser yang dipilih di setelan tidak ditemukan.")
     return found
@@ -315,6 +320,30 @@ def _app_named(ctx: Context, name: str) -> App | None:
     return next((a for a in ctx.apps.values() if a.name.lower() == name.lower()), None)
 
 
+_VOICE = re.compile(r"discord|teamspeak|mumble|guilded", re.I)
+
+
+def recipe_items(ctx: Context, mode: str) -> tuple[Item, ...]:
+    """App dan situs di setelan untuk satu mode."""
+    recipe = ctx.settings["modes"].get(mode, {})
+    found = [_item(a) for n in recipe.get("apps", []) if (a := _app_named(ctx, n))]
+    found += [Item("situs", s, s.upper() if len(s) < 4 else s.capitalize()) for s in (*recipe.get("sites", []), *recipe.get("split", []))]
+    return tuple(found)
+
+
+def usual(ctx: Context, mode: str) -> tuple[Item, ...]:
+    """Yang dibuka untuk satu mode, termasuk yang diajarkan user lewat obrolan."""
+    taught = ctx.memory.routine(f"jalankan_mode:{mode}")
+    return tuple(dict.fromkeys((*recipe_items(ctx, mode), *(Item(*s) for s in (taught["steps"] if taught else ())))))
+
+
+def knows_mode(ctx: Context, mode: str) -> bool:
+    """Apakah isi mode ini sudah pasti. Yang belum ditanyakan dulu, bukan dilaporkan "siap" padahal kosong."""
+    recipe = ctx.settings["modes"].get(mode, {})
+    return (mode == "kemarin" or any(recipe.get(k) for k in ("disk", "slides", "awake", "split")) or any(_app_named(ctx, n) for n in recipe.get("apps", []))
+            or any(ctx.settings["sites"].get(s) for s in recipe.get("sites", [])) or bool(recipe.get("project") and ctx.projects and _editor(ctx)))
+
+
 def run_mode(ctx: Context, cmd: Command) -> Outcome:
     mode = cmd.items[0].id
     recipe = ctx.settings["modes"].get(mode, {})
@@ -374,10 +403,24 @@ def run_mode(ctx: Context, cmd: Command) -> Outcome:
     return Outcome("", tuple(notes), tuple(options), proof=("apps", apps))
 
 
+_EDITORS = ("Antigravity IDE", "Visual Studio Code", "Cursor", "Windsurf")
+"""Editor yang membuka folder lewat argumen. Yang paling sering dipakai user didahulukan."""
+
+
+def _editor(ctx: Context) -> App | None:
+    if ctx.settings["editor"]:
+        return _app_named(ctx, ctx.settings["editor"])
+    here = [a for n in _EDITORS if (a := _app_named(ctx, n)) and a.exe]
+    if len(here) > 1:
+        liked = favourites(ctx.memory.opens())
+        here.sort(key=lambda a: liked.index(a.id) if a.id in liked else len(liked))
+    return next(iter(here), None)
+
+
 def editor(ctx: Context) -> App:
-    found = _app_named(ctx, ctx.settings["editor"]) if ctx.settings["editor"] else _app_named(ctx, "Antigravity IDE") or _app_named(ctx, "Visual Studio Code")
+    found = _editor(ctx)
     if found is None or not found.exe:
-        raise ActionError("Editor kode tidak ditemukan di laptop ini. Pasang VS Code atau Antigravity IDE, atau isi nama editormu di config.json.")
+        raise ActionError("Editor kode tidak ditemukan di laptop ini. Yang kukenal: VS Code, Cursor, Windsurf, dan Antigravity IDE.")
     return found
 
 
