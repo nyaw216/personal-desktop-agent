@@ -69,11 +69,18 @@ _PURPOSE = re.compile(r"\b(?:biar|supaya|agar|buat|untuk|soalnya|karena|krn|demi
 _SAFE_TO_LEAVE = re.compile(r"(?=.*\baman\b)(?=.*\b\w*(?:mati(?:in|kan)|cabut|shutdown|sleep)\b)(?=.*\b(?:laptop|komputer|pc)(?:nya|ku)?\b)", re.I | re.S)
 _ASKS_TASKS = re.compile(r"\b(?:cek|list|daftar|li(?:h)?at|tampil\w*|apa|mana|berapa|sisa)\b", re.I)
 _OPEN_A_FILE = re.compile(rf"\b{_OPENING}\s+(?:(?:itu|dong|aja|yang|yg|dulu|satu)\s+)*((?:file|berkas|dokumen|slide|ppt|pptx|powerpoint|pdf|docx?|xlsx?)\b(?!\s+explorer)[^,.;!?]*)", re.I)
+_WISH = re.compile(r"\b(?:aku|gue|gw|saya)\s+(?:lagi\s+|udah\s+)?(?:mau|mo|pengen|pgn|ingin|butuh|ngantuk|capek)\b", re.I)
 _ANYWAY = re.compile(r"\b(?:ya\s*(?:udah|sudah|wis|wes)|yaudah|yawes)(?:lah|deh)?\b", re.I)
 _PAST = re.compile(r"\b(?:udah|udh|sudah|sdh|telah|tadi|td|kemar[ie]n|kmrn|pas|waktu|habis|abis|makasih|kasih|thanks|trims)\b", re.I)
 _TAIL = re.compile(r"\b(?:aja|saja|deh|dong|yuk)\b", re.I)
 _DENIED = re.compile(r"\bbukan(?:nya)?\b", re.I)
 _SHUT = re.compile(r"\b(?:tut+u?p(?:in|kan|no)?|close)\b", re.I)
+_SEARCH = re.compile(r"\b(?:cari(?:in|kan)?|nyari|temu(?:in|kan)|find|search)\b", re.I)
+_TIDY = re.compile(r"\b(?:rapi|rapih|beres|bersih)(?:in|kan)\b", re.I)
+_SHUTTING = re.compile(rf"\b(?:{_CLOSING}|udahan|sudahi|kelar|selesai|beres|keluar|berhenti|hentikan|gang+u\w*|berat|lag|lemot|lelet|tidur|istirahat|pulang)\b", re.I)
+_PRESS = re.compile(rf"(?:(?:iya+|ya+|oke?|udah|udh|sudah|langsung|tolong|tlg|cepet(?:an)?|buruan)\s+)*(?:{_CLOSING}|klik|pencet|tekan|jalan(?:in|kan)|lakukan|lakuin)\b", re.I)
+_HURRY = PENGISI | SAMBUNG | set("buruan cepetan cepet cepat sekarang semua semuanya aja saja iya ya oke ok udah udh sudah langsung klik pencet tekan tombol tombolnya appnya aplikasinya app apps aplikasi tolong tlg itu yang".split())
+_ONE_SOUND = re.compile(r"\b(?:hanya|cuma|cuman|khusus)\b.*\b(?:musik|lagu|app|aplikasi|game|spotify|discord)\w*|\b(?:musik|lagu|app|aplikasi|game|spotify|discord)(?:nya)?\s+(?:aja|saja|doang)\b|\byang\s+lain(?:nya)?\s+(?:jangan|biarin|tetap|tetep)", re.I)
 _BARE_FILE = PENGISI | SAMBUNG | set("file berkas dokumen slide ppt pptx powerpoint pdf doc docx xls xlsx nya filenya di".split())
 _EMPTY = (PENGISI | SAMBUNG | set("oke ok eh yaudah yaudahlah ah wes udah jadinya".split())) - set("buka bukain open tutup close app aplikasi tadi itu lagi".split())
 
@@ -135,7 +142,7 @@ def barred(text: str, catalog: Catalog) -> set[tuple[str, str]]:
         if verb and re.fullmatch(_CLOSING, verb[1], re.I):
             continue
         rest = text[ban.end():][verb.end() if verb else 0:]
-        stop = re.search(rf"{_THEN}|[,;.!?]|\b(?:tapi|tp|but)\b|\b{_VERB}\b|{_PURPOSE.pattern}|\b(?:aku|gue|gw|saya)\s+(?:lagi\s+)?(?:mau|mo|pengen|pgn|ingin|butuh)\b", rest, re.I)
+        stop = re.search(rf"{_THEN}|[,;.!?]|\b(?:tapi|tp|but)\b|\b{_VERB}\b|{_PURPOSE.pattern}|{_WISH.pattern}", rest, re.I)
         names = _names(rest[:stop.start()] if stop else rest, catalog, "app", "game", "situs")
         if not names and not verb:
             names = _names(re.split(rf"[,;.]|{_THEN}|\b(?:tapi|tp|but)\b", text[:ban.start()], flags=re.I)[-1], catalog, "app", "game", "situs") if re.search(r"\b(?:tapi|tp|but)\b|,", text[:ban.start()]) else {}
@@ -169,6 +176,24 @@ def surviving(text: str) -> str:
 def asked(text: str) -> bool:
     """Jelas menyuruh, bukan bercerita, melarang, atau bertanya caranya."""
     return any((verb := _ORDER.search(part)) and not _ASKS_HOW.search(part) and not _TOLD.search(part[:verb.start()]) for part in clauses(surviving(text)))
+
+
+def insists(text: str, waiting: set[str], catalog: Catalog) -> bool:
+    """Mengulang perintah menutup yang sedang menunggu persetujuan: "ya udah tutup aja buruan". Nama lain, larangan, atau pertanyaan bukan persetujuan."""
+    if not waiting or "?" in text or _LARANG.search(text) or kept(text, catalog):
+        return False
+    said = [_WISH.split(_PURPOSE.split(p)[0])[0] for p in clauses(text) if _PRESS.match(p)]
+    if len(said) != 1:
+        return False
+    named = _names(said[0], catalog, "app")
+    spoken = {w for i in named.values() for w, _, _ in tokens(i.label)}
+    left = [w for w, _, _ in tokens(said[0]) if w not in _HURRY | spoken and not re.fullmatch(_CLOSING, w, re.I) and not _names(w, catalog, "app")]
+    return not left and (not named or {i for _, i in named} == waiting)
+
+
+def unasked(step: Guess, text: str, catalog: Catalog) -> bool:
+    """Menutup app yang tidak disebut, di pesan yang sama sekali tidak bicara soal menutup."""
+    return step.action == "tutup_app" and not (step.exclude or _SHUTTING.search(text) or _WIDE.search(text) or kept(text, catalog)) and not any(_mentioned(i, text, catalog) for i in _listed(step.target, catalog)[0])
 
 
 def _site(step: Guess, text: str) -> Item | None:
@@ -275,6 +300,8 @@ def _free(step: Guess, text: str, catalog: Catalog) -> Command | Question:
         if not _folder_words(target):
             return Question("Folder yang mana? Sebut namanya.", needs="isi")
         return Command(step.action, text=target, where=where, using=app, source=step.source)
+    if step.action == "atur_suara" and _ONE_SOUND.search(text):
+        return Question("Yang bisa kuatur hanya volume seluruh laptop, bukan per app, jadi belum ada yang kuubah. Untuk musiknya saja, geser volume di dalam Spotify atau pemutarnya.", refused=True)
     if step.action == "atur_suara":  # kata user lebih dipercaya daripada terjemahan otak: "skip" bukan "lanjut"
         heard = [k for k, pattern in SOUNDS if re.search(pattern, text, re.I)]
         meant = [k for k, pattern in SOUNDS if re.search(pattern, target, re.I)]
@@ -285,7 +312,8 @@ def _free(step: Guess, text: str, catalog: Catalog) -> Command | Question:
             target = heard[0]
     if ACTIONS[step.action].target == "wajib" and not target:
         return Question("Apa yang mau dicari?" if step.action in ("cari_web", "putar_lagu") else "Volumenya mau diapakan? Misalnya \"kecilin\", \"senyapkan\", atau \"30 persen\".", needs="isi")
-    return Command(step.action, text=target, source=step.source)
+    single = next(iter(_names(text, catalog, "app").values()), None) if step.action == "atur_suara" and re.search(r"\b(?:suara|volume|vol)\b", text, re.I) else None
+    return Command(step.action, text=target, source=step.source, using=single)
 
 
 def _folder_words(text: str) -> list[str]:
@@ -362,6 +390,10 @@ def completed(plan: Plan, text: str, catalog: Catalog) -> Plan:
     apart = [p for p in live if (verb := re.search(rf"\b{_OPENING}\b", p, re.I)) and (home := _FOLDER.search(p, verb.end())) and not re.search(r"\b(?:di|dalam|dari)\W*$", p[:home.start()], re.I)]
     if not any(s.action in ("buka_file", "cari_file") for s in plan.steps) and (file := _file(live, text, bool(plan.steps), any(s.action == "buka_folder" for s in plan.steps))) and not any(s.target.lower().endswith(Path(file).suffix or "/") for s in plan.steps):
         plan = replace(plan, steps=(*(s for s in plan.steps if s.action != "buka_folder" or apart), Guess("buka_file", file, source=source)), say="")  # nama berakhiran .pptx selalu file, walaupun foldernya ikut disebut
+    if not any(s.action in ("buka_file", "cari_file") for s in plan.steps) and (lost := next((n for p in live if (verb := _SEARCH.search(p)) and (n := _FILE_NAME.search(p, verb.end()))), None)):
+        plan = replace(plan, steps=(*plan.steps, Guess("cari_file", _file_name(lost), source=source)), say="")
+    if _TIDY.search(text) and re.search(r"\bdownloads?\b|\bunduhan\b", text, re.I):
+        plan = replace(plan, steps=tuple(replace(s, action="rapikan_downloads", target="", where="") if s.action == "buka_folder" and re.search(r"download|unduhan", s.target, re.I) else s for s in plan.steps))
     if not plan.steps and any(_SHUT.search(p) and _CLOSE_FOLDER.search(p) and not _KEEP.search(p) for p in live):
         plan = replace(plan, steps=(Guess("tutup_app", "folder", source=source),), say="")
     if any(s.action == "tutup_app" and _ALL.search(s.target) for s in plan.steps) or _WHY_ASKED.search(text) and not asked(text):

@@ -233,7 +233,7 @@ class Engine:
         if answer:
             unticked = [c["id"] for c in (self.talk.waiting or {}).get("choices", []) if not c["checked"]]
             return self._take(answer, frozenset(unticked if skip is None else skip))  # "ya" menyetujui yang tercentang saja
-        if amended := self._amend(text):
+        if amended := self._amend(text) or self._insisted(text, skip):
             return amended
         bare, social = called(text)
         if social:
@@ -282,6 +282,17 @@ class Engine:
             if not job.commands:
                 return self._reply("ngobrol", "Semua centangnya dilepas, jadi tidak ada yang kututup.")
         return self._run(job) if entry.approved else self._begin(job)
+
+    def _insisted(self, text: str, skip: Iterable[str] | None) -> dict[str, Any] | None:
+        """"Ya udah tutup aja" saat daftar yang mau ditutup sudah ditunjukkan: itu persetujuannya, jangan ditanya lagi."""
+        asked = self.talk.waiting
+        if not asked or not asked["confirm"]:
+            return None
+        with self._lock:
+            entry = self._pending.get(asked["confirm"]["token"])
+        unticked = frozenset([c["id"] for c in asked["choices"] if not c["checked"]] if skip is None else skip)
+        closing = {i.id for c in entry.job.commands if c.action == "tutup_app" for i in c.items if i.id not in unticked} if entry else set()
+        return self._take(asked["confirm"]["token"], unticked) if steps.insists(text, closing, self.ctx.catalog) else None
 
     def _amend(self, text: str) -> dict[str, Any] | None:
         """"Discord jangan" saat daftar yang mau ditutup masih menunggu persetujuan: daftarnya dikurangi, bukan dibuat baru."""
@@ -556,7 +567,8 @@ class Engine:
         now, scene, alone = self.ctx.now(), self._scene(), len(plan.steps) == 1 and not asks
         ready: list[Command] = []
         open_: list[tuple[Guess, Question]] = []
-        for step in plan.steps:
+        wanted = [s for s in plan.steps if not steps.unasked(s, text, self.ctx.catalog)] or plan.steps
+        for step in wanted:
             found = steps.settle(step, text, scene, self.ctx.catalog, now, alone)
             if isinstance(found, Command) and found.action == "buka_folder":
                 found = desktop.locate(self.ctx, found)
@@ -564,6 +576,8 @@ class Engine:
                 found = next((c for c in found.options if (c.action, c.items[0].id) == known), found)
             if step.action == "buka_proyek" and isinstance(found, Question) and (due := self._due_work(step, found, text, scene)):
                 found = due
+            if isinstance(found, Question) and len(found.options) == 1 and ACTIONS[found.options[0].action].permission == "kuning":
+                found = found.options[0]  # daftarnya tetap ditunjukkan dulu, jadi cukup satu klik
             if isinstance(found, Command):
                 ready.append(found)
             else:

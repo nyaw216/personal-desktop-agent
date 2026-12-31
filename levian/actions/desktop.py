@@ -158,7 +158,7 @@ def sound(ctx: Context, cmd: Command) -> Outcome:
         raise ActionError("Volumenya mau diapakan? Misalnya \"kecilin\", \"senyapkan\", atau \"30 persen\".")
     target = max(0, min(100, target))
     volume.write(target, mute)
-    return Outcome("Suaranya kusenyapkan." if mute else f"Volume sekarang {target}%, tadinya {level}%.", proof=(target, mute), failed="Windows belum mengubah volumenya.")
+    return Outcome("Suaranya kusenyapkan." if mute else f"Volume laptop sekarang {target}%, tadinya {level}%.", (f"Yang berubah volume seluruh laptop, bukan {cmd.using.label} saja.",) if cmd.using else (), proof=(target, mute), failed="Windows belum mengubah volumenya.")
 
 
 def check_sound(ctx: Context, cmd: Command, outcome: Outcome) -> Outcome | None:
