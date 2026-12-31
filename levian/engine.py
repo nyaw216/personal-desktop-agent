@@ -111,6 +111,11 @@ def _silent(event: dict[str, Any]) -> None:
     pass
 
 
+_LASTING = re.compile(r"\b(?:seterusnya|selanjutnya|mulai\s+(?:sekarang|skrg|skrng|saiki|besok|hari ini)|ke\s?depan(?:nya|ne)?|lain\s?kali|next(?:\s?time)?|selalu|(?:tiap|setiap|kalau|kalo|klo|nek)\s+(?:aku|gw|gue|saya)\s+(?:bilang|blg|ngomong|sebut|nyebut|ketik)|jgn\s+lupa(?:in)?\s+lagi|(?:inget|ingat|catet|catat)\s+(?:ya|lho|loh|yo))\b", re.I)
+"""Permintaan yang berlaku lebih lama dari obrolan ini."""
+_KEEPS = frozenset({"ingat", LESSON, "lupakan", "catat", "ingatkan", "tambah_tugas"})
+
+
 class _Halted(Exception):
     """User menekan Berhenti."""
 
@@ -530,7 +535,8 @@ class Engine(Learning, Scheduling, Reminding):
             acts = tuple(s for s in waiting if ACTIONS.get(s.action) and ACTIONS[s.action].permission == "hijau" and not steps.unasked(s, text, self.ctx.catalog))
         rows = [s.row for s in seen]
         if acts:
-            unplanned = [s for s in acts if _key(s) not in planned and not (s.action in _OWN_LISTS and _NOTE_IT.search(text))]
+            read = " ".join(s.row["label"].lower() for s in seen if s.inside)  # berkas yang barusan dibaca atas permintaannya sendiri boleh langsung dibuka
+            unplanned = [s for s in acts if _key(s) not in planned and not (s.action in _OWN_LISTS and _NOTE_IT.search(text)) and not (s.action == "buka_file" and s.target.strip() and s.target.strip().lower() in read)]
             self._turn.doubt = bool(unplanned) and any(s.inside for s in seen)
             reply = self._carry_out(replace(plan, steps=acts), text, "otak")
             return {**reply, "steps": [*rows, *(reply["steps"] or ([_row(self._label_of(acts[0]), "menunggu")] if reply["confirm"] else []))]}
@@ -644,7 +650,7 @@ class Engine(Learning, Scheduling, Reminding):
         elif _REFERS.search(text):  # AI luar tidak pernah menerima obrolan, jadi rujukan ke sana hanya dipahami otak lokal
             order = tuple(sorted(order, key=lambda s: s != "otak"))
         self._turn.emit({"type": "pikir"})
-        scene = self.talk.script(self._scene(), self._about_user()) if "otak" in order else ""
+        scene = self.talk.script(self._scene(), self._about_user(), self._memories() if self._sharp else ()) if "otak" in order else ""
         for source in order:
             try:
                 plan = self.brain.plan(text + found, scene, self._hear) if found else self._kept_word(text, scene) if source == "otak" else self.gateway.plan(text, self.ctx.catalog)
@@ -668,6 +674,9 @@ class Engine(Learning, Scheduling, Reminding):
     def _kept_word(self, text: str, scene: str) -> Plan:
         """Jawaban yang berjanji mengerjakan sesuatu tanpa satu langkah pun tidak diterima: otak diminta sekali lagi untuk mengisi langkahnya atau mengaku tidak bisa."""
         plan = self.brain.plan(text, scene, self._hear)
+        if self._sharp and _LASTING.search(text) and not any(s.action in _KEEPS for s in plan.steps):
+            self._turn.emit({"type": "pikir"})
+            return self.brain.plan(text, scene + prompt.KEEP_IT, self._hear)
         if plan.steps or self._sharp and _undone(plan.say) or not steps.surviving(text) or not (_promises(plan.say) or steps.asked(text) and not _excused(plan.say)):
             return plan
         self._turn.meaning = ""
@@ -991,7 +1000,7 @@ class Engine(Learning, Scheduling, Reminding):
             else:
                 row.update(state="gagal" if checked.partial else "selesai", note=checked.message if checked.partial else "")
                 (failed if checked.partial else done).append(checked.message)
-                options += checked.options
+                options += [(f"{label}: {c.text[:40]}", c) if label == "Jangan diingat" and sum(o.action == "ingat" for o in commands) > 1 else (label, c) for label, c in checked.options]
                 opened += _opened(command, outcome.proof)
                 self._noted = (outcome.proof[0], time.monotonic()) if command.action == "tambah_tugas" else self._noted
                 closed |= {i.id for i in command.items} if command.action == "tutup_app" else set()
@@ -1094,9 +1103,12 @@ def _opened(command: Command, proof: Any) -> list[Item]:
     return []
 
 
+_ITEM = re.compile(r"\s*(?:\d{1,2}[.)]|[-*•])\s")
+
+
 def _undone(say: str) -> str:
     """Ucapan otak yang tajam tanpa kalimat yang mengaku atau berjanji bertindak. Menyebut keadaan ("sudah terpasang") dan tawaran tetap boleh."""
-    return "\n".join(" ".join(s for s in re.split(r"(?<=[.!?])\s+", line) if not _DEED.search(_RECALLS.sub(" ", s)) or _SOFT.search(_RECALLS.sub(" ", s))) for line in say.strip().split("\n")).strip()
+    return "\n".join(line if _ITEM.match(line) and not re.search(r"\b(?:sudah|udah|telah)\b", line, re.I) else " ".join(s for s in re.split(r"(?<=[.!?])\s+", line) if not _DEED.search(_RECALLS.sub(" ", s)) or _SOFT.search(_RECALLS.sub(" ", s))) for line in say.strip().split("\n")).strip()
 
 
 def _lengthy(say: str) -> bool:

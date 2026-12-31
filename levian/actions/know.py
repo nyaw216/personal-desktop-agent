@@ -128,17 +128,27 @@ def calculate(ctx: Context, cmd: Command) -> Outcome:
 
 # Mengingat
 
+_NAMED = re.compile(r"[\"'“‘]([^\"'”’]{1,40})[\"'”’]\s*(?:=|artinya\b|berarti\b|adalah\b)", re.I)
+"""'si ijo' = WhatsApp: satu sebutan hanya punya satu arti."""
+
+
 def _secret(text: str) -> bool:
     return bool({"kunci atau token", "kata sandi atau PIN"} & set(red.find(text)))
 
 
 def remember(ctx: Context, cmd: Command) -> Outcome:
-    fact = " ".join(cmd.text.split())[:300]
+    said = " ".join(cmd.text.split())
+    fact = re.sub(r"\s*\(?#\d+\)?", "", re.sub(r"^(?:ganti|perbarui|ubah)?\W*#\d+(?:\W+(?:dan\W+)?#\d+)*\W+", "", said, flags=re.I)).strip()[:300]
     if not fact:
         raise ActionError("Apa yang mau diingat?")
     if _secret(fact):
         raise ActionError("Itu kelihatannya kata sandi atau kunci, jadi tidak kuingat. Simpan di pengelola kata sandi, ya.")
-    ctx.memory.add_fact(fact, ctx.now())
+    named = _NAMED.match(fact)
+    old = [f for f in ctx.memory.facts() if f"#{f['id']}" in re.findall(r"#\d+", f"{cmd.where} {said}") or named and (n := _NAMED.match(f["text"])) and n[1].lower() == named[1].lower()]
+    for row in old:
+        ctx.memory.delete_fact(row["id"])
+    ctx.memory.add_fact(fact, ctx.now(), cmd.when)
+    ctx.memory.settled_message(ctx.now())
     return Outcome("Kuingat.", (fact,), (("Jangan diingat", Command("lupakan", text=fact, source="klik")),), proof=fact)
 
 
@@ -151,16 +161,34 @@ def _about(text: str) -> set[str]:
 
 
 def forget(ctx: Context, cmd: Command) -> Outcome:
-    asked, facts = _about(cmd.text), ctx.memory.facts()
-    best = max(facts, key=lambda f: len(asked & _about(f["text"])), default=None)
-    if best is None or not asked & _about(best["text"]):
-        raise ActionError(f"Aku tidak punya ingatan soal \"{cmd.text[:60]}\".")
-    ctx.memory.delete_fact(best["id"])
-    return Outcome("Oke, ini kulupakan.", (best["text"],), (("Ingat lagi", Command("ingat", text=best["text"], source="klik")),), proof=best["id"])
+    asked, facts, numbers = _about(cmd.text), ctx.memory.facts(), {int(n) for n in re.findall(r"#(\d+)", cmd.text)}
+    spoken = ctx.memory.spoken({int(n) for n in re.findall(r"\bu(\d+)\b", cmd.text)})
+    if numbers or spoken:
+        gone = [f for f in facts if f["id"] in numbers]
+    else:
+        best = max(facts, key=lambda f: len(asked & _about(f["text"])), default=None)
+        gone = [best] if best and asked & _about(best["text"]) else []
+    routine = next((r for r in ctx.memory.routines() if (name := _about(r["label"])) and name <= asked), None) if not gone else None
+    if routine:
+        ctx.memory.delete_routine(routine["id"])
+        return Outcome(f"Oke, \"{routine['label']}\" kulupakan.", proof=())
+    ctx.memory.hide_messages(set().union(*(_personal(ctx, r["text"]) for r in spoken)), {r["id"] for r in spoken})
+    if not gone and not spoken and not ctx.memory.hide_messages(_personal(ctx, cmd.text)):
+        raise ActionError("Aku memang tidak punya ingatan soal itu." if numbers else f"Aku tidak punya ingatan soal \"{cmd.text[:60]}\".")
+    for fact in gone:
+        ctx.memory.delete_fact(fact["id"])
+        ctx.memory.hide_messages(_personal(ctx, fact["text"]))
+    return Outcome("Oke, ini kulupakan." if gone else "Oke, itu kulupakan.", tuple(f["text"] for f in gone), tuple(("Ingat lagi", Command("ingat", text=f["text"], source="klik")) for f in gone[:1]), proof=tuple(f["id"] for f in gone))
+
+
+def _personal(ctx: Context, text: str) -> set[str]:
+    """Nama orang atau tempat di satu ingatan, supaya ucapan lama yang menyebutnya ikut tidak diperlihatkan ke otak. Nama app dan mata kuliah bukan rahasia."""
+    common = {w for kind in ("app", "game", "situs", "matkul", "proyek") for e in ctx.catalog.of(kind) for n in (e.id, e.label, *e.aliases) for w in re.findall(r"\w+", n.lower())}
+    return {w.lower() for w in re.findall(r"(?<!^)(?<![.!?]\s)\b[A-Z][a-z]{2,}\b", text)} - common
 
 
 def check_forgotten(ctx: Context, cmd: Command, outcome: Outcome) -> Outcome | None:
-    return outcome if all(f["id"] != outcome.proof for f in ctx.memory.facts()) else None
+    return outcome if not {f["id"] for f in ctx.memory.facts()} & set(outcome.proof) else None
 
 
 register("baca_file", read_file, check_read)

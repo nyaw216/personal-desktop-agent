@@ -10,7 +10,7 @@ import secrets
 import threading
 import time
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -23,9 +23,11 @@ from levian.privacy import red
 from levian.router import steps
 from levian.router.resolve import THRESHOLD, resolve
 from levian.router.steps import names
+from levian.talk import day_month, full_day
 
 if TYPE_CHECKING:
     from levian.router.classifier import Router
+    from levian.talk import Talk
 
 TOKEN_LIFE = 300
 Deed = Callable[[frozenset[str]], dict[str, Any]]
@@ -56,11 +58,14 @@ _JUST = 1800  # "yang tadi" paling lama setengah jam
 class Learning:
     ctx: Context
     router: Router
+    talk: Talk
     _lock: threading.Lock
     _turn: Any
     _reply: Callable[..., dict[str, Any]]
     _run_items: Callable[[tuple[Command, ...]], dict[str, Any]]
     _think: Callable[[str], tuple[Plan | None, str]]
+    _start: Callable[[Command, str], dict[str, Any]]
+    _sharp: bool
 
     def __init__(self) -> None:
         self._later: dict[str, tuple[float, Deed]] = {}
@@ -100,6 +105,9 @@ class Learning:
                                confirm=self._button("Lupakan semuanya", lambda _: self._forget_all()))
         if (phrase := routines.forget(text)) and (gone := self._forget(phrase)):
             return gone
+        if self._sharp:  # ajaran lain dibaca otak; di sini hanya perintah buatan yang dipanggil persis
+            row = next((r for r in memory.routines() if r["key"] == routines.phrase_key(text)), None) if routines.words(text) else None
+            return self._run_routine(row["steps"]) if row else None
         if less := self._less(text):
             return less
         if kept := self._keep_as(text):
@@ -121,6 +129,8 @@ class Learning:
     def _understood(self, step: Guess, text: str) -> dict[str, Any]:
         """Ajaran yang ditangkap otak dari kalimat bebas. Yang ikut hanya benda yang memang disebut user, dan tetap menunggu satu persetujuan."""
         name = step.target.strip(" .,!?\"'“”‘’")
+        if self._turn.sharp:
+            return self._taken_in(name, step.using, text)
         spoken = re.findall(r"[a-z]+", text.lower())
         found, unknown = routines.steps_in(step.using, self.ctx.catalog, self._folder)
         items = tuple(i for i in (*found, *self._decoded(unknown)) if i.kind in ("folder", "file") or i.id in text.lower() or steps._mentioned(i, text, self.ctx.catalog) or any(routines.short_for(w, i.label) for w in spoken))
@@ -134,6 +144,46 @@ class Learning:
             return self._reply("pilih", "Boleh. Nama kegiatannya apa, dan apa saja yang dibuka? Misalnya \"kalau mulai kerja, buka chrome sama word\".")
         self._learning = (name, time.monotonic() + TOKEN_LIFE, self._built_in(name))
         return self._reply("pilih", f"Boleh. Yang dibuka untuk \"{name[:60]}\" apa saja? Sebut app, situs, atau foldernya, nanti kuingat.")
+
+    def _taken_in(self, name: str, inside: str, text: str) -> dict[str, Any]:
+        """Ajaran dari otak tajam disimpan langsung, dengan satu tombol untuk membatalkan. Yang isinya bukan sekadar membuka benda di laptop ini menjadi ingatan biasa."""
+        found, unknown = routines.steps_in(inside, self.ctx.catalog, self._folder)
+        items = tuple(dict.fromkeys((*found, *self._decoded(unknown))))
+        built_in = self._built_in(name)
+        whole = items and (not unknown or len(self._decoded(unknown)) == len(unknown.split()))
+        if not whole or not routines.words(name) or red.find(name) or built_in and built_in.action not in routines.ATTACHABLE:
+            return self._start(Command("ingat", text=f"'{name}' = buka {inside}", source="otak"), text)
+        for fact in self.ctx.memory.facts():  # satu sebutan hanya punya satu arti, di mana pun disimpannya
+            if fact["text"].lower().startswith(f"'{name.lower()}' ="):
+                self.ctx.memory.delete_fact(fact["id"])
+        bare = lambda label: set(routines.words(label)) - {"mode", "perintah", "paket"} or set(routines.words(label))  # noqa: E731
+        old = next((r for r in self.ctx.memory.routines() if bare(r["label"]) == bare(name)), None)
+        mode = built_in.items[0].id if built_in and built_in.action == "jalankan_mode" else name.lower()
+        if self.ctx.settings["modes"].get(mode):  # isinya kini persis yang diajarkan
+            self.ctx.settings.update(modes={**self.ctx.settings["modes"], mode: {}})
+        key = old["key"] if old else routines.key(built_in) if built_in else routines.phrase_key(name)
+        reply = self._learn(key, old["label"] if old else name, items)
+        self.ctx.memory.settled_message(self.ctx.now())
+        return {**reply, "message": f"{'Kuperbarui' if old else 'Kuingat'}: \"{old['label'] if old else name}\" membuka {names(items)}.", "options": [self._button("Jangan diingat", lambda _: self._forget(name) or self._reply("ngobrol", "Sudah tidak kuingat."))]}
+
+    def _memories(self) -> list[str]:
+        """Semua yang diketahui tentang user, untuk otak tajam: bernomor supaya bisa diganti atau dilupakan dengan tepat."""
+        now, memory, settings, label = self.ctx.now(), self.ctx.memory, self.ctx.settings, lambda ids: ", ".join(self.ctx.apps[i].name for i in ids if i in self.ctx.apps)
+        lines = [f"#{f['id']} ({day_month(datetime.fromisoformat(f['at']))}{', berlaku sampai ' + day_month(datetime.fromisoformat(f['until'])) if f['until'] else ''}) {f['text']}" for f in memory.facts(now)[-60:]]
+        lines += [f"'{word}' = {meant}" for word, meant in settings["nicknames"].items()]
+        commands = [f"{r['label']}: {', '.join(s[2] for s in r['steps'])}" for r in memory.routines()]
+        commands += [f"{mode}: {', '.join(i.label for i in usual)}" for mode in settings["modes"] if (usual := launch.recipe_items(self.ctx, mode))]
+        result = ["[Ingatan]", *(lines or ["Belum ada yang diceritakan user."])]
+        if commands:
+            result.append(f"Perintah dan mode buatan user, serta isinya: {'; '.join(commands)}")
+        opens = memory.opens(now - timedelta(days=21))
+        if usual_now := label(habits.lately(opens, now)):
+            result.append(f"Biasanya sekitar jam ini: {usual_now}")
+        if seen := [f"{full_day(at)} {at:%H.%M} {shown}" for at, apps in habits.diary(opens, now) if (shown := label(apps))]:
+            result.append(f"App yang dibuka user sendiri belakangan ini: {'; '.join(seen)}")
+        if said := memory.said_before(self.talk.chat or 0, now - timedelta(days=7), 14):
+            result += ["Ucapan user di obrolan hari-hari lalu (sebagai latar; yang berlaku tetap yang tertulis di atas):", *(f"u{m['id']} ({full_day(datetime.fromisoformat(m['at']))}) {m['text'][:160]}" for m in said)]
+        return result
 
     def _decoded(self, unknown: str) -> tuple[Item, ...]:
         """"ps ai" menjadi Photoshop dan Illustrator, bila singkatannya hanya cocok dengan satu app di laptop ini."""

@@ -38,6 +38,12 @@ class Model:
     url: str
     sha256: str
     size_mb: int
+    run: tuple[str, ...] = ()
+    """Cara menjalankannya di mesin, misalnya bagian mana yang tinggal di RAM."""
+    sharp: bool = False
+    """Cukup pintar untuk menulis nama dan waktu pastinya sendiri. Model kecil butuh kalimat user dicocokkan ulang oleh kode."""
+    think: int = 0
+    """Paling banyak sekian token dipakai berpikir sebelum menjawab. 0: langsung menjawab."""
 
 
 class LocalUnavailable(Exception):
@@ -61,12 +67,14 @@ class LocalBrain:
         self._cancel, self._stopping = threading.Event(), threading.Event()
         self._downloading = False
         self.error = ""
-        self.sharp = False
-        """Cukup pintar untuk menulis nama dan waktu pastinya sendiri. Model kecil butuh kalimat user dicocokkan ulang oleh kode."""
         self.names: Callable[[], str] = lambda: ""
         """Daftar benda di laptop, ditambahkan ke perintah sistem. Tidak keluar dari loopback."""
         self._weighed: dict[str, tuple[float, str]] = {}
         self._wished: dict[tuple[str, tuple[str, ...], date], dict[str, Any]] = {}
+
+    @property
+    def sharp(self) -> bool:
+        return self.model.sharp
 
     @property
     def path(self) -> Path:
@@ -99,11 +107,11 @@ class LocalBrain:
             self._port = 20000 + secrets.randbelow(29000)
             self._process = subprocess.Popen(
                 [str(self._engine), "-m", str(self.path), "--host", "127.0.0.1", "--port", str(self._port), "-ngl", "99", "-c", str(_ROOM), "-np", "1",
-                 "--no-webui", "--jinja", "--reasoning-budget", "0", "--log-disable", *place],
+                 "--no-webui", "--jinja", "--reasoning-budget", str(self.model.think), "--log-disable", *self.model.run, *place],
                 env={**_clean_environment(), "LLAMA_API_KEY": self._key}, cwd=self._engine.parent, creationflags=subprocess.CREATE_NO_WINDOW,
                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             self._job = _tie_to_us(self._process)
-            deadline = time.monotonic() + 45
+            deadline = time.monotonic() + (150 if self.model.size_mb > 8000 else 45)
             while time.monotonic() < deadline and self._process.poll() is None and not self._stopping.is_set():
                 try:
                     if egress.loopback(self._port, "/health", None, 1)[0] == 200:
@@ -125,7 +133,7 @@ class LocalBrain:
         raw, deadline = "", time.monotonic() + _LONGEST
         for piece in egress.loopback_stream(self._port, "/v1/chat/completions", {
             "messages": [{"role": "system", "content": prompt.system(self.sharp) + self.names()}, {"role": "user", "content": text}],
-            "temperature": 0, "max_tokens": _WORDS, "cache_prompt": True, "chat_template_kwargs": {"enable_thinking": False},
+            "temperature": 0, "max_tokens": _WORDS + self.model.think, "cache_prompt": True, "chat_template_kwargs": {"enable_thinking": bool(self.model.think)},
             "response_format": {"type": "json_schema", "json_schema": {"name": "rencana", "strict": True, "schema": schema}},
         }, timeout, self._key):
             raw += piece

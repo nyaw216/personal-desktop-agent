@@ -20,7 +20,7 @@ from levian.contracts import Command, Item
 from levian.privacy import red
 from levian.router import timeparse
 from levian.router.resolve import PENGISI
-from levian.sources import laptop, study, win
+from levian.sources import document, laptop, study, win
 
 _DAYS = ("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu")
 _MONTHS = ("Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des")
@@ -177,7 +177,7 @@ def _instead(ctx: Context, root: Path, inside: list[study.File], rest: str) -> O
         options = tuple((f.path.name, Command("buka_file", text=str(f.path), source="klik")) for f in elsewhere)
         return Outcome(f"{missing} Yang namanya cocok ada di tempat lain. Yang ini?", tuple(f"{f.path.name}, di {f.path.parent.name}" for f in elsewhere), options, proof=None)
     options = tuple((f.path.name, Command("buka_file", text=str(f.path), source="klik")) for f in inside[:3])
-    return Outcome(f"{missing} Yang ada di sana ini. Mau kubuka salah satunya?" if inside else missing, tuple(f"{f.path.name}, di {f.path.parent.name}" for f in inside[:6]), options, proof=None)
+    return Outcome(f"{missing} Yang ada di sana ini. Mau kubuka salah satunya?" if inside and rest else f"Di {root.name} ada {len(inside)} file. Yang mana yang kubuka?" if inside else missing, tuple(f"{f.path.name}, di {f.path.parent.name}" for f in inside[:6]), options, proof=None)
 
 
 def find_file(ctx: Context, cmd: Command) -> Outcome:
@@ -185,6 +185,10 @@ def find_file(ctx: Context, cmd: Command) -> Outcome:
     if not found and (path := _any_kind(cmd.text)):
         ctx.last_file = path
         return Outcome(f"{path.name} ada di folder {path.parent.name}.", options=(_home_of(path),), proof=None)
+    if not found and (within := document.containing(rest or cmd.text, inside if root else _files(ctx))):
+        ctx.last_file = within[0].path
+        return Outcome(f"Dari namanya tidak ada, tapi ini yang isinya memuat \"{(rest or cmd.text)[:60]}\".", tuple(f"{f.path.name}, di {f.path.parent.name}" for f in within),
+                       tuple((f.path.name, Command("buka_file", text=str(f.path), source="klik")) for f in within), proof=within)
     if not found and root:
         return _instead(ctx, root, inside, rest)
     if not found and (places := study.find_folders(cmd.text, "", study.folders([(r, 3) for r in {*(p.parent for p in ctx.courses.values()), *(study.spot(n) for n in ("Desktop", "Downloads", "Documents"))}]), {}, 5)):

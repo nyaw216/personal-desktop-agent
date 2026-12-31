@@ -8,7 +8,7 @@ from collections.abc import Callable, Iterable
 from datetime import datetime, timedelta
 from typing import Any
 
-from levian.actions.work import _MONTHS, when
+from levian.actions.work import _MONTHS
 from levian.contracts import Item
 from levian.memory.db import Memory
 from levian.router.steps import Scene, names
@@ -25,15 +25,19 @@ _DAYS = ("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu")
 _ORDER = {w: n for n, group in enumerate((("pertama", "satu", "atas"), ("kedua", "dua"), ("ketiga", "tiga"))) for w in group}
 
 
-def _day(moment: datetime) -> str:
-    return f"{_DAYS[moment.weekday()]} {moment.day} {_MONTHS[moment.month - 1]}"
+def day_month(moment: datetime) -> str:
+    return f"{moment.day} {_MONTHS[moment.month - 1]}"
+
+
+def full_day(moment: datetime) -> str:
+    return f"{_DAYS[moment.weekday()]} {day_month(moment)}"
 
 
 def _exact(moment: datetime, now: datetime) -> str:
     """"Jumat 1 Jan 23.59 (besok, 29 jam lagi)": hari dan sisa waktunya sudah dihitung, jadi otak tidak perlu menebak."""
     days, hours = (moment.date() - now.date()).days, (moment - now).total_seconds() / 3600
     left = f"{hours * 60:.0f} menit lagi" if 0 <= hours < 1 else f"{hours:.0f} jam lagi" if 0 <= hours < 48 else f"{days} hari lagi" if hours > 0 else "sudah lewat"
-    return f"{_day(moment)} {moment:%H.%M} ({'hari ini, ' if days == 0 else 'besok, ' if days == 1 else ''}{left})"
+    return f"{full_day(moment)} {moment:%H.%M} ({'hari ini, ' if days == 0 else 'besok, ' if days == 1 else ''}{left})"
 
 
 class Talk:
@@ -88,7 +92,8 @@ class Talk:
         if not asked:
             return None
         options = asked["options"]
-        only = asked["confirm"] or (options[0] if len(options) == 1 else None)
+        offered = asked["status"] != "selesai" or asked["message"].rstrip().endswith("?")  # "oke" sesudah "Kuingat." bukan menekan "Jangan diingat"
+        only = asked["confirm"] or (options[0] if len(options) == 1 and offered else None)
         if NO.fullmatch(text):
             return ""
         if only and YES.fullmatch(text):
@@ -120,10 +125,11 @@ class Talk:
         rows = self._memory.messages(self.chat, 9) if self.chat else []
         return Scene(visible, hidden, self.recent, " \n".join(r["text"] for r in rows[:-1]))
 
-    def script(self, scene: Scene, known: Iterable[str] = ()) -> str:
-        """Keadaan dan obrolan untuk otak lokal. Tidak pernah dipakai untuk AI luar. `known`: baris tambahan tentang user."""
+    def script(self, scene: Scene, known: Iterable[str] = (), memories: Iterable[str] = ()) -> str:
+        """Keadaan dan obrolan untuk otak lokal. Tidak pernah dipakai untuk AI luar. `known`: baris tambahan tentang user. `memories`: ingatan lengkap untuk otak tajam, pengganti ringkasannya."""
+        memories = list(memories)
         now = self._now()
-        days = "; ".join(_day(now + timedelta(days=n)) for n in range(1, 11))
+        days = "; ".join(full_day(now + timedelta(days=n)) for n in range(1, 11))
         lines = [f"[Keadaan]\nSekarang: {_DAYS[now.weekday()]} {now:%Y-%m-%d %H.%M}. Hari berikutnya: {days}", *known, f"App terbuka: {', '.join(i.label for i in scene.visible) or 'tidak ada'}"]
         if scene.hidden:
             lines.append(f"Di latar: {', '.join(i.label for i in scene.hidden[:12])}")
@@ -132,20 +138,21 @@ class Talk:
         if scene.recent:
             lines.append(f"Tadi Levian membuka: {', '.join(i.label for i in scene.recent)}")
         taught = [f"{r['label']} ({', '.join(s[2] for s in r['steps'][:5])})" for r in self._memory.routines() if r["key"].startswith("=")]
-        if taught:
+        if taught and not memories:
             lines.append(f"Kegiatan yang diajarkan user: {'; '.join(taught[-12:])}")
         tasks = self._memory.tasks()
         near = [f"{t['title']}{f' ({t['course']})' if t['course'] else ''} {_exact(datetime.fromisoformat(t['due']), now)}" for t in tasks[:8]]
         lines.append(f"Tugas tercatat: {'; '.join(near) or 'tidak ada'}{f'; dan {len(tasks) - 8} lagi' if len(tasks) > 8 else ''}. (LMS belum terhubung, jadi yang hanya ada di sana tidak terlihat.)")
         if cards := self._memory.reminders(now)[:5]:
             lines.append(f"Pengingat terpasang: {'; '.join(f'{c['title']} {_exact(datetime.fromisoformat(c['at']), now)}' for c in cards)}")
-        if facts := self._memory.facts()[-40:]:
+        if not memories and (facts := self._memory.facts(now)[-40:]):
             lines.append(f"Yang kuingat tentang user: {'; '.join(f['text'].rstrip('.') for f in facts)}"[:4000])
         titles = {t["id"]: t["title"] for t in tasks}
         planned = [f"{b['start'][8:10]}/{b['start'][5:7]} {b['start'][11:16].replace(':', '.')} {titles[b['task']]}" for b in self._memory.blocks() if b["end"] > now.isoformat() and b["task"] in titles]
         if planned:
             lines.append(f"Jadwal mengerjakan tugas: {'; '.join(planned[:6])}")
-        rows = (self._memory.messages(self.chat, 13) if self.chat else [])[:-1]
+        lines += memories
+        rows = [r for r in (self._memory.messages(self.chat, 13) if self.chat else [])[:-1] if not r["data"].get("lupa")]
         if rows:
             lines.append("[Obrolan]")
             for n, row in enumerate(rows):
@@ -154,6 +161,6 @@ class Talk:
                 planned = [f"{d['day']} {i['time']} {i['title']}" for d in row["data"].get("plan", []) for i in d["items"]][:6]
                 shown = "; ".join((*planned, *row["data"].get("details", [])[:5], *notes))
                 lines.append(f"{'Levian' if row['role'] == 'levian' else 'User'}: {row['text'][:room].replace(chr(10), chr(10) + '  ')}" + (f" ({shown[:300]})" if shown else ""))
-        if self.waiting:
+        if self.waiting and (self.waiting["confirm"] or self.waiting["status"] != "selesai" or self.waiting["message"].rstrip().endswith("?")):
             lines.append(f"(Levian masih menunggu jawaban: {', '.join(o['label'] for o in self.waiting['options']) or names([Item('app', '', s['label']) for s in self.waiting['steps']]) or self.waiting['message'][:120]})")
         return "\n".join(lines) + "\n"

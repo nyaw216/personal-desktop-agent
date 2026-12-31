@@ -38,15 +38,6 @@ def levian(ctx):
     return make
 
 
-@pytest.fixture
-def document_at(ctx, tmp_path):
-    def write(name, text):
-        path = tmp_path / "home/Documents" / name
-        path.write_text(text, encoding="utf-8")
-        return path
-    return write
-
-
 # Urutan: periksa, lihat, putuskan
 
 def test_the_brain_sees_what_was_found_before_it_acts(levian, ctx, nothing_real):
@@ -395,7 +386,6 @@ def test_work_named_by_the_brain_is_opened_without_asking_which(sharp, ctx, noth
 
 def test_closing_still_waits_for_approval(sharp, ctx, monkeypatch, nothing_real):
     from levian.actions import launch
-    from levian.sources.win import Window
     monkeypatch.setattr(launch, "running", lambda c: ([ctx.apps["discord"], ctx.apps["spotify"]], []))
     monkeypatch.setattr(launch, "alive", lambda apps: {a.id: "jendela" for a in apps})
     reply = sharp(([("tutup_app", "Discord")], "")).command("mw fokus ngerjain esai nih, yg bikin ke distract matiin aja lah")

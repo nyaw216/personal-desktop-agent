@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import html
 import re
+import time
 import zipfile
 from pathlib import Path
 
-from levian.sources.study import CODE
+from levian.sources.study import CODE, File
 
 LIMIT = 400_000
 """Huruf. Buku tebal pun cukup; sisanya diabaikan."""
@@ -37,6 +38,30 @@ def text(path: Path) -> str:
     except Exception:  # pypdf dan zipfile melempar banyak tipe galat untuk berkas rusak
         return ""
     return re.sub(r"\n{3,}", "\n\n", re.sub(r"[ \t]+", " ", found)).strip()[:LIMIT]
+
+
+_seen: dict[tuple[Path, float], frozenset[str]] = {}
+"""Kata di tiap berkas yang pernah dibaca, supaya pencarian berikutnya tidak membaca ulang."""
+_ORDER = {".md": 0, ".txt": 0, ".docx": 1, ".pptx": 2, ".pdf": 3}
+_QUICK = 8_000_000
+
+
+def containing(asked: str, files: list[File], seconds: float = 4) -> list[File]:
+    """Berkas yang isinya memuat hampir semua kata yang dicari, untuk yang namanya tidak cocok. Dibatasi waktu, yang ringan dan terbaru lebih dulu."""
+    words = {w for w in re.findall(r"\w{4,}", asked.lower())}
+    if not words:
+        return []
+    ends, hits = time.monotonic() + seconds, []
+    for file in sorted((f for f in files if f.suffix in _ORDER), key=lambda f: (_ORDER[f.suffix], -f.modified))[:400]:
+        if time.monotonic() > ends:
+            break
+        key = (file.path, file.modified)
+        if key not in _seen:
+            small = file.path.is_file() and file.path.stat().st_size <= _QUICK
+            _seen[key] = frozenset(re.findall(r"\w{4,}", text(file.path).lower())) if small else frozenset()
+        if (n := len(words & _seen[key])) and n >= 0.75 * len(words):
+            hits.append((n, file.modified, file))
+    return [f for _, _, f in sorted(hits, key=lambda h: h[:2], reverse=True)][:3]
 
 
 def _parts(z: zipfile.ZipFile, pattern: str) -> list[str]:

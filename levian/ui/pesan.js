@@ -85,6 +85,7 @@ export function jawaban(b, lakukan) {
   const rincian = (b.details ?? []).filter((d) => !b.message.includes(d));
   const el = h('div', { class: 'jawaban', 'data-status': b.status },
     h('p', { class: 'ucap', text: b.message }),
+    b.notice ? h('p', { class: 'redup', text: b.notice }) : null,
     b.plan?.length ? jadwal(b.plan) : null,
     rincian.length ? (b.plan?.length
       ? h('details', { class: 'alasan' }, h('summary', { text: 'Perkiraan berat tiap tugas' }), h('ul', { class: 'rincian' }, rincian.map((d) => h('li', { text: d }))))

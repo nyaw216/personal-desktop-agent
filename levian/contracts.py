@@ -30,7 +30,7 @@ ACTIONS: dict[str, ActionSpec] = {
     "tutup_app": ActionSpec("Menutup aplikasi yang sedang jalan. Target: nama aplikasi, pisahkan dengan koma.", ("app",), permission="kuning"),
     "jalankan_mode": ActionSpec(
         "Menyiapkan sekumpulan app untuk satu kegiatan. Target salah satu: main (main game tanpa menyebut judul), ngoding, nugas, "
-        "bersih (bersihkan storage), presentasi, kuis (siapkan layar kuis), kemarin (buka lagi yang terakhir terbuka).", ("mode",)),
+        "bersih (bersihkan storage), presentasi, kuis (menata layar saat mengerjakan kuis), kemarin (buka lagi yang terakhir terbuka).", ("mode",)),
     "main_game": ActionSpec("Menjalankan satu game yang judulnya disebut. Target: judul game.", ("game",)),
     "buka_proyek": ActionSpec("Melanjutkan tugas mata kuliah atau proyek kode. Target: nama mata kuliah atau proyek.", ("matkul", "proyek")),
     "buka_file": ActionSpec("Membuka satu file yang disebut. Target: kata-kata pada nama file."),

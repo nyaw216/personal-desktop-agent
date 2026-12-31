@@ -47,3 +47,12 @@ def ctx(tmp_path):
     ctx.catalog.situs = [Entry("lms", "LMS"), Entry("gemini", "Gemini")]
     yield ctx
     memory.close()
+
+
+@pytest.fixture
+def document_at(ctx, tmp_path):
+    def write(name, text):
+        path = tmp_path / "home/Documents" / name
+        path.write_text(text, encoding="utf-8")
+        return path
+    return write

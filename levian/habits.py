@@ -20,6 +20,10 @@ _DAYS = 3
 _TOGETHER = 0.6
 """Bagian hari pemakaian yang harus bareng, untuk sedikitnya dua app. Notepad yang kebetulan dibuka saat Chrome menyala bukan kebiasaan."""
 _MOST = 5
+_LATELY = timedelta(days=21)
+_RECENT_DAYS = 5
+_SAME_TIME = 180
+"""Menit. Malam dan pagi biasanya punya app yang berbeda."""
 
 _USUAL: tuple[tuple[str, str], ...] = (
     (r"main|mabar|game|gaming|ngegame|push rank", r"^steam$|epic games|battle\.net|riot client|ubisoft|^ea\b|roblox|minecraft|^discord$"),
@@ -83,6 +87,26 @@ def following(opens: Iterable[Open], moments: Iterable[datetime]) -> list[str]:
     after = [apps for apps in after if apps]
     count = Counter(app for apps in after for app in apps)
     return [app for app, n in count.most_common(_MOST) if n * 2 >= len(after)]
+
+
+def lately(opens: Iterable[Open], now: datetime) -> list[str]:
+    """App yang biasanya dibuka sekitar jam ini, dilihat dari beberapa hari pemakaian terakhir saja, supaya kebiasaan baru menggantikan yang lama."""
+    days: dict[object, set[str]] = defaultdict(set)
+    near: dict[object, set[str]] = defaultdict(set)
+    for at, app in opens:
+        if at.date() < now.date() and now - at < _LATELY:
+            days[at.date()].add(app)
+            if abs((at.hour * 60 + at.minute) - (now.hour * 60 + now.minute)) <= _SAME_TIME:
+                near[at.date()].add(app)
+    used = near if len(near) > 1 else days
+    recent = [used[d] for d in sorted(used)[-_RECENT_DAYS:]]
+    count = Counter(app for apps in recent for app in apps)
+    return [app for app, n in count.most_common(_MOST + 1) if n > 1 and n * 2 > len(recent)]
+
+
+def diary(opens: Iterable[Open], now: datetime, lines: int = 6) -> list[tuple[datetime, list[str]]]:
+    """Apa saja yang dibuka di tiap kegiatan terakhir: (mulai, app)."""
+    return [(at, sorted(apps)) for at, apps in _sittings(o for o in opens if now - o[0] < _LATELY)][-lines:]
 
 
 def favourites(opens: Iterable[Open]) -> list[str]:

@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 import threading
+from collections.abc import Iterable
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -21,7 +23,7 @@ CREATE TABLE IF NOT EXISTS corrections(id INTEGER PRIMARY KEY, at TEXT NOT NULL,
 CREATE TABLE IF NOT EXISTS sessions(boot TEXT PRIMARY KEY, at TEXT NOT NULL, apps TEXT NOT NULL, project TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS routines(id INTEGER PRIMARY KEY, at TEXT NOT NULL, key TEXT NOT NULL UNIQUE, label TEXT NOT NULL, steps TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS opens(id INTEGER PRIMARY KEY, at TEXT NOT NULL, app TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS facts(id INTEGER PRIMARY KEY, at TEXT NOT NULL, text TEXT NOT NULL UNIQUE);
+CREATE TABLE IF NOT EXISTS facts(id INTEGER PRIMARY KEY, at TEXT NOT NULL, text TEXT NOT NULL UNIQUE, until TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS choices(text TEXT PRIMARY KEY, at TEXT NOT NULL, action TEXT NOT NULL, item TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS chats(id INTEGER PRIMARY KEY, at TEXT NOT NULL, title TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY, chat INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE, at TEXT NOT NULL, role TEXT NOT NULL, text TEXT NOT NULL, data TEXT NOT NULL DEFAULT '{}');
@@ -55,6 +57,8 @@ class Memory:
                 self._db.execute(f"ALTER TABLE tasks ADD COLUMN {column} INTEGER NOT NULL DEFAULT 0")
         if "every" not in {r["name"] for r in self._db.execute("PRAGMA table_info(cards)")}:
             self._db.execute("ALTER TABLE cards ADD COLUMN every TEXT NOT NULL DEFAULT ''")
+        if "until" not in {r["name"] for r in self._db.execute("PRAGMA table_info(facts)")}:
+            self._db.execute("ALTER TABLE facts ADD COLUMN until TEXT NOT NULL DEFAULT ''")
         self.prune()
 
     def _run(self, sql: str, *values: Any) -> list[dict[str, Any]]:
@@ -96,12 +100,12 @@ class Memory:
             self._db.execute("DELETE FROM blocks WHERE task=? AND start>?", (task_id, datetime.now().isoformat()))
             return self._db.execute("UPDATE tasks SET done_at=? WHERE id=? AND done_at IS NULL", (datetime.now().isoformat(), task_id)).rowcount == 1
 
-    # Fakta tentang user, dari ceritanya sendiri. Tidak kedaluwarsa; user yang menghapusnya.
-    def facts(self) -> list[dict[str, Any]]:
-        return self._run("SELECT * FROM facts ORDER BY id")
+    # Fakta tentang user, dari ceritanya sendiri. Bertahan sampai user menghapusnya, atau sampai `until` bila ia bilang hanya sementara.
+    def facts(self, now: datetime | None = None) -> list[dict[str, Any]]:
+        return self._run("SELECT * FROM facts WHERE until='' OR until>=? ORDER BY id", now.isoformat() if now else "")
 
-    def add_fact(self, text: str, now: datetime) -> None:
-        self._run("INSERT INTO facts(at,text) VALUES(?,?) ON CONFLICT(text) DO UPDATE SET at=excluded.at", now.isoformat(), scrub(text))
+    def add_fact(self, text: str, now: datetime, until: datetime | None = None) -> None:
+        self._run("INSERT INTO facts(at,text,until) VALUES(?,?,?) ON CONFLICT(text) DO UPDATE SET at=excluded.at, until=excluded.until", now.isoformat(), scrub(text), until.isoformat() if until else "")
         self._run("DELETE FROM facts WHERE id NOT IN (SELECT id FROM facts ORDER BY id DESC LIMIT 200)")
 
     def delete_fact(self, fact_id: int) -> None:
@@ -246,6 +250,24 @@ class Memory:
     def messages(self, chat: int, limit: int = 400) -> list[dict[str, Any]]:
         rows = self._run("SELECT * FROM (SELECT * FROM messages WHERE chat=? ORDER BY id DESC LIMIT ?) ORDER BY id", chat, limit)
         return [{**r, "data": json.loads(r["data"])} for r in rows]
+
+    def said_before(self, chat: int, since: datetime, limit: int) -> list[dict[str, Any]]:
+        """Ucapan user di obrolan lain, yang terbaru di akhir. Yang sudah diminta dilupakan, atau sudah menjadi ingatan, tidak ikut."""
+        return self._run("SELECT * FROM (SELECT id,at,text FROM messages WHERE chat<>? AND role='user' AND at>=? AND COALESCE(json_extract(data,'$.lupa'),json_extract(data,'$.tersimpan')) IS NULL ORDER BY id DESC LIMIT ?) ORDER BY id", chat, since.isoformat(), limit)
+
+    def settled_message(self, now: datetime) -> None:
+        """Ucapan terakhir user sudah menjadi ingatan. Yang berlaku kini ingatannya, jadi kalimat lamanya tidak perlu dibaca lagi di hari lain."""
+        self._run("UPDATE messages SET data=json_set(data,'$.tersimpan',1) WHERE id=(SELECT MAX(id) FROM messages WHERE role='user') AND at>=?", (now - timedelta(minutes=10)).isoformat())
+
+    def spoken(self, ids: set[int]) -> list[dict[str, Any]]:
+        return [r for n in ids for r in self._run("SELECT id,text FROM messages WHERE id=? AND role='user'", n)]
+
+    def hide_messages(self, words: set[str], ids: Iterable[int] = ()) -> int:
+        """Ucapan bernomor ini, dan yang memuat salah satu kata ini, tidak lagi diperlihatkan ke otak. Obrolannya sendiri tetap bisa dibaca user."""
+        hit = [r["id"] for r in self._run("SELECT id,text,data FROM messages") if words & set(re.findall(r"\w+", f"{r['text']} {r['data']}".lower()))] if words else []
+        for row in (*ids, *hit):
+            self._run("UPDATE messages SET data=json_set(data,'$.lupa',1) WHERE id=?", row)
+        return len(hit)
 
     def delete_chat(self, chat: int | None = None) -> int:
         """Satu obrolan, atau semuanya bila tidak disebut. Salinan kalimatnya di riwayat perintah ikut hilang, juga dari berkas jurnal."""

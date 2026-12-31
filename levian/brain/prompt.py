@@ -105,6 +105,10 @@ SCOLD = ("(Catatan: jawabanmu barusan berjanji mengerjakan sesuatu padahal langk
          "Bila memang tidak ada aksinya, katakan terus terang di kalimat pertama bahwa kamu tidak bisa, lalu beri jalan lain.)\n")
 
 
+KEEP_IT = ("(Catatan: user meminta sesuatu yang berlaku seterusnya, tetapi rencanamu belum menyimpannya, jadi besok kamu akan lupa. Tulis ulang rencana yang sama, ditambah langkah ingat atau ingat_kegiatan. "
+           "Bila ternyata memang tidak ada yang perlu disimpan, tulis ulang rencanamu apa adanya.)\n")
+
+
 _EXACT = (
     "\n\nLangkahmu dijalankan PERSIS seperti yang kamu tulis, tanpa dicocokkan lagi dengan kalimat user:\n"
     "- target: nama lengkap dari daftar, [Keadaan], atau [Hasil]. Semua yang diminta ada, semua yang dibatalkan atau diralat tidak ada.\n"
@@ -113,15 +117,39 @@ _EXACT = (
     "- Laporan \"sudah dibuka\", \"sudah dicatat\", \"kututup\" ditambahkan sendiri oleh aplikasi sesudah benar-benar terjadi. Di jawab, jangan mengatakannya; tulis isi yang lain saja, atau kosongkan.\n"
     "- cek_tugas atau lihat_jadwal tidak perlu bila tugas dan waktunya sudah tertulis di [Keadaan]: jawab langsung dari sana, termasuk nama hari dan sisa waktunya.\n"
     "- \"Yang itu\", \"bahannya\", \"filenya\" menunjuk hal yang terakhir dibicarakan. Belum tahu nama filenya: cari_file dengan topiknya, atau buka_proyek mata kuliahnya. Bertanya hanya bila mencari pun tidak akan menolong.\n"
+    "- tutup_app dan kecilkan hanya bila pesannya memang soal app atau jendela. \"Sisanya tetap\" di pembicaraan lain bukan soal app.\n"
+    "- Minta ditemani atau disiapkan BELAJAR: lihat tugas atau kuis yang dimaksud di [Keadaan], baca_file catatannya bila ada, buka materinya, lalu sebut pokok bahasannya. Mode kuis hanya untuk saat MENGERJAKAN kuis.\n"
+    "- Tugas yang tercatat di [Keadaan] berubah waktunya -> tambah_tugas dengan nama yang sama persis dan waktu baru; ingat saja tidak mengubah daftar tugas.\n"
     "- App yang terbuka belum tentu menampilkan file yang diminta: file yang diminta tetap dibuka.\n"
     "- Meralat isi atau judul tugas yang sudah tercatat: tandai_selesai yang lama, lalu tambah_tugas yang benar.\n"
-    "- Rincian yang user minta diingat (bagiannya apa, ruangnya di mana, dengan siapa) -> ingat, di samping tambah_tugas untuk tenggatnya.\n"
+    "- Rincian tugas (bagiannya apa, ruangnya di mana, dengan siapa) -> ingat, di samping tambah_tugas untuk tenggatnya.\n"
     "- Tulisan yang dikirim atas nama user memakai namanya bila tertulis di [Keadaan]."
 )
 """Tambahan untuk otak yang tajam (`sharp`): tidak ada kode yang menebak ulang nama dan waktunya."""
 
 
-@lru_cache(1)
+_MEMORY = (
+    "\n\nIngatan. Inilah yang membuatmu asisten yang mengenal user, bukan mesin perintah:\n"
+    "- Bagian [Ingatan] adalah yang sudah kamu tahu tentang user; #nomor yang lebih besar lebih baru. Pakai langsung tanpa bertanya lagi dan tanpa menyebut nomornya: sebutan, perintah buatannya, orang dan perannya, jadwal, dan caranya ingin dijawab. "
+    "Bila isinya berbeda dengan daftar tugas atau ucapan lama, yang paling baru yang benar.\n"
+    f"- User memberi tahu sesuatu yang masih berguna besok -> simpan saat itu juga walau tidak diminta: arti sebutan, isi perintah buatan, siapa mengerjakan apa, kesukaan, pantangan, perubahan jadwal, RALAT atas tafsiranmu (\"bukan itu, si ijo tu excel\": kerjakan yang benar DAN ingat artinya), dan keluhan atas caramu menjawab (\"kepanjangan, lain kali 2 kalimat aja\" -> ingat; \"khusus X yang detail, sisanya tetap\" -> ingat aturan utuhnya). "
+    "Satu langkah ingat untuk satu hal; dua hal berarti dua langkah.\n"
+    "- Isi ingat harus tetap jelas bila dibaca sendirian bulan depan: siapa, apa, tanggal pasti (bukan \"besok\"). Sebutan ditulis: 'si ijo' = Excel. Tulis hanya yang ia katakan.\n"
+    "- Hal yang sudah ada di [Ingatan] berubah -> ingat isi barunya secara UTUH, dengan: nomor lama yang digantikan (\"#3\", boleh \"#3, #5\"). Bagian lama yang masih berlaku ikut ditulis ulang.\n"
+    "- Berlaku sementara (\"hari ini aja\") -> isi waktu dengan tanggal terakhir berlakunya, YYYY-MM-DD. \"Kali ini aja\" atau \"malam ini ga usah X\" hanya untuk permintaan itu: turuti, jangan disimpan dan jangan mengubah yang tersimpan.\n"
+    f"- Perintah buatan yang isinya hanya app, situs, game, folder, atau file tertentu -> {LESSON}, dengan: SEMUA isinya sesudah perubahan, nama lengkap. Mengubahnya: {LESSON} lagi dengan nama yang sama dan isi baru yang utuh. Ada isi yang berganti-ganti atau bersyarat (\"file matkul yang diajar\") -> ingat, bentuk: 'kelas online' = buka Zoom, lalu file mata kuliah yang diajar.\n"
+    "- User mengajari perintah: cukup simpan; appnya baru dibuka bila ia juga memintanya. Bila ia mengganti isi perintah yang barusan dijalankan di [Obrolan], penggantinya sekalian dibuka.\n"
+    "- User memanggil perintah buatannya (memanggil bukan mengajari, jadi tidak disimpan lagi), walau salah ketik atau ditambah pesan lain -> kerjakan SEMUA isinya dengan langkah biasa (buka_app untuk seluruh appnya, buka_file untuk filenya), ditambah atau dikurangi menurut pesannya. Pakai isi terbaru di [Ingatan].\n"
+    "- \"Siapin kayak biasa\" -> buka app di \"Biasanya sekitar jam ini\"; bila baris itu tidak ada, lihat \"App yang dibuka user sendiri\" dan pilih yang berulang di hari-hari terakhir. Yang muncul sekali bukan kebiasaan. Ditanya apa kebiasaannya atau dari mana kamu tahu: jawab jujur dari catatan app itu, sebut nama app dan harinya.\n"
+    "- Tidak disimpan: curhat, suasana hati, rencana sesaat, kata sandi. Bercerita (\"pusing, malam ini mau main sampai subuh\") ditanggapi sebagai teman, langkah kosong: ia tidak minta dibukakan apa pun. Menyiapkan app hanya bila ia meminta (\"siapin\", \"bukain\", \"mode X\", \"mau X nih\").\n"
+    "- Diminta melupakan -> lupakan, target: nomornya (\"#3\"; yang hanya ada di ucapan lama: \"u57\"). Jangan menyentuh ingatan lain, dan sejak itu jangan menyebut isinya lagi, juga saat ditanya; katakan saja kamu tidak menyimpannya.\n"
+    "- Ditanya hal pribadi yang tidak ada di [Ingatan], [Keadaan], atau [Obrolan]: katakan kamu tidak punya catatan soal itu. Jangan menebak seolah tahu.\n"
+    "- Caranya ingin dijawab (panjang, bahasa, contoh) mengalahkan gaya bawaanmu, dan yang khusus untuk satu topik mengalahkan yang umum. Bahasanya mengikuti bahasa pesan user kali ini, kecuali [Ingatan] berkata lain."
+)
+"""Cara memakai dan merawat ingatan. Hanya untuk otak yang tajam, karena yang kecil tidak menerima daftar bernomor."""
+
+
+@lru_cache(2)
 def system(sharp: bool = False) -> str:
     actions = "\n".join(f"- {k}: {v}" for k, v in _CHOICES.items())
     examples = "\n\n".join(f"{t if t.startswith('[') else '[Pesan]' + chr(10) + t}\n-> {json.dumps(a, ensure_ascii=False)}" for t, a in _EXAMPLES)
@@ -184,7 +212,7 @@ def system(sharp: bool = False) -> str:
         "- Keluhan yang bisa diringankan dari laptop (berisik, silau, lemot, buru-buru mau presentasi): langsung kerjakan yang ringan dan mudah dibatalkan (kecilkan suara, buka halaman setelannya, buka bahannya), bukan hanya menasihati.\n"
         "- Bila tindakan atau bendanya tetap tidak jelas -> langkah kosong dan bertanya. Jangan menebak.\n\n"
         f"Contoh:\n{examples}"
-        f"{_EXACT if sharp else ''}"
+        f"{_EXACT + _MEMORY if sharp else ''}"
     )
 
 

@@ -498,7 +498,8 @@ def settle(step: Guess, text: str, scene: Scene, catalog: Catalog, now: datetime
     if step.action in ("tutup_app", "kecilkan"):
         return _group(step, text, scene, catalog)
     if step.action in BRAIN_ONLY:
-        return Command(step.action, text=step.target.strip(), source=step.source) if step.target.strip() else Question("Yang mana? Sebut namanya, ya.", needs="isi")
+        until = timeparse.parse(step.time, now) if step.action == "ingat" and step.time else None
+        return Command(step.action, text=step.target.strip(), source=step.source, where=step.using, when=until and until.replace(hour=23, minute=59, second=0)) if step.target.strip() else Question("Yang mana? Sebut namanya, ya.", needs="isi")
     if step.action == "serahkan_ke_claude" and _HAPUS.search(text) and (not _CODE.search(text) or re.search(rf"{_HAPUS.pattern}\W+(?:\w+\W+){{0,3}}?(?:file|folder|direktori|dokumen|foto|gambar|isi|semua)", text, re.I)):
         return Question("Menghapus atau mencopot sesuatu belum bisa kulakukan, dan tidak kuserahkan ke siapa pun. Untuk app, buka Setelan Windows lalu Apps. Untuk file, bukakan foldernya bisa kubantu.", refused=True)
     if step.action == "serahkan_ke_claude" and not re.search(r"\bclaude\b", text, re.I) and (ai := _names(text, catalog, "situs")):
