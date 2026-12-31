@@ -23,9 +23,21 @@ from levian.sources import study, volume, win
 _EDITORS = re.compile(r"antigravity|visual studio code|cursor|windsurf|vscodium|sublime|webstorm|pycharm|intellij", re.I)
 
 
-def locate(ctx: Context, cmd: Command) -> Command | Question:
+def _written(text: str, spots: dict[str, Path]) -> Path | None:
+    """Folder yang letaknya ditulis lengkap: "Documents/Klien/Kopi Senja". Dicocokkan ke folder yang benar-benar ada, yang paling dalam menang."""
+    said = text.lower().replace("\\", "/")
+    if "/" not in said:
+        return None
+    paths = ((f"{name}/{p.relative_to(root).as_posix()}".lower(), p) for name, root in spots.items() for p in study.folders([(root, 5)]))
+    hits = [(len(path), p) for path, p in paths if re.search(rf"(?<![\w.]){re.escape(path)}(?![\w/-])", said)]
+    return max(hits, default=(0, None), key=lambda h: h[0])[1]
+
+
+def locate(ctx: Context, cmd: Command, said: str = "") -> Command | Question:
     """Nama folder dari user menjadi folder yang benar-benar ada. Lokasinya selalu dari pemindaian ini, tidak pernah dari teks."""
     desk, downloads, documents = (study.spot(n) for n in ("Desktop", "Downloads", "Documents"))
+    if exact := _written(said, {"Desktop": desk, "Downloads": downloads, "Documents": documents}):
+        return _one(cmd, [exact])
     root, rest = place(ctx, f"{cmd.text} {cmd.where}")
     if root:
         inside = study.folders([(root, 4)])

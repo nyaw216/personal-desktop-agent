@@ -6,7 +6,7 @@ from levian import planner, routines
 from levian.actions import desktop, launch, work
 from levian.brain import prompt
 from levian.contracts import LESSON, Command, Guess, Plan
-from levian.router.steps import Scene, completed, settle
+from levian.router.steps import Scene, completed, settle, surviving
 from levian.social import plainly, spelled
 from levian.sources.win import Window
 from tests.test_engine import UNSURE, Brain, engine
@@ -174,3 +174,25 @@ def test_the_same_check_twice_admits_nothing_changed(office, monkeypatch):  # no
 def test_inner_words_never_reach_the_user(say, clean):
     assert prompt.read({"maksud": "", "langkah": [], "jawab": say}, "otak").say == clean
 
+
+# Larangan yang bukan larangan, dan letak yang ditulis lengkap
+
+@pytest.mark.parametrize("text, opens", [
+    ("bukain spotify cepet gk usah lama2, temen gw udah nunggu", True), ("buka spotify dong, ga usah banyak tanya", True), ("buka spotify, jangan lama-lama ya", True), ("tolong buka spotify, gak pake lama", True),
+    ("buka spotify, eh ga usah deh", False), ("ga usah buka spotify", False), ("jangan buka spotify dulu", False)])
+def test_hurrying_is_not_calling_it_off(text, opens):
+    assert ("spotify" in surviving(text)) is opens
+
+
+@pytest.mark.parametrize("text", ["tolong buka folder Documents/Klien/Kopi Senja", "buka documents\\klien\\kopi senja dong", "buka folder Kopi Senja yang di Documents/Klien/Kopi Senja sekarang"])
+def test_a_written_path_opens_exactly_that_folder(office, tmp_path, text):  # noqa: F811
+    for name in ("Klien/Kopi Senja", "Arsip/Kopi Senja"):
+        (tmp_path / "home/Documents" / name).mkdir(parents=True, exist_ok=True)
+    found = desktop.locate(office, Command("buka_folder", text="Klien", where="Documents"), text)
+    assert found.items[0].id.replace("\\", "/").endswith("Documents/Klien/Kopi Senja")
+
+
+@pytest.mark.parametrize("text", ["buka folder Documents/Klien/../../..", "buka folder Documents/Tidak Ada/Sama Sekali"])
+def test_a_written_path_never_leaves_the_known_places(office, text):  # noqa: F811
+    found = desktop.locate(office, Command("buka_folder", text="zzz"), text)
+    assert not isinstance(found, Command)

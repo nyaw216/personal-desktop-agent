@@ -527,7 +527,7 @@ class Engine(Learning, Scheduling, Reminding):
                 continue
             found = steps.settle(step, text, scene, self.ctx.catalog, now, alone)
             if isinstance(found, Command) and found.action == "buka_folder":
-                found = desktop.locate(self.ctx, found)
+                found = desktop.locate(self.ctx, found, text if alone else "")
             if isinstance(found, Question) and alone and _twins(found) and (known := self.ctx.memory.choice(text)):
                 found = next((c for c in found.options if (c.action, c.items[0].id) == known), found)
             if step.action == "buka_proyek" and isinstance(found, Question) and (due := self._due_work(step, found, text, scene)):
