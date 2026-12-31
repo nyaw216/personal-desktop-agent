@@ -97,8 +97,9 @@ def _within(value: float) -> float:
 
 def _spelled(value: float) -> str:
     """82.25 menjadi 82,25 dan 1500000 menjadi 1.500.000."""
-    whole = f"{round(value, 2):,.2f}".replace(",", "_").replace(".", ",").replace("_", ".")
-    return whole.removesuffix(",00") if whole.endswith(",00") else whole.rstrip("0")
+    digits = 2 if not value or abs(value) >= 0.1 else min(12, 2 - math.floor(math.log10(abs(value))))  # 0,008 bukan "0,01"
+    whole = f"{round(value, digits):,.{digits}f}".replace(",", "_").replace(".", ",").replace("_", ".")
+    return whole.rstrip("0").rstrip(",") if "," in whole else whole
 
 
 def _formula(said: str) -> str:

@@ -570,3 +570,37 @@ def test_an_empty_folder_gives_way_to_the_file_of_that_name(sharp, ctx, document
     document_at("WBS proyek.xlsx", "x")
     reply = sharp(([("buka_folder", "WBS")], "")).command("oiya sekalian WBSnya jg buka, dosene suka nanya jadwal")
     assert "WBS proyek.xlsx" in str(nothing_real) and "WBS proyek.xlsx" in reply["message"]
+
+
+@pytest.mark.parametrize("said, told", [("4/1000 * log10(1000/10)", "0,008"), ("1/3", "0,33"), ("0.8*0.2", "0,16"), ("2/3000", "0,000667"), ("82.25", "82,25"), ("1e-9*0", "= 0")])
+def test_small_numbers_are_not_rounded_away(ctx, said, told):
+    assert told in know.calculate(ctx, Command("hitung", text=said)).message
+
+
+def test_formulas_reach_the_user_as_plain_text():
+    raw = r'{"maksud": "x", "langkah": [], "jawab": "$f(x) \times (1 - f(x))$ jadi $0,8 \times 0,2 = \textbf{0,16}$, atau \frac{4}{25}. Kolom\tA"}'
+    import json
+    assert prompt.read(json.loads(raw), "otak").say == "f(x) × (1 - f(x)) jadi 0,8 × 0,2 = 0,16, atau 4/25. Kolom\tA"
+
+
+@pytest.mark.parametrize("said, shown", [("1. **Mandi (19.00)**: biar segar", "1. Mandi (19.00): biar segar"), ("### Rencana\nMulai", "Rencana\nMulai"), ("2**3 + 4**2 = 24", "2**3 + 4**2 = 24")])
+def test_marks_the_window_cannot_draw_are_left_out(said, shown):
+    assert prompt.read({"maksud": "", "langkah": [], "jawab": said}, "otak").say == shown
+
+
+def test_prices_keep_their_dollar_sign():
+    assert prompt.read({"maksud": "", "langkah": [], "jawab": "Harganya $5 sampai $7 sebulan."}, "otak").say == "Harganya $5 sampai $7 sebulan."
+
+
+def test_an_answer_survives_when_the_file_is_still_unclear(sharp, ctx, document_at):
+    for name in ("presentasi wbs.pptx", "slide jaringan.pptx"):
+        document_at(name, "x")
+    reply = sharp(([("buka_file", "ppt")], "Selasa 5 Januari, sisa 5 hari lagi.")).command("itu hari apa, sisa brp hari. bukain ppt nya sekalian")
+    assert "sisa 5 hari" in reply["message"] and reply["options"]
+
+
+def test_a_promise_to_remember_must_be_kept(sharp, ctx):
+    e = sharp(([("tambah_tugas", "demo sisop", {"waktu": "2027-01-04 13.00"})], "Oke, kuingat. Demo sisop di lab 3."),
+              ([("tambah_tugas", "demo sisop", {"waktu": "2027-01-04 13.00"}), ("ingat", "Demo sisop Raka di lab 3")], ""))
+    e.command("inget ya, demo sisop ku hari senin jam 1 siang di lab 3")
+    assert "langkah ingat" in e.brain.heard[1][1] and ctx.memory.facts()

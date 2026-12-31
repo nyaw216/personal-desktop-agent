@@ -114,6 +114,7 @@ def _silent(event: dict[str, Any]) -> None:
 _LASTING = re.compile(r"\b(?:seterusnya|selanjutnya|mulai\s+(?:sekarang|skrg|skrng|saiki|besok|hari ini)|ke\s?depan(?:nya|ne)?|lain\s?kali|next(?:\s?time)?|selalu|(?:tiap|setiap|kalau|kalo|klo|nek)\s+(?:aku|gw|gue|saya)\s+(?:bilang|blg|ngomong|sebut|nyebut|ketik)|jgn\s+lupa(?:in)?\s+lagi|(?:inget|ingat|catet|catat)\s+(?:ya|lho|loh|yo))\b", re.I)
 """Permintaan yang berlaku lebih lama dari obrolan ini."""
 _AMENDS = re.compile(r"\b(?:salah|slh|ralat|bukan|bkn|udu|dudu|ding|deng|maksud(?:ku|nya|e)|gant(?:i|en|inen)|pindah|diundur|undur|maju(?:in)?|dimajuin|jadinya|ternyata|jebul|eh)\b", re.I)
+_KEPT = re.compile(r"\bku(?:ingat|inget|simpan)\b(?! dari| kamu| sih)", re.I)
 _NOTEBOOK = re.compile(r"\b(?:catatan(?:ku|nya)?|catetan(?:ku|e)?|notes?|memo|buku)\b", re.I)
 _FOLDER = re.compile(r"\b(?:folder|direktori|map)\w*", re.I)
 _KEEPS = frozenset({"ingat", LESSON, "lupakan", "catat", "ingatkan", "tambah_tugas"})
@@ -676,6 +677,8 @@ class Engine(Learning, Scheduling, Reminding):
         """Catatan untuk otak bila rencananya jelas keliru: kalimatnya terpotong, atau menutup app yang tidak diminta. Kosong bila wajar."""
         if prompt.cut_short(plan.say):
             return prompt.FINISH
+        if _KEPT.search(plan.say) and not any(s.action in ("ingat", LESSON, "catat") for s in plan.steps):
+            return prompt.NOT_KEPT
         return prompt.NOT_CLOSING if any(steps.unasked(s, text, self.ctx.catalog) for s in plan.steps) else ""
 
     def _about_user(self) -> list[str]:
@@ -1060,7 +1063,7 @@ class Engine(Learning, Scheduling, Reminding):
             options.append(("Coba lagi", _Job(tuple(again), job.text, job.meaning, source="klik", habits=False)))
         skipped_notes = [r["note"] for r in skipped if r["note"] and r["state"] == "lewat"]
         question, choices = self._ask(job.asks, job.text) if job.asks else ("", [])
-        say = job.say if done and not failed and not skipped_notes and not unsure or _excused(job.say) or _lengthy(job.say) else ""  # "siap, sudah" di samping kegagalan hanya membingungkan
+        say = job.say if done and not failed and not skipped_notes and not (unsure and not re.search(r"\d", job.say)) or _excused(job.say) or _lengthy(job.say) else ""  # "siap, sudah" di samping kegagalan hanya membingungkan
         done = list(dict.fromkeys(done))
         after = f"\n\n{say}" if "\n" in say else say
         if self._turn.sharp and say and not _lengthy(say):  # laporan dulu, baru komentarnya

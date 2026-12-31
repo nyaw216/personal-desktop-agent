@@ -118,6 +118,7 @@ KEEP_IT = ("(Catatan: user meminta sesuatu yang berlaku seterusnya, tetapi renca
 FINISH = "(Catatan: jawabanmu barusan terpotong di tengah kalimat. Tulis ulang rencana yang sama dengan jawab yang utuh sampai selesai. Di dalam jawab, kutipan memakai tanda ' bukan tanda kutip dua.)\n"
 
 
+NOT_KEPT = ("(Catatan: kamu bilang mengingatnya, tetapi tidak ada langkah ingat, jadi rinciannya akan hilang. Tulis ulang rencana yang sama ditambah langkah ingat berisi rincian utuhnya.)\n")
 NOT_CLOSING = ("(Catatan: rencanamu barusan menutup app, padahal pesan user tidak meminta menutup apa pun. Baca lagi pesannya pelan-pelan: apa yang sebenarnya ia minta dibuka, dijawab, atau dikerjakan? "
                "Tulis ulang rencananya tanpa tutup_app.)\n")
 
@@ -150,7 +151,7 @@ _EXACT = (
     "- User menarik kembali yang barusan kamu kerjakan (\"eh X jangan\", \"Y biarin aja\") -> balikkan: yang terlanjur ditutup dibuka lagi, yang terlanjur dibuka ditutup. Yang sudah terjadi tertulis di [Obrolan].\n"
     "- Kata Jawa yang sering muncul: dino = hari, sisan = sekalian, sing/sg = yang, kuwi = itu, iki = ini, opo = apa, piro = berapa, endi = mana, piye = bagaimana, ngopo = kenapa, ora/ra = tidak, ojo = jangan, wae = saja, wis/uwis = sudah, durung = belum, isih = masih, sesuk = besok, wingi = kemarin, saiki = sekarang, "
     "mengko = nanti, meneh = lagi, karo = dan/dengan, nggo = untuk, nek = kalau, lali = lupa, kudu = harus, tak (di depan kata kerja) = aku. Akhiran -e/-ne = -nya, -en/-no/-ke = -kan (bukaen = bukakan, batalke = batalkan). Bukan nama orang atau benda.\n"
-    "- Di dalam jawab, kutipan memakai tanda ' bukan tanda kutip dua.\n"
+    "- Di dalam jawab, kutipan memakai tanda ' bukan tanda kutip dua. Rumus ditulis biasa (0,8 x 0,2 = 0,16), tanpa LaTeX dan tanpa tanda $.\n"
     "- App yang terbuka belum tentu menampilkan file yang diminta: file yang diminta tetap dibuka.\n"
     "- Meralat tugas yang sudah tercatat: tambah_tugas dengan nama yang SAMA PERSIS dan waktu yang benar. tandai_selesai hanya untuk tugas yang memang sudah beres.\n"
     "- Rincian tugas (bagiannya apa, ruangnya di mana, dengan siapa) -> ingat, di samping tambah_tugas untuk tenggatnya. Diralat -> ingat isi barunya, dengan: nomor yang lama. catat tidak perlu lagi.\n"
@@ -363,11 +364,22 @@ def _outer(say: str) -> str:
     return " ".join(s for s in re.split(r"(?<=[.!?])\s+", say) if not _INNER.search(s)) if _INNER.search(say) else say
 
 
+_TEX = ((r"(?:\t|\\t)imes\b", "×"), (r"(?:\t|\\t)ext(?:bf|it|rm)?\{([^{}]*)\}", r"\1"), (r"(?:\x0c|\\f)rac\{([^{}]*)\}\{([^{}]*)\}", r"\1/\2"), (r"\\cdot\b", "·"), (r"\\(?:left|right|,)", ""),
+        (r"(?<![\w)*])\*\*(?=\S)([^*\n]+?)(?<=\S)\*\*(?!\w)", r"\1"), (r"(?m)^#{1,4} ", ""), (r"\$(?=[^$\n]*[=×/^(])([^$\n]+)\$", r"\1"))
+"""Rumus LaTeX di dalam JSON: "\\times" terbaca sebagai tab lalu "imes". Layarnya hanya menampilkan teks biasa."""
+
+
+def _plain(say: str) -> str:
+    for pattern, shown in _TEX:
+        say = re.sub(pattern, shown, say)
+    return say
+
+
 def read(answer: Any, source: str) -> Plan:
     """Jawaban otak menjadi rencana. Melempar ValueError, KeyError, atau TypeError bila bentuknya salah; aksi karangan dibuang."""
     steps = tuple(Guess(str(s["aksi"]), str(s["target"])[:500], confidence=1.0, source=source, **{ours: str(s.get(theirs) or "")[:200] for theirs, ours in _FIELDS.items()})
                   for s in answer["langkah"][:MAX_STEPS] if s["aksi"] in _CHOICES)
-    return Plan(str(answer["maksud"])[:300], steps, _outer(str(answer["jawab"])[:4000]))
+    return Plan(str(answer["maksud"])[:300], steps, _outer(_plain(str(answer["jawab"])[:4000])))
 
 
 def partial(raw: str, key: str) -> str:
