@@ -173,7 +173,9 @@ def _look(ctx: Context, text: str) -> tuple[list[study.File], str, Path | None, 
         same = [f for f in files if f.suffix in kinds]
         topic = " ".join(w for w in study.words(_ANY_FILE.sub(" ", text)) if len(w) > 2)
         if same and not topic and not re.search(r"\d", text):
-            return sorted(same, key=lambda f: -f.modified)[:5], "", None, []
+            left = [w for w in re.findall(r"[a-z]{3,}", _JUST_KIND.sub(" ", asked)) if w not in PENGISI | SAMBUNG]
+            told = [f for f in same if left and all(w in f.path.stem.lower() for w in left)]  # "ppt kelompok": kata umum pun cukup bila hanya satu yang memuatnya
+            return sorted(told or same, key=lambda f: -f.modified)[:5], "", None, []
         return study.search(text, same) or study.search(text, files), text, None, []
     mine = [f for f in files if root in f.path.parents or place(ctx, f.path.stem)[0] == root]
     if root not in ctx.courses.values():

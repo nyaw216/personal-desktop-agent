@@ -131,6 +131,10 @@ NOT_CLOSING = ("(Catatan: rencanamu barusan menutup app, padahal pesan user tida
                "Tulis ulang rencananya tanpa tutup_app.)\n")
 
 
+SAME_AGAIN = ("(Catatan: user minta gaya tulisannya diubah, tetapi jawabanmu hampir sama dengan yang tadi. Tulis ulang seluruhnya dengan susunan kalimat yang benar-benar baru dan lebih pendek; faktanya tetap, tanpa tambahan.)\n")
+MISDATED = ("(Catatan: ada tanggal yang tidak cocok dengan harinya. Yang benar: {}. Betulkan di langkah dan di jawab, termasuk urutannya.)\n")
+
+
 def cut_short(say: str) -> bool:
     """Tanda kutip dua di tengah kalimat menutup isian JSON lebih awal, jadi kalimatnya berhenti di kata biasa."""
     last = (say.rstrip().splitlines() or [""])[-1]
@@ -149,7 +153,12 @@ HARD = re.compile(r'"rumit"\s*:\s*true')
 def worked_out(text: str) -> str:
     """Pesan yang sama untuk soal bertahap. Pikirannya dipakai menghitung, bukan membaca ulang aturan."""
     return (f"{text}\n(Catatan: ini soal bertahap. Pakai waktu berpikirmu hanya untuk mengerjakan soalnya, urut dari awal sampai hasil akhir. "
-            "Di jawab, tulis langkah hitungannya dengan singkat dan urut, lalu hasil akhirnya di kalimat terakhir. Jangan menulis hasil sebelum dihitung. Tanpa aksi hitung: hitung sendiri di jawab.)")
+            "Di jawab, tulis langkah hitungannya dengan singkat dan urut, lalu hasil akhirnya di kalimat terakhir. Jangan menulis hasil sebelum dihitung. Tanpa aksi hitung: hitung sendiri di jawab. Bahasanya bahasa user, bukan Inggris.)")
+
+
+def recount(slip: str) -> str:
+    """`slip`: hitungan yang benar, "256 - 192 = 64, bukan 32"."""
+    return f"\n(Catatan: di jawabanmu barusan ada hitungan yang salah. Yang benar {slip}. Tulis ulang jawabannya dengan angka itu, dan betulkan semua hasil sesudahnya yang memakainya.)"
 
 
 _EXACT = (
@@ -161,6 +170,8 @@ _EXACT = (
     "- cek_tugas atau lihat_jadwal tidak perlu bila tugas dan waktunya sudah tertulis di [Keadaan]: jawab langsung dari sana, termasuk nama hari dan sisa waktunya.\n"
     "- \"Yang itu\", \"bahannya\", \"filenya\" menunjuk hal yang terakhir dibicarakan. Belum tahu nama filenya: cari_file dengan topiknya, atau buka_proyek mata kuliahnya. Bertanya hanya bila mencari pun tidak akan menolong.\n"
     "- tutup_app dan kecilkan hanya bila pesannya memang soal app atau jendela. \"Sisanya tetap\" di pembicaraan lain bukan soal app.\n"
+    "- Mau fokus dan minta laptopnya diatur: buka bahan tugasnya, lalu tutup_app hanya pengganggunya (game, Discord, media sosial). Browser, musik, dan app kerjanya dibiarkan.\n"
+    "- Pesan yang jelas ditujukan ke orang lain (sapaan sayang, janji ketemu, \"otw\", \"tunggu di depan\"): langkah kosong, bilang dengan santai sepertinya salah kirim ke kamu. Jangan berperan sebagai orang itu.\n"
     "- Minta ditemani atau disiapkan BELAJAR: lihat tugas atau kuis yang dimaksud di [Keadaan], baca_file catatannya bila ada, buka materinya, lalu sebut pokok bahasannya. Mode kuis hanya untuk saat MENGERJAKAN kuis.\n"
     "- Tugas yang tercatat di [Keadaan] berubah waktunya -> tambah_tugas dengan nama yang sama persis dan waktu baru; ingat saja tidak mengubah daftar tugas.\n"
     "- Yang ditanya ada di dalam sebuah berkas (\"di catatanku\", \"disuruh dosen\", \"formatnya\") -> langsung baca_file, bukan cari_file atau menyuruh user membukanya. Rumus, angka, dan aturan dari berkas itu yang dipakai seterusnya.\n"

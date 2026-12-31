@@ -242,7 +242,7 @@ def search(query: str, files: list[File], limit: int = 5) -> list[File]:
     for f in files:
         name, folder, above = f.path.stem.lower(), f.path.parent.name.lower(), _above(f.path)
         numbered = numbers & _numbers(name) or (numbers & _numbers(folder) if wanted or any(c.search(folder) for c in chapters) else set())
-        hits = sum(2 if _in(w, name) else 1 if _in(w, folder) else 0.5 if _in(w, above) else 0 for w in wanted) + sum(w in name for w in _plain_words(bare)) + 2 * len(numbered)
+        hits = sum(0.5 if w in _KINDS and _in(w, name) else 2 if _in(w, name) else 1 if _in(w, folder) else 0.5 if _in(w, above) else 0 for w in wanted) + sum(w in name for w in _plain_words(bare)) + 2 * len(numbered)
         matched = sum(_in(w, name) or _in(w, folder) or _in(w, above) for w in wanted) + len(numbered)
         if matched and matched >= (len(wanted) + len(numbers)) / 2:
             scored.append((matched, hits, f.modified, f))
@@ -251,6 +251,8 @@ def search(query: str, files: list[File], limit: int = 5) -> list[File]:
     return (ranked or [f for f in files if _joined(query, f)])[:limit]
 
 
+_KINDS = set("modul slide slides ppt catatan catetan bahan buku jurnal soal latihan ringkasan rangkuman resume template materi".split())
+"""Jenis berkas: "modul subnetting" lebih dekat ke subnetting.pdf daripada ke modul 7 routing.pdf."""
 _NOTES = {".txt", ".md", ".log"}
 """Catatan kecil di samping dokumennya: hanya menang bila namanya memang lebih cocok."""
 

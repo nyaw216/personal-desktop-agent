@@ -286,3 +286,15 @@ def test_the_faster_engine_is_used_only_where_it_can_run(monkeypatch, tmp_path, 
         (tmp_path / name).mkdir()
         (tmp_path / name / "llama-server.exe").touch()
     assert local.engine_path().parent.name == expected
+
+
+def test_a_wrong_sum_is_stopped_and_written_again(sharp):
+    brain, _, asked, says = sharp
+    says += [('{"maksud": "Hitung.", "rumit": false, "langkah": [], "jawab": "256 - 192 = 32, ', 'jadi subnet ketiga mulai 64."}'), ('{"maksud": "Hitung.", "rumit": false, "langkah": [], "jawab": "256 - 192 = 64."}',)]
+    assert brain.plan("loncatan /26 berapa").say == "256 - 192 = 64." and len(asked) == 2 and "64" in asked[1]["messages"][1]["content"]
+
+
+def test_a_sum_the_user_wrote_himself_may_be_quoted(sharp):
+    brain, _, asked, says = sharp
+    says += [('{"maksud": "Menilai.", "rumit": false, "langkah": [], "jawab": "7 x 8 = 54 itu keliru."}',)]
+    assert "keliru" in brain.plan("7 x 8 = 54 bener ga").say and len(asked) == 1

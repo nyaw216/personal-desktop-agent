@@ -25,6 +25,7 @@ _ARRANGE = re.compile(rf"\b(?:di|men)?jadwal(?:in|kan)\b|\b(?:susun|atur|bikin|b
 _MINE = r"\b(?:jadwal(?:ku|nya)|jadwal(?=\s*(?:$|[?.!,]|(?:ada|aku|gue|gw|saya|hari|minggu ini|besok|lusa|malam|malem|senin|selasa|rabu|kamis|jum'?at|sabtu|dong|ya|sih|apa|gimana|ke ?depan|sekarang|tugas|belajar|ngerjain|pengerjaan|(?:kegiatan|acara|agenda)(?:ku|nya)?|(?:ibu|bapak|bunda|ayah)\s+(?:hari|minggu|besok|lusa|senin|selasa|rabu|kamis|jum'?at|sabtu))\b)))"
 _SHOW = re.compile(rf"\b(?:lihat|liat|tampil(?:in|kan)|cek|gimana|apa|mana|show|tunjuk(?:in|kan)|buka(?:in)?)\b.*{_MINE}|^\s*{_MINE}|{_MINE}.*\b(?:apa|gimana|mana)\b|"
                    r"\b(?:hari ini|malam ini|malem ini|besok|sekarang|abis ini|habis ini)\b.*\b(?:ngerjain|kerjain|garap|belajar)\b.*\b(?:apa|mana)\b|\b(?:ngerjain|kerjain|garap)\s+(?:yang )?(?:apa|mana)\b.*\b(?:hari ini|malam ini|malem ini|besok|sekarang|dulu)\b", re.I)
+_OPINION = re.compile(r"\b(?:me?nurut\w*|mending\w*|sebaik\w*|enak(?:nya|e)?|bagus(?:nya|e)|saran\w*|cape[kq]?|bingung|pusing)\b", re.I)
 _PARTS = re.compile(r"[,;.\n]+(?=\s|$)|\b(?:terus|trus|trs|tolong|sekalian|dan tolong)\b", re.I)
 _PAPER = re.compile(r"\b(?:gantt|tabel|excel|word|pdf|file|spreadsheet|folder|di google|di internet|kereta|bola|bus|pesawat|film|bioskop|sholat|salat|imsak(?:iyah)?)\b|\b(?:di|dalam|dari)\s+(?:dokumen|berkas)\b", re.I)
 """Jadwal yang bukan pembagian waktu user: dokumen, jadwal bola, jadwal kereta."""
@@ -145,7 +146,7 @@ class Scheduling:
             return None
         if self._asks_schedule(text) and not _ADDS.search(text) and not self._one_event(text) and not self._new_work(text) and not self._first_event(text):
             return self._start(Command("susun_jadwal", text=agenda.said_after(Command("susun_jadwal"), text, fresh=bool(_FRESH.search(text)))), text)
-        if _SHOW.search(text) or self._busy(text):
+        if (_SHOW.search(text) or self._busy(text)) and not (self._sharp and (len(text.split()) > 6 or _OPINION.search(text))):  # otak yang tajam memilihkan, bukan hanya menunjukkan daftar
             day = timeparse.parse(text, now) if any(kind in ("relatif", "hari", "tgl", "bulan") for _, _, kind, _ in timeparse.find(text)) else now if re.search(r"\b(?:malam|malem|sore|siang|pagi) ini|\bsekarang|\b(?:abis|habis) ini", text, re.I) else None
             return self._start(Command("lihat_jadwal", when=day), text)
         ahead = [b for b in memory.blocks() if b["end"] > now.isoformat()]

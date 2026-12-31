@@ -5,10 +5,12 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable
 from dataclasses import replace
+from datetime import date, datetime, timedelta
+from difflib import SequenceMatcher
 from typing import NamedTuple
 
 from levian.contracts import LESSON, Catalog, Guess, Plan
-from levian.router import steps
+from levian.router import steps, timeparse
 
 NAMED = re.compile(r"[\"'“‘]([^\"'”’]{1,40})[\"'”’]\s*(?:=|artinya\b|berarti\b|adalah\b)", re.I)
 """Ingatan berbentuk 'sebutan' = artinya."""
@@ -33,6 +35,20 @@ _MISSING = re.compile(r"\b(?:tidak|nggak|gak|ga|enggak)\s+(?:ada|nemu\w*|menemuk
 _CLOSES = re.compile(rf"\b{steps._CLOSING}\b|{steps.CLOSE_IT.pattern}", re.I)
 _WANTS = re.compile(r"\b(?:mode|siap(?:in|kan|no)?|gas+|yuk|yok|ayo|kuy|sikat|bukain|buka|jalanin|nyala(?:in|kan))\b", re.I)
 _HOPES = re.compile(r"\b(?:mau|mo|pengen|pgn|pingin|ingin|arep|dong)\b", re.I)
+_DAYS = ("senin", "selasa", "rabu", "kamis", "jumat", "sabtu", "minggu")
+_MONTHS = ("jan", "feb", "mar", "apr", "mei", "jun", "jul", "agu", "sep", "okt", "nov", "des")
+_DATED = re.compile(rf"\b({'|'.join(_DAYS)})(?:,|\s+tanggal)?\s+(\d{{1,2}})\s+({'|'.join(_MONTHS)})\w*", re.I)
+_BEFORE = re.compile(r"\b(?:sebelum|sblm|sesudah|setelah|durung\w*|h\s?-\s?\d)\b", re.I)
+_MIDNIGHT = re.compile(r"\b(?:tengah malam|tengah malem|midnight|0?0[.:]00|24[.:]00|jam 12|jam 24)\b", re.I)
+_TEACHES = re.compile(r"\b(?:art(?:i|ine|inya)|maksud(?:e|nya)|(?:kalau|kalo|klo|nek|tiap|setiap)\s+(?:aku|gw|gue|saya)?\s*(?:blg|bilang|ngomong|ngetik|nulis))\b", re.I)
+_LEFT_OPEN = re.compile(r"\b(?:jangan|jgn|ojo|(?:ga|gak|gk|nggak|ora|ra)\s?(?:usah|perlu|jadi|sido))\s+(?:di)?tutup\w*|\btutup\w*\s+(?:jangan|jgn)\b", re.I)
+_FOCUS = re.compile(r"\b(?:fokus|konsen\w*|(?:peng|meng|ng)?ganggu\w*|distra\w*)\b", re.I)
+_FUN = re.compile(r"steam|discord|whatsapp|telegram|epic games|riot|\bea\b|ubisoft|battle\.net|roblox|minecraft|tiktok|instagram|facebook|netflix|youtube|\bline\b|twitter", re.I)
+"""Yang mengganggu saat mau fokus. Browser, musik, dan app kerja tidak termasuk."""
+_TOP_RESULT = re.compile(r"\bhasil\w*\s+(?:pencarian\w*\s+)?(?:yang\s+|yg\s+)?(?:paling\s+|ter)?(?:atas|pertama)\w*|\bteratas\b", re.I)
+_BLIND = re.compile(r"\b(?:tidak|tak|nggak|gak|ga|enggak|belum)\s+(?:bisa|dapat|tahu|tau)\b", re.I)
+_PLAYING = re.compile(r"\b(?:ku|aku\s+|tak\s*)(?:puter|putar|setel|play|nyala)\w*", re.I)
+_RESTYLE = re.compile(r"\b(?:\w*santai\w*|kaku\w*|\w*pendek\w*|\w*singkat\w*|\w*ringkas\w*|formal\w*|sopan\w*|lebay|\w*luwes\w*|halus\w*|gaul\w*)\b", re.I)
 _VENTS = re.compile(r"\b(?:pusing|mumet|cape[kq]?|capai|suntuk|bosen|bosan|stres+|kesel|lelah|penat)\b", re.I)
 
 
@@ -82,7 +98,7 @@ def called(text: str, known: Iterable[Taught]) -> Taught | None:
 
 def uninvited(step: Guess, text: str, known: Iterable[Taught], catalog: Catalog) -> bool:
     """Menutup app yang tidak diminta. Menutup yang memang bagian dari perintah buatannya bukan itu."""
-    return steps.unasked(step, text, catalog) and not ((mine := called(text, known)) and _CLOSES.search(mine.inside))
+    return steps.unasked(step, text, catalog) and not _tidying(text) and not ((mine := called(text, known)) and _CLOSES.search(mine.inside))
 
 
 def _dropped(new: Guess, old: dict[int, str], text: str) -> list[str]:
@@ -119,6 +135,66 @@ def claims(say: str) -> bool:
     return bool(_CLAIMS.search(say))
 
 
+def on_its_day(step: Guess, text: str, now: datetime) -> Guess:
+    """Hari yang disebut user mengalahkan tanggal hitungan otak, yang kadang meleset satu hari. Jam 00.00 yang tidak pernah disebut dibuang."""
+    if step.action not in ("tambah_tugas", "ingatkan") or not (m := re.match(r"(\d{4}-\d\d-\d\d)(.*)$", step.time.strip())):
+        return step
+    try:
+        wrote = date.fromisoformat(m[1])
+    except ValueError:
+        return step
+    clock = "" if re.fullmatch(r"[T\s]*00[.:]00(?::00)?", m[2]) and not _MIDNIGHT.search(text) else m[2]
+    said = timeparse.days(timeparse.NAMED_NOT.sub(" ", text), now)
+    near = [d for d in said if abs((d - wrote).days) == 1]
+    day = near[0] if wrote not in said and len(near) == 1 and not _BEFORE.search(text) else wrote
+    return step if day == wrote and clock == m[2] else replace(step, time=f"{day}{clock}")
+
+
+def misdated(plan: Plan, text: str, now: datetime) -> list[str]:
+    """Nama hari dan tanggal yang tidak cocok, di langkah maupun di jawabannya."""
+    shown = lambda d: f"{_DAYS[d.weekday()].title()} = {d.day} {_MONTHS[d.month - 1].title()}"  # noqa: E731
+    result = [f"{shown(date.fromisoformat(fixed.time[:10]))}, bukan {s.time[8:10].lstrip('0')}" for s in plan.steps if (fixed := on_its_day(s, text, now)).time[:10] != s.time.strip()[:10]]
+    for m in _DATED.finditer(plan.say):
+        try:
+            day = date(now.year, _MONTHS.index(m[3].lower()) + 1, int(m[2]))
+        except ValueError:
+            continue
+        day = day.replace(year=now.year + 1) if day < now.date() - timedelta(days=180) and (day.month, day.day) != (2, 29) else day
+        if _DAYS[day.weekday()] != m[1].lower() and m[0].lower() not in text.lower():
+            result.append(f"{shown(day)}, jadi \"{m[0]}\" keliru")
+    return list(dict.fromkeys(result))
+
+
+def same_again(say: str, before: str, text: str) -> bool:
+    """Diminta mengubah gaya tulisannya, tetapi yang ditulis hampir sama dengan sebelumnya."""
+    new, old = re.findall(r"\w+", say.lower()), re.findall(r"\w+", before.lower())
+    return bool(_RESTYLE.search(text)) and min(len(new), len(old)) > 15 and SequenceMatcher(None, new, old, autojunk=False).ratio() > 0.75
+
+
+def _closes_something(text: str) -> bool:
+    bare = _LEFT_OPEN.sub(" ", text)
+    return bool(_CLOSES.search(bare))
+
+
+def _tidying(text: str) -> bool:
+    """Bukan menyuruh menutup app tertentu, tetapi mau fokus atau hanya menyebut yang jangan ditutup."""
+    return not _closes_something(text) and bool(_FOCUS.search(text) or _LEFT_OPEN.search(text))
+
+
+def calm(plan: Plan, text: str) -> Plan:
+    """"Mau fokus, atur laptopku": yang boleh diusulkan untuk ditutup hanya pengganggunya, bukan browser, musik, atau app yang barusan dibuka untuk tugasnya."""
+    if not _tidying(text) or not any(s.action == "tutup_app" for s in plan.steps):
+        return plan
+    kept = []
+    for step in plan.steps:
+        if step.action == "tutup_app":
+            step = replace(step, target=", ".join(n for n in (p.strip() for p in step.target.split(",")) if _FUN.search(n)))
+            if not step.target:
+                continue
+        kept.append(step)
+    return replace(plan, steps=tuple(kept))
+
+
 def notes(plan: Plan, text: str, facts: dict[int, str], last: Taught | None, read: str = "", known: Iterable[Taught] = ()) -> list[str]:
     """Catatan untuk otak tentang ajaran, sebutan, dan mode. `read`: berkas yang terakhir dibaca, bila isinya belum dilihat lagi untuk pesan ini. Kosong bila rencananya wajar."""
     result, saving = [], [s for s in plan.steps if _saves(s)]
@@ -144,6 +220,10 @@ def notes(plan: Plan, text: str, facts: dict[int, str], last: Taught | None, rea
     if _OPEN_IT.search(_NO_OPEN.sub(" ", text)) and not saving and plan.say and "?" not in plan.say and not any(s.action in _OPENS for s in plan.steps):
         asked = next((c for c in steps.clauses(text) if _OPEN_IT.search(c)), text)
         result.append(f"User minta dibukakan sesuatu di bagian ini: '{asked.strip()[:120]}'. Belum ada langkahnya. Yang tadi dibatalkan boleh ia minta lagi. Tambahkan langkah bukanya; jawabanmu yang lain dipertahankan.")
+    if saving and _TEACHES.search(text) and _closes_something(text) and not any(_CLOSES.search(_content(s)) for s in saving):
+        result.append("Bagian yang ditutup belum ikut tersimpan. Tulis isinya utuh per kelompok, misalnya: buka Word, Chrome; tutup Discord.")
+    if any(s.action == "cari_web" for s in plan.steps) and _TOP_RESULT.search(plan.say) and not _BLIND.search(plan.say):
+        result.append("Kamu hanya membuka halaman pencariannya dan tidak bisa melihat hasilnya. Jangan menyebut judul atau isi hasil apa pun; katakan itu terus terang, lalu lanjutkan bagian lainnya.")
     if read and not any(s.action in ("baca_file", "cari_file") for s in plan.steps) and _MISSING.search(plan.say):
         result.append(f"Isi berkas {read} yang kamu baca tadi tidak ikut tertulis di sini, jadi jangan menyimpulkan tidak ada. Pakai langkah baca_file: {read}, lalu jawab dari isinya.")
     if any(s.action == "jalankan_mode" and _QUIZ.search(s.target) for s in plan.steps) and (not _QUIZ.search(text) or _STUDY.search(text)):
@@ -155,7 +235,10 @@ def settled(plan: Plan, text: str, known: Iterable[Taught], catalog: Catalog, ma
     """Yang tetap janggal sesudah diingatkan tidak dijalankan: menutup yang tidak diminta, dan perintah yang tidak pernah disebut. `manner`: pesannya hanya mengatur cara menjawab."""
     revising = any(_saves(s) for s in plan.steps) and not _CLOSES.search(text)
     kept = tuple(s for s in plan.steps if not (s.action == "tutup_app" and (revising or uninvited(s, text, known, catalog)) or s.action == "jalankan_mode" and not s.target.strip() and plan.say or _stranger(s, text, known) or manner and s.action in ("buka_app", "buka_situs", "jalankan_mode") and not _OPEN_IT.search(text)))
-    return plan if len(kept) == len(plan.steps) else replace(plan, steps=kept)
+    say = plan.say
+    if _PLAYING.search(say) and any(s.action == "buka_app" for s in kept) and not any(s.action == "putar_lagu" for s in kept):  # membuka pemutarnya belum berarti lagunya jalan
+        say = " ".join(s for s in re.split(r"(?<=[.!?])\s+", say) if not _PLAYING.search(s))
+    return plan if len(kept) == len(plan.steps) and say == plan.say else replace(plan, steps=kept, say=say)
 
 
 def only_a_story(plan: Plan, text: str) -> bool:

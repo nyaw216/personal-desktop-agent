@@ -19,7 +19,7 @@ from typing import Any
 import psutil
 
 from levian import config
-from levian.brain import prompt
+from levian.brain import prompt, sums
 from levian.contracts import Plan
 from levian.privacy import egress
 from levian.sources import laptop
@@ -75,6 +75,10 @@ class LocalUnavailable(Exception):
 
 class _Hard(Exception):
     """Otak menandai soalnya bertahap."""
+
+
+class _Slip(Exception):
+    """Otak menulis hitungan yang salah. Isinya hitungan yang benar."""
 
 
 def engine_path() -> Path:
@@ -191,14 +195,24 @@ class LocalBrain:
         if not self.sharp:
             return prompt.read(self._write(text, prompt.LOCAL_SCHEMA, timeout, heard), "otak")
 
-        def wary(raw: str) -> None:
+        def careful(raw: str) -> None:
             heard(raw)
+            if slip := sums.wrong(raw, text):
+                raise _Slip(slip)
+
+        def wary(raw: str) -> None:
             if not quick and not self._running.think and prompt.HARD.search(raw):
+                heard(raw)
                 raise _Hard
+            careful(raw)
         try:
-            return prompt.read(self._write(text, prompt.SHARP_SCHEMA, timeout, wary), "otak")
-        except _Hard:  # jawaban cepatnya dibuang sebelum sempat ditulis, lalu soal yang sama dipikirkan dulu
-            return prompt.read(self._write(prompt.worked_out(text), prompt.SHARP_SCHEMA, timeout, heard, _DEEP), "otak")
+            try:
+                return prompt.read(self._write(text, prompt.SHARP_SCHEMA, timeout, wary), "otak")
+            except _Hard:  # jawaban cepatnya dibuang sebelum sempat ditulis, lalu soal yang sama dipikirkan dulu
+                text = prompt.worked_out(text)
+                return prompt.read(self._write(text, prompt.SHARP_SCHEMA, timeout, careful, _DEEP), "otak")
+        except _Slip as slip:  # dihentikan begitu salah, lalu ditulis ulang sekali dengan angka yang benar
+            return prompt.read(self._write(text + prompt.recount(str(slip)), prompt.SHARP_SCHEMA, timeout, heard), "otak")
 
     def _write(self, text: str, schema: dict[str, Any], timeout: float, heard: Callable[[str], None] = lambda raw: None, think: int = 0) -> Any:
         """Perintah sistemnya selalu sama, supaya cache yang sudah hangat tetap terpakai untuk pertanyaan jenis apa pun."""

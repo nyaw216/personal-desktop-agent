@@ -129,6 +129,7 @@ class _Halted(Exception):
     """User menekan Berhenti."""
 
 
+_CONDITION = re.compile(r"\b(?:kalau|kalo|klo|jika|bila|nek|if)\b", re.I)
 _IF = re.compile(r"\b(?:kalau|kalo|klo|jika|bila|asal(?:kan)?|if|yang paling|yg paling|ter(?:besar|berat|baru|lama|dekat))\b", re.I)
 """Tindakannya bergantung pada hasil pemeriksaan."""
 _CODING = re.compile(r"\b(?:kode|ngoding|koding|coding|fungsi|script|skrip|program|website|web|aplikasi|app|bug|error|repo|proyek|project|fitur|api|claude|refactor|debug)\w*\b", re.I)
@@ -235,6 +236,8 @@ class Engine(Learning, Scheduling, Reminding):
 
     _hard_at = 0.0
     """Kapan soal bertahap terakhir dikerjakan."""
+    _read = ("", -1e9)
+    """(nama berkas yang terakhir dibaca otak, kapan)."""
 
     @property
     def busy(self) -> bool:
@@ -280,7 +283,7 @@ class Engine(Learning, Scheduling, Reminding):
         with self._working:
             self.talk.open(chat)
             self._unfinished = self._learning = self._naming = self._lost = None
-            self._hard_at = 0.0
+            self._hard_at, self._read = 0.0, ("", -1e9)
 
     def forget_chat(self, chat: int | None) -> int:
         """Hapus satu obrolan, atau semuanya. Menunggu pekerjaan yang sedang jalan supaya jawabannya tidak ditulis ke obrolan yang sudah tidak ada."""
@@ -529,6 +532,13 @@ class Engine(Learning, Scheduling, Reminding):
         done: set[tuple[str, str]] = set()
         planned: set[tuple[str, str]] = set()
         waiting: tuple[Guess, ...] = ()
+        written = tuple(s for s in plan.steps if s.action in ("tambah_tugas", "tandai_selesai")) if self._turn.sharp and any(s.action in ("cek_tugas", "lihat_jadwal") for s in plan.steps) and not _CONDITION.search(text) else ()
+        noted: dict[str, Any] | None = None
+        if written:  # "catet X, trs tugasku apa aja": daftarnya harus sudah memuat X
+            noted = self._carry_out(replace(plan, steps=written, say=""), text, "otak")
+            plan = replace(plan, steps=tuple(s for s in plan.steps if s not in written))
+            seen += [_Seen(s.action, dict(row), noted["message"] if n == 0 else "") for n, (s, row) in enumerate(zip(written, noted["steps"] or [_row(self._label_of(s), "tanya") for s in written]))]
+        fresh = lambda s: not any(s.action == w.action and set(study.words(s.target)) == set(study.words(w.target)) for w in written)  # noqa: E731
         for _ in range(_ROUNDS):
             looks = [s for s in plan.steps if s.action in _READS and _key(s) not in done]
             if not looks:
@@ -545,7 +555,7 @@ class Engine(Learning, Scheduling, Reminding):
             self._turn.looked, self._turn.found = True, " ".join(s.told()[0] for s in seen)
             after, _ = self._think(self._without_request(text), prompt.findings("", (s.told() for s in seen), waiting))
             plan = self._completed(after, text) if after else Plan(steps=waiting)
-        acts = tuple(s for s in plan.steps if s.action not in _READS)
+        acts = tuple(s for s in plan.steps if s.action not in _READS and fresh(s))
         if not acts and not self._turn.sharp and not _IF.search(text) and not _promises(plan.say):  # permintaan lain yang tidak bergantung pada hasilnya tidak boleh terlupa
             acts = tuple(s for s in waiting if ACTIONS.get(s.action) and ACTIONS[s.action].permission == "hijau" and not steps.unasked(s, text, self.ctx.catalog))
         rows = [s.row for s in seen]
@@ -554,6 +564,7 @@ class Engine(Learning, Scheduling, Reminding):
             unplanned = [s for s in acts if _key(s) not in planned and not (s.action in _OWN_LISTS and _NOTE_IT.search(text)) and not (s.action == "buka_file" and s.target.strip() and s.target.strip().lower() in read)]
             self._turn.doubt = bool(unplanned) and any(s.inside for s in seen)
             reply = self._carry_out(replace(plan, steps=acts), text, "otak")
+            reply = {**reply, "message": "\n\n".join(p for p in (noted and noted["message"], reply["message"]) if p), "options": [*reply["options"], *(noted["options"] if noted else [])]}
             return {**reply, "steps": [*rows, *(reply["steps"] or ([_row(self._label_of(acts[0]), "menunggu")] if reply["confirm"] else []))]}
         say = self._truthful(plan.say)
         details = () if say and self._turn.sharp else tuple(dict.fromkeys(d for s in seen if s.row["state"] == "selesai" and not s.inside for d in s.details))[:12]
@@ -561,8 +572,10 @@ class Engine(Learning, Scheduling, Reminding):
         found = " ".join(dict.fromkeys(s.message for s in seen))
         if not say and fine and [s.action for s in seen] == ["cek_app"] and self.talk.just_said(launch.open_now(self.ctx) or found):
             found += " Itu kubaca langsung dari Windows, dan hasilnya tetap sama."
+        if noted:
+            say = "\n\n".join(p for p in (noted["message"], _ACK.sub("", say).strip()) if p)
         return self._reply("selesai" if fine else "ngobrol" if say else "ditolak", say or found, details, plan=next((s.plan for s in reversed(seen) if s.plan), ()),
-                           options=self._offer([o for s in seen for o in s.options][:3], text), rows=rows, action="+".join(dict.fromkeys(s.action for s in seen)))
+                           options=[*(noted["options"] if noted else []), *self._offer([o for s in seen for o in s.options][:3], text)], rows=rows, action="+".join(dict.fromkeys(s.action for s in seen)))
 
     @staticmethod
     def _label_of(step: Guess) -> str:
@@ -586,7 +599,8 @@ class Engine(Learning, Scheduling, Reminding):
             note = outcome.failed or "Sudah kucoba, tapi belum berhasil."
             return _Seen(step.action, _row(label, "gagal", note), note)
         inside = document.excerpt(checked.content, f"{text} {step.target}", _INSIDE) if step.action == "baca_file" else ""
-        label = f"{TITLES[found.action]}: {checked.proof.name}" if inside else label
+        if inside:
+            label, self._read = f"{TITLES[found.action]}: {checked.proof.name}", (checked.proof.name, time.monotonic())
         return _Seen(step.action, _row(label, "selesai"), checked.message, checked.details, checked.options, inside, "" if inside else checked.content, checked.plan)
 
     def _reopening(self) -> Guess | None:
@@ -693,6 +707,7 @@ class Engine(Learning, Scheduling, Reminding):
             plan = plan if prompt.cut_short(again.say) and len(again.say) < len(plan.say) else again
             if not found and _LASTING.search(text) and not doubts.asks(text) and doubts.claims(plan.say) and not any(s.action in _KEEPS for s in plan.steps):
                 plan = self.brain.plan(text, scene + prompt.STILL_NOT + doubt, self._hear, quick=self._turn.hard)
+        plan = doubts.calm(replace(plan, steps=tuple(doubts.on_its_day(s, text, self.ctx.now()) for s in plan.steps)), text)
         return doubts.settled(plan, text, known, self.ctx.catalog, bool(not found and _LASTING.search(text) and _MANNERS.search(text)))
 
     def _doubt(self, plan: Plan, text: str, found: str, known: list[doubts.Taught]) -> str:
@@ -707,6 +722,11 @@ class Engine(Learning, Scheduling, Reminding):
             result.append(prompt.SCOLD)
         if any(doubts.uninvited(s, text, known, self.ctx.catalog) for s in plan.steps):
             result.append(prompt.NOT_CLOSING)
+        before = next((r["text"] for r in reversed(self.ctx.memory.messages(self.talk.chat, 6)) if r["role"] == "levian"), "") if self.talk.chat else ""
+        if doubts.same_again(plan.say, before, text):
+            result.append(prompt.SAME_AGAIN)
+        if odd := doubts.misdated(plan, text, self.ctx.now()):
+            result.append(prompt.MISDATED.format("; ".join(odd)))
         more = doubts.notes(plan, text, {f["id"]: f["text"] for f in self.ctx.memory.facts(self.ctx.now())}, self._last_taught(text), "" if found or not self.ctx.last_file else self.ctx.last_file.name, known)
         return "".join((*result, *(f"(Catatan: {n} Tulis ulang rencananya.)\n" for n in more)))
 
@@ -726,6 +746,7 @@ class Engine(Learning, Scheduling, Reminding):
         name, notes = str(self.ctx.settings["name"]).strip(), work.notes(self.ctx)[-10:]
         return [*([f"Nama user: {name}"] if name else []), *([f"Catatan yang disimpan user{' (bila berbeda dengan [Ingatan], [Ingatan] yang benar)' if self._sharp else ''}: {'; '.join(n[:200] for n in notes)}"] if notes else []),
                 *(["Soal yang baru dibahas bertahap: bila pesan ini minta hasil atau cara lain dari data yang sama, rumit = true"] if self._sharp and self._hard_at and time.monotonic() - self._hard_at < 900 else []),
+                *([f"Berkas yang tadi kamu baca: {self._read[0]}. Isinya tidak tertulis di sini. Bila pesan ini tentang isinya, contohnya, atau angkanya, pakai langkah baca_file: {self._read[0]}"] if self._sharp and time.monotonic() - self._read[1] < 1200 else []),
                 *([f"Perintah buatan yang terakhir dibicarakan: '{last.name}' = {last.inside}"] if self._sharp and (last := self._last_taught()) else []),
                 *([f"Cara user minta dijawab, pakai untuk jawaban ini kecuali pesannya minta lain: {manners}"] if self._sharp and (manners := self._manners()) else [])]
 
@@ -873,6 +894,7 @@ class Engine(Learning, Scheduling, Reminding):
         """Langkah otak yang tajam: tiap langkah berdiri sendiri. Yang diperiksa hanya bendanya ada atau tidak; izin tetap diurus `_begin`."""
         ready: list[Command] = []
         open_: list[tuple[Guess, Question]] = []
+        scene = lambda: replace(self._scene(), found="")  # noqa: E731  # namanya sudah pasti, jadi tidak disaring lagi dengan hasil pemeriksaan
         for given in self._tidied(plan.steps, text):
             step, line = steps.clear(given)
             if step.action == "buka_file" and (likely := work.likely(self.ctx, step.target, self._topic(text))):
@@ -884,7 +906,7 @@ class Engine(Learning, Scheduling, Reminding):
             if step.action in ("jalankan_mode", *routines.OPENS.values()) and (taught := self._taught(step, line)):
                 ready += taught
                 continue
-            found = steps.settle(step, line, self._scene(), self.ctx.catalog, self.ctx.now(), True)
+            found = steps.settle(step, line, scene(), self.ctx.catalog, self.ctx.now(), True)
             if isinstance(found, Command) and found.action == "buka_folder" and not found.items:
                 found = desktop.locate(self.ctx, found, line)
             if step.action == "buka_folder" and not _FOLDER.search(text) and (not isinstance(found, Command) or desktop.empty(Path(found.items[0].id))) and (inside := work.only_file(self.ctx, step.target)):
@@ -910,6 +932,8 @@ class Engine(Learning, Scheduling, Reminding):
         if self._turn.sharp:  # langsung tersimpan tanpa persetujuan, jadi tidak perlu menunggu langkah lainnya
             taught = [self._understood(s, text) for s in lessons]
             replies = [*([{**first, "message": _once(first["message"], [t["message"] for t in taught])[0]}] if first else []), *taught]
+            if first is None and (rest_said := _ACK.sub("", _undone(rest.say)).strip()) and len(rest_said.split()) > 3:
+                replies.append({"message": f"\n\n{rest_said}", "options": []})  # "inget ya ...; oh iya kuisku kapan": pertanyaannya ikut dijawab
             return {**replies[0], "message": " ".join(r["message"] for r in replies if r["message"]), "options": [o for r in replies for o in r["options"]]}
         lesson = lessons[0]
         if first is None:
@@ -1055,7 +1079,9 @@ class Engine(Learning, Scheduling, Reminding):
                     preview = REGISTRY[command.action].preview(self.ctx, command)
                 except ActionError as error:
                     if len(job.commands) == 1 and not job.asks:
-                        raise
+                        if not (self._turn.sharp and _lengthy(job.say)):
+                            raise
+                        return self._reply("ngobrol", f"{error}\n\n{job.say}", rows=[*rows, _row(self._label(command), "lewat", str(error))])
                     rows.append(_row(self._label(command), "lewat", str(error)))
                     continue
                 previews.append(preview)
@@ -1165,6 +1191,8 @@ class Engine(Learning, Scheduling, Reminding):
         question, choices = self._ask(job.asks, job.text) if job.asks else ("", [])
         say = job.say if done and not failed and not skipped_notes and not (unsure and not re.search(r"\d", job.say)) or _excused(job.say) or _lengthy(job.say) else ""  # "siap, sudah" di samping kegagalan hanya membingungkan
         done = list(dict.fromkeys(done))
+        open_end = [d for d in done if len(done) + len(failed) > 1 and d.rstrip().endswith("?")]  # pertanyaan paling akhir, supaya jelas ditunggu
+        done = [d for d in done if d not in open_end]
         if self._turn.sharp:
             say, done = _once(say, done)
         after = f"\n\n{say}" if "\n" in say else say
@@ -1172,7 +1200,7 @@ class Engine(Learning, Scheduling, Reminding):
             say = ""
         else:
             after = ""
-        parts = [f"{say}\n\n" if "\n" in say or self._turn.sharp and say else say, *skipped_notes, *done, *failed, after, "Sisanya kuhentikan." if halted else "", question]
+        parts = [f"{say}\n\n" if "\n" in say or self._turn.sharp and say else say, *skipped_notes, *done, *failed, after, *open_end, "Sisanya kuhentikan." if halted else "", question]
         asks = bool(question) or len(rows) == 1 and options and done and done[0].endswith("?")
         status = "ditolak" if refused else "gagal" if failed else "pilih" if asks else "selesai"
         return self._reply(status, " ".join(p for p in parts if p), tuple(details), options=choices or [*self._offer(options[:3], job.text), *self._found(opened)],
