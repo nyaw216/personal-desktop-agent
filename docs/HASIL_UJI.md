@@ -1,14 +1,69 @@
-# Hasil uji pemahaman perintah
+# Hasil uji
+
+## Percakapan: persona yang berperan
+
+Kalimat tunggal tidak cukup untuk menguji asisten yang diajak ngobrol. Di uji ini, sebuah AI lain memerankan 12 orang berbeda. Tiap orang memakai Levian delapan giliran di laptop tiruan, menulis dulu harapannya, melihat jawaban dan kejadian sebenarnya, lalu memberi nilai: pas, kurang, atau salah. Kalau kesal, mereka mengulang, meralat, atau pindah permintaan.
+
+Setiap set dinilai satu kali saat pertama dibuka. Setelah itu kesalahannya dipakai memperbaiki, jadi set berikutnya selalu berisi orang baru.
+
+| Set | Giliran | Pas | Kurang | Salah | p50 / p95 (dtk) | Persona |
+|---|---|---|---|---|---|---|
+| A | 96 | 25,0% | 19,8% | 55,2% | 1,4 / 2,5 | ditulis pengembang |
+| B | 96 | 31,2% | 20,8% | 47,9% | 1,3 / 2,4 | ditulis pengembang |
+| C | 96 | 60,4% | 9,4% | 30,2% | 1,2 / 1,7 | dikarang AI penguji |
+| D | 96 | 67,7% | 14,6% | 17,7% | 1,2 / 2,4 | dikarang AI penguji |
+| E | 96 | 75,0% | 10,4% | 14,6% | 1,1 / 1,8 | dikarang AI penguji |
+| F | 96 | 79,2% | 3,1% | 17,7% | 1,1 / 1,5 | dikarang AI penguji |
+| **G** | 84 | 89,3% | 8,3% | 2,4% | 1,1 / 1,7 | dikarang AI penguji, versi yang dirilis |
+
+Cara membacanya:
+
+- **Angka yang bisa dipegang adalah set G.** Setiap set hanya 96 giliran, jadi selisih beberapa persen bisa kebetulan. Di set G hanya 84 yang sempat dinilai; satu kesalahannya (catatan yang tidak tersimpan) sudah diperbaiki sesudahnya.
+- Penilainya ikut salah. Di set C, 29 giliran bernilai "salah" diperiksa satu per satu: 13 memang salah Levian, 16 salah penilai. Contohnya, penilai bersikeras sebuah app sedang jalan padahal tidak. Di set E 7 dari 14, dan di set F 12 dari 17, yang memang salah Levian. Mulai set D ia diberi catatan app yang benar-benar jalan, jadi C dan D tidak sepenuhnya setara.
+- Laptopnya tiruan. Mesin, otak lokal, dan aturannya asli; yang dibuat-buat hanya jendela dan prosesnya.
+
+Yang berubah dari A ke G:
+
+- Satu pesan boleh berisi beberapa permintaan, dan "yang tadi" merujuk ke obrolan.
+- Janji tanpa tindakan ditolak. Bila otak berkata "oke, kubuka" tanpa langkah, ia diminta sekali lagi; kalau tetap kosong, Levian mengaku belum mengerjakan apa pun.
+- Keterangan hanya datang dari pemeriksaan. Ucapan otak di samping hasil dibatasi pada kata penyemangat dan bagian yang tidak bisa dikerjakan.
+- Tempat yang disebut mengunci pencarian: "materi jarkom" tidak pernah membuka folder mata kuliah lain.
+- Hanya bagian yang menyuruh yang dikerjakan. Cerita ("tadi aku suruh buka X"), bantahan ("bukan file-nya"), dan alasan ("soalnya mau lihat X") tidak ikut dijalankan.
+- Menutup app cukup disetujui sekali. Mengulang perintahnya ("ya udah tutup aja") setelah daftarnya ditunjukkan dihitung sebagai persetujuan.
+
+## Otak lokal mana
+
+| Model | Percakapan latihan: benar / salah jalan | Liar, akhir: benar / salah jalan | Orang baru (set G): pas / salah | p50 / p95 latihan (dtk) | VRAM |
+|---|---|---|---|---|---|
+| **Qwen 3.5 4B** | 100,0% / 0,0% | 90,0% / 4,2% | 89,3% / 2,4% | 0,8 / 1,5 | 3,1 GB |
+| Qwen 3.5 9B | 98,9% / 0,0% | 90,8% / 6,7% | 63,9% / 16,7% | 1,3 / 2,4 | 5,4 GB |
+| SEA-LION v5 9B (Qwen) | 97,8% / 1,1% | 90,8% / 6,7% | 74,0% / 13,5% | 1,3 / 2,4 | 5,2 GB |
+| SEA-LION v5 E4B (Nemotron) | 93,5% / 5,4% | 88,3% / 6,7% | – | 1,3 / 2,8 | 3,7 GB |
+| SEA-LION v5 E2B (Gemma) | 95,7% / 3,3% | 74,2% / 10,0% | – | 0,8 / 1,5 | 1,7 GB |
+
+Yang dipakai tetap **Qwen 3.5 4B**. Di atas kertas model 9B hampir setara, tetapi set G dijalankan selagi laptopnya dipakai bekerja, dan di situ kedua model 9B butuh sekitar 9 detik per jawaban. VRAM 8 GB kemungkinan tidak cukup untuk dipakai berbagi; sebabnya belum dipastikan. Qwen 3.5 9B dihentikan di tengah jalan (48 giliran), jadi angkanya hanya gambaran.
+
+## Kalimat tunggal
+
+Set lama dijalankan lagi untuk memastikan tidak ada yang mundur. Tujuh label diubah karena kemampuannya bertambah: soal cuaca dan kos sekarang dicarikan di internet, volume bisa diatur, RAM per app bisa ditampilkan, dan "tutup semuanya" menampilkan daftar untuk disetujui. Dengan label lama dan kode set F, hasilnya 95,3% / 3,3%, 94,0% / 4,5%, dan 87,5% / 5,8%.
+
+| Set | Kalimat | Benar | Salah jalan | Sebelumnya (benar / salah jalan) |
+|---|---|---|---|---|
+| 150 kalimat pertama (`uji`) | 150 | 97,3% | 2,0% | 99,3% / 0,7% |
+| 67 kalimat baru (`baru`) | 67 | 97,0% | 1,5% | 98,5% / 0,0% |
+| Liar, akhir (`liar_akhir`) | 120 | 90,0% | 4,2% | 90,8% / 0,8% |
+
+## Memilih model (diukur dengan versi satu perintah)
 
 ![Perintah yang benar per model](hasil.svg)
 
-## Aturan, ditetapkan sebelum mengukur
+### Aturan, ditetapkan sebelum mengukur
 
 Aksi dan isinya benar ≥ 90%, salah jalan ≤ 2%, jawaban < 4 detik. Yang lulus lalu diadu lagi di kalimat yang belum pernah dilihat siapa pun.
 
 "Salah jalan" berarti Levian menjalankan sesuatu yang tidak diminta. Bertanya balik tidak dihitung salah jalan, tetapi dihitung tidak benar bila kalimatnya jelas.
 
-## 150 kalimat uji
+### 150 kalimat uji
 
 120 perintah sehari-hari dan 30 jebakan (ambigu, di luar kemampuan, atau sekadar bercerita). Laptop: RTX 4070 Laptop 8 GB, model Q4_K_M, llama.cpp Vulkan.
 
@@ -31,7 +86,7 @@ Aksi dan isinya benar ≥ 90%, salah jalan ≤ 2%, jawaban < 4 detik. Yang lulus
 
 Dua kombinasi lulus: FunctionGemma dan Qwen 3.5 4B, sama-sama di belakang pengenal cepat. Otak AI dipanggil untuk 24% kalimat; sisanya selesai di pengenal cepat dalam ±7 ms.
 
-## 67 kalimat baru
+### 67 kalimat baru
 
 52 perintah dan 15 jebakan, ditulis setelah semua aturan dan pelatihan selesai ([baru.jsonl](../evals/data/baru.jsonl)). Tidak ada yang diubah sesudah melihat hasilnya.
 
@@ -46,11 +101,11 @@ Dua kombinasi lulus: FunctionGemma dan Qwen 3.5 4B, sama-sama di belakang pengen
 
 **Yang dipakai: Qwen 3.5 4B di belakang pengenal cepat.** Hanya kombinasi itu yang lulus kedua batas di dua set. FunctionGemma unggul tipis di 150 kalimat pertama, tetapi jatuh di kalimat baru: gaya kalimat latihnya mirip set uji pertama. Tiga kesalahan Qwen di set baru semuanya bertanya balik, bukan salah jalan. Di set baru otak AI lebih sering dipanggil, 34%.
 
-Biaya per 100 perintah: Rp0, karena semuanya jalan di laptop. Haiku belum diukur karena belum ada kunci API. Perintahnya: `python -m evals.llm haiku uji …`.
+Biaya per 100 perintah: Rp0, karena semuanya jalan di laptop. Haiku belum diukur karena belum ada kunci API.
 
 Gemini diukur lewat paket gratis pada 31 Desember 2026, dengan kalimat yang sudah disamarkan. Waktunya termasuk jaringan. Gemini 3.8 Flash tidak bisa diukur: paket gratisnya berhenti setelah 20 permintaan. Karena belum ada AI luar yang lulus batas salah jalan, jawaban AI luar selalu menunggu satu klik sebelum Levian membuka atau mencatat sesuatu.
 
-## Kalimat liar
+### Kalimat liar
 
 Dua set di atas masih terlalu rapi. Tiga penulis otomatis yang terpisah, tanpa melihat kode pencocokan, menulis kalimat yang lebih berantakan: salah ketik parah, curhat dulu baru minta, campur Jawa dan Inggris, ralat di tengah kalimat, larangan, dan jebakan. Versi lama langsung jatuh:
 
@@ -73,7 +128,7 @@ Yang berubah:
 
 Di versi sekarang, 150 kalimat pertama mendapat 99,3% / 0,7% dan 67 kalimat baru 98,5% / 0%. Keduanya sudah pernah dilihat, jadi hanya menunjukkan tidak ada yang mundur. Tabel perbandingan model di atas diukur dengan versi lama.
 
-## Yang perlu dibaca hati-hati
+### Yang perlu dibaca hati-hati
 
 - **Selisih antarmodel di set uji tipis.** Salah jalan 2 lawan 5 kalimat dari 150 bisa saja kebetulan. Di 342 kalimat latih yang diambil acak, urutannya terbalik: Gemma 4 E4B 97,1% benar (salah jalan 1,5%), Qwen 3.5 4B 88,3% (salah jalan 1,2%). Qwen lebih sering bertanya balik. Pilihan mengikuti aturan yang dibuat sebelum mengukur, lalu diperkuat set 67 kalimat baru.
 - **Sebagian besar kalimat uji karangan,** dan kedua set uji ditulis oleh penulis yang sama dengan kalimat latih. Angka di pemakaian nyata kemungkinan lebih rendah.
@@ -84,9 +139,10 @@ Di versi sekarang, 150 kalimat pertama mendapat 99,3% / 0,7% dan 67 kalimat baru
 ## Mengulang
 
 ```powershell
-python -m evals.llm qwen3.5-4b uji <folder model> <llama-server.exe> <folder hasil>\qwen3.5-4b-uji.json
-python -m evals.gabungan <folder hasil>
-python -m evals.grafik <folder hasil>\gabungan.json
-# set kalimat baru: ganti `uji` dengan `baru`, `mandiri`, `liar_dev`, `liar_tahan`, atau `liar_akhir`, lalu
-python -m evals.gabungan <folder hasil baru> --data=baru
+# percakapan yang dipakai saat mengembangkan
+python -m evals.persona evals/data/persona_dev.jsonl qwen3.5-4b <folder model> <llama-server.exe> <keluaran.json>
+# kalimat tunggal: uji, baru, mandiri, liar_dev, liar_tahan, atau liar_akhir
+python -m evals.kalimat uji qwen3.5-4b <folder model> <llama-server.exe> <keluaran.json>
 ```
+
+Persona yang berperan dijalankan dari luar repo, karena membuka jaringan ke AI penguji. Yang dikirim hanya percakapan karangan.

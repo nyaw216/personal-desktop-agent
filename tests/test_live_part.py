@@ -139,3 +139,20 @@ def test_a_riddle_adds_no_file(ctx, text):
 ])
 def test_what_is_wanted_instead_is_not_forbidden(ctx, text, names):
     assert {i for _, i in barred(text, ctx.catalog)} == names
+
+
+@pytest.mark.parametrize("text,inside", [
+    ("Terima kasih. Sekarang, tolong buatkan catatan baru di aplikasi Notepad dengan judul 'Struktur Laporan' berisi poin bab pendahuluan, landasan teori, dan pembahasan.", ("Struktur Laporan", "pendahuluan", "landasan teori", "pembahasan")),
+    ("tolong buatkan catatan baru di Obsidian dengan judul 'Inspirasi Malam Tahun Baru'", ("Inspirasi Malam Tahun Baru",)),
+    ("bikinin catatan dong isinya beli kabel lan besok", ("beli kabel lan",)),
+])
+def test_a_note_that_is_asked_for_is_saved_not_only_shown(ctx, text, inside):
+    plan = completed(Plan(say="Siap, ini catatannya: bla bla."), text, ctx.catalog)
+    assert [s.action for s in plan.steps] == ["catat"] and plan.say == ""
+    found = settle(plan.steps[0], text, Scene(), ctx.catalog, ctx.now())
+    assert all(part in found.text for part in inside) and "Terima kasih" not in found.text, found
+
+
+@pytest.mark.parametrize("text", ["buka catatan nlp.md", "buatkan catatan dong", "cara bikin catatan yang bagus gimana", "tadi aku bikin catatan soal nlp", "buatin pantun dong"])
+def test_talk_about_notes_saves_nothing(ctx, text):
+    assert not any(s.action == "catat" for s in completed(Plan(say="Hai."), text, ctx.catalog).steps)

@@ -81,6 +81,7 @@ _SHUTTING = re.compile(rf"\b(?:{_CLOSING}|udahan|sudahi|kelar|selesai|beres|kelu
 _PRESS = re.compile(rf"(?:(?:iya+|ya+|oke?|udah|udh|sudah|langsung|tolong|tlg|cepet(?:an)?|buruan)\s+)*(?:{_CLOSING}|klik|pencet|tekan|jalan(?:in|kan)|lakukan|lakuin)\b", re.I)
 _HURRY = PENGISI | SAMBUNG | set("buruan cepetan cepet cepat sekarang semua semuanya aja saja iya ya oke ok udah udh sudah langsung klik pencet tekan tombol tombolnya appnya aplikasinya app apps aplikasi tolong tlg itu yang".split())
 _ONE_SOUND = re.compile(r"\b(?:hanya|cuma|cuman|khusus)\b.*\b(?:musik|lagu|app|aplikasi|game|spotify|discord)\w*|\b(?:musik|lagu|app|aplikasi|game|spotify|discord)(?:nya)?\s+(?:aja|saja|doang)\b|\byang\s+lain(?:nya)?\s+(?:jangan|biarin|tetap|tetep)", re.I)
+_NEW_NOTE = re.compile(r"\b(?:buat|bikin)(?:in|kan)?\s+(?:(?:aku|saya|gue|gw|satu|sebuah)\s+)*catatan\b.*?\b(?:(?:ber)?judul(?:nya)?|(?:ber)?isi(?:nya)?|tentang|soal|bahwa)\b\W*(.{3,})", re.I)
 _BARE_FILE = PENGISI | SAMBUNG | set("file berkas dokumen slide ppt pptx powerpoint pdf doc docx xls xlsx nya filenya di".split())
 _EMPTY = (PENGISI | SAMBUNG | set("oke ok eh yaudah yaudahlah ah wes udah jadinya".split())) - set("buka bukain open tutup close app aplikasi tadi itu lagi".split())
 
@@ -392,6 +393,8 @@ def completed(plan: Plan, text: str, catalog: Catalog) -> Plan:
         plan = replace(plan, steps=(*(s for s in plan.steps if s.action != "buka_folder" or apart), Guess("buka_file", file, source=source)), say="")  # nama berakhiran .pptx selalu file, walaupun foldernya ikut disebut
     if not any(s.action in ("buka_file", "cari_file") for s in plan.steps) and (lost := next((n for p in live if (verb := _SEARCH.search(p)) and (n := _FILE_NAME.search(p, verb.end()))), None)):
         plan = replace(plan, steps=(*plan.steps, Guess("cari_file", _file_name(lost), source=source)), say="")
+    if not plan.steps and (note := next((m for part in re.split(r"(?<=[.!?])\s+", surviving(text)) if (m := _NEW_NOTE.search(part)) and not _ASKS_HOW.search(part) and not _PAST.search(part[:m.start()])), None)):
+        plan = replace(plan, steps=(Guess("catat", note[1].strip(" .!'\""), source=source),), say="")  # catatan yang hanya ditulis di obrolan belum tersimpan di mana pun
     if _TIDY.search(text) and re.search(r"\bdownloads?\b|\bunduhan\b", text, re.I):
         plan = replace(plan, steps=tuple(replace(s, action="rapikan_downloads", target="", where="") if s.action == "buka_folder" and re.search(r"download|unduhan", s.target, re.I) else s for s in plan.steps))
     if not plan.steps and any(_SHUT.search(p) and _CLOSE_FOLDER.search(p) and not _KEEP.search(p) for p in live):
