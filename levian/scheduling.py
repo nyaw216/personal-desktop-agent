@@ -31,6 +31,8 @@ _ADDS = re.compile(r"\b(?:di)?(?:tambah|catat|catet|masuk|tulis|ingat|inget|inpu
 _DUE = re.compile(r"\b(?:deadline|dl|tenggat|due|(?:di|ke)?kumpul\w*|ngumpul\w*)\b", re.I)
 _EXAM = re.compile(r"\b(?:ujian|uts|uas|kuis|quiz|rapat|meeting|sidang)\b", re.I)
 _WHY_SO = re.compile(r"\b(?:kenapa|knp|knapa|napa|kok|why|dari mana)\b.*\b(?:lama|berat|banyak|cepe?t|dikit|segitu|sebentar|jam|duluan|didahulukan)\b", re.I)
+_WHY_THERE = re.compile(r"\b(?:kenapa|knp|knapa|napa|kok|why|alasan\w*)\b.*(?:\b(?:di|ke|na|ku)?taro?h?\b|\b(?:di|ku)?jadwal\w*|\b(?:di)?geser|\bbukan(?:nya)?\b|\b(?:hari|malam|malem|pagi|siang|sore|besok|lusa|senin|selasa|rabu|kamis|jum'?at|sabtu|minggu)\b)", re.I)
+_DOING = re.compile(r"\b(?:hari ini|malam ini|malem ini|besok|lusa|sekarang|(?:abis|habis) ini|senin|selasa|rabu|kamis|jum'?at|sabtu|minggu)\b.*\b(?:ngapain|sibuk|ada apa(?:an)?|(?:agenda|acara|kegiatan)(?:ku|nya)? apa|apa (?:aja )?(?:agenda|acara|kegiatan)\w*)\b", re.I)
 _ALL = re.compile(r"\b(?:semua(?:nya)?|tugas(?:ku|nya)?|agenda(?:ku|nya)?|belajar(?:ku)?|kerjaan(?:ku)?|deadline|itu|tadi|ulang)\b", re.I)
 _FRESH = re.compile(r"\b(?:dari (?:nol|awal)|ulang semua(?:nya)?|reset)\b", re.I)
 _NOT_DONE = re.compile(r"\b(?:belum|belom|blm|gak?|nggak|tidak)\s+(?:sempat |sempet |jadi |ke|ku|aku |di)*(?:kerja(?:in|kan)?|sentuh|mulai|garap|belajar)\w*\b|\b(?:skip|kelewat|terlewat|bolong)\b", re.I)
@@ -75,6 +77,8 @@ class Scheduling:
             return self._take(draft[0])
         if draft and (told := self._why_so(draft[1], text)):
             return told
+        if _WHY_THERE.search(text) and (told := agenda.why_there(self.ctx, draft[1] if draft else None, text)):
+            return self._reply("ngobrol", told)
         if _PAPER.search(text):
             return None
         if draft and not _OTHER.search(text) and self._wish(text):
@@ -83,7 +87,7 @@ class Scheduling:
             return self._start(one, text)
         if self._asks_schedule(text) and not _ADDS.search(text) and not self._one_event(text) and not self._new_work(text) and not self._first_event(text):
             return self._start(Command("susun_jadwal", text=agenda.said_after(Command("susun_jadwal"), text, fresh=bool(_FRESH.search(text)))), text)
-        if _SHOW.search(text):
+        if _SHOW.search(text) or self._busy(text):
             day = timeparse.parse(text, now) if any(kind in ("relatif", "hari", "tgl", "bulan") for _, _, kind, _ in timeparse.find(text)) else now if re.search(r"\b(?:malam|malem|sore|siang|pagi) ini|\bsekarang|\b(?:abis|habis) ini", text, re.I) else None
             return self._start(Command("lihat_jadwal", when=day), text)
         ahead = [b for b in memory.blocks() if b["end"] > now.isoformat()]
@@ -94,6 +98,13 @@ class Scheduling:
         if memory.blocks() and _NOT_DONE.search(text) and not _OTHER.search(text) and len(text.split()) <= 12 and memory.drop_past_blocks(now, now - timedelta(days=3)):
             return self._start(Command("susun_jadwal", text=agenda.said_after(Command("susun_jadwal"), "")), text)
         return None
+
+    def _busy(self, text: str) -> bool:
+        """"Besok aku ngapain aja?" padahal hari itu memang ada isinya. Tanpa isi, itu obrolan biasa."""
+        if not _DOING.search(text):
+            return False
+        days = {d.isoformat() for d in timeparse.days(text, self.ctx.now())} or {self.ctx.now().date().isoformat()}
+        return any(b["start"][:10] in days and b["end"] > self.ctx.now().isoformat() for b in self.ctx.memory.blocks()) or any(t["due"][:10] in days and planner.is_event(t["title"], t["lasts"]) for t in self.ctx.memory.tasks())
 
     def _new_work(self, text: str) -> str:
         """Bagian pesan yang menyebut tugas baru beserta tenggatnya, tanpa permintaan jadwal dan syaratnya. Kosong bila tidak ada."""
@@ -122,7 +133,7 @@ class Scheduling:
 
     def _first_event(self, text: str) -> bool:
         """"Bikin jadwal besok, jam 9 sampai 12 riset" padahal belum ada tugas: yang dimaksud satu acara, bukan membagi waktu."""
-        busy = [t for t in self.ctx.memory.tasks() if t["due"] > self.ctx.now().isoformat() and not planner.is_event(t["title"])]
+        busy = [t for t in self.ctx.memory.tasks() if t["due"] > self.ctx.now().isoformat() and not planner.is_event(t["title"], t["lasts"])]
         spare = re.sub(r"\W+", " ", "".join(c if not any(a <= n < b for a, b, *_ in timeparse.find(text)) else " " for n, c in enumerate(_ARRANGE.sub(lambda m: " " * len(m[0]), text))))
         return not busy and timeparse.has_clock(text) and bool(set(study.words(spare)) - PENGISI - _NO_NAME) and not self._new_work(text)
 

@@ -166,7 +166,7 @@ class Runtime:
     def _watch_deadlines(self) -> None:
         now = datetime.now()
         for task in self.memory.tasks():
-            left, event = datetime.fromisoformat(task["due"]) - now, planner.is_event(task["title"])
+            left, event = datetime.fromisoformat(task["due"]) - now, planner.is_event(task["title"], task["lasts"])
             if event and left < -timedelta(minutes=task["lasts"] or 60):
                 self.memory.finish_task(task["id"])  # acara yang sudah lewat tidak perlu ditandai selesai oleh user
                 continue
@@ -242,7 +242,7 @@ class Runtime:
             if due - now > timedelta(days=3):
                 break
             days = (due.date() - now.date()).days
-            event = planner.is_event(task["title"])
+            event = planner.is_event(task["title"], task["lasts"])
             left = "sedang berlangsung" if due < now and event else "sudah lewat tenggat" if due < now else f"mulai {work.when(due, now)}" if event else f"tenggatnya {work.when(due, now)}" if days < 2 else f"tinggal {days} hari"
             text = f"{task['title']} {left}. {self._neglect(task) or ''}".strip()
             items.append({"id": f"tugas-{task['id']}", "level": "mendesak" if days < 2 else "info", "text": text,

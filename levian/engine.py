@@ -272,13 +272,18 @@ class Engine(Learning, Scheduling, Reminding):
                 return self._reply("ngobrol", "Semua centangnya dilepas, jadi tidak ada yang kututup.")
         return self._run(job) if entry.approved else self._begin(job)
 
+    def _closing(self, asked: dict[str, Any]) -> _Pending | None:
+        """Rencana yang menunggu, bila yang perlu disetujui hanya menutup app. Kata "tutup" tidak boleh menyetujui hal lain, misalnya menyerahkan teks ke Claude."""
+        with self._lock:
+            entry = self._pending.get(asked["confirm"]["token"])
+        return entry if entry and all(c.action == "tutup_app" or ACTIONS[c.action].permission != "kuning" for c in entry.job.commands) else None
+
     def _insisted(self, text: str, skip: Iterable[str] | None) -> dict[str, Any] | None:
         """"Ya udah tutup aja" saat daftar yang mau ditutup sudah ditunjukkan: itu persetujuannya, jangan ditanya lagi."""
         asked = self.talk.waiting
         if not asked or not asked["confirm"]:
             return None
-        with self._lock:
-            entry = self._pending.get(asked["confirm"]["token"])
+        entry = self._closing(asked)
         unticked = frozenset([c["id"] for c in asked["choices"] if not c["checked"]] if skip is None else skip)
         closing = {i.id for c in entry.job.commands if c.action == "tutup_app" for i in c.items if i.id not in unticked} if entry else set()
         return self._take(asked["confirm"]["token"], unticked) if steps.insists(text, closing, self.ctx.catalog) else None
@@ -288,8 +293,7 @@ class Engine(Learning, Scheduling, Reminding):
         asked = self.talk.waiting
         if not asked or not asked["confirm"] or not self._turn.text or any(c.action != "tutup_app" for c in job.commands) or steps.hesitates(self._turn.text, self.ctx.catalog):
             return None
-        with self._lock:
-            entry = self._pending.get(asked["confirm"]["token"])
+        entry = self._closing(asked)
         before = {i.id for c in entry.job.commands if c.action == "tutup_app" for i in c.items} if entry and entry.approved else set()
         now = {i.id for c in job.commands for i in c.items}
         unticked = {c["id"] for c in asked["choices"] if not c["checked"]} if self._turn.skip is None else set(self._turn.skip)

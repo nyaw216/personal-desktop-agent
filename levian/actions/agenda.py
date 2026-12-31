@@ -103,13 +103,16 @@ def understand(ctx: Context, text: str) -> Wish:
     titles = {r["id"]: r["title"] for r in rows}
     minutes, share, first = corrections(ctx, text, rows)
     plain = planner.read(text, now)
+    per_task = bool(minutes) and not re.search(r"\bhari(?:an)?\b|\bsehari", text, re.I)  # "tubes sisop paling 5 jam": lamanya tugas itu, bukan batas sehari
+    if per_task:
+        plain.cap = 0
     ahead = [f"{_day(start.date(), now)} {start:%H.%M} {titles[b['task']]}" for b in ctx.memory.blocks() if (start := datetime.fromisoformat(b["start"])) > now and b["task"] in titles][:6]
     raw = ctx.wish(text, list(titles.values()), now, ahead) if text.strip() else None
     if raw is None:
         return Wish(plain, minutes, share, first)
     try:
         rules = planner.build([_evening(p, text) for p in raw["syarat"]], raw["maks_jam_sehari"], now) or plain
-        rules.cap = plain.cap or rules.cap
+        rules.cap = plain.cap or (0 if per_task else rules.cap)
         counted = bool(_NUMBER.search(text)) and not rules.cap  # lama pengerjaan harus benar-benar disebut
         for item in raw["tugas"]:
             if not 0 < item["nomor"] <= len(rows) or (row := rows[item["nomor"] - 1]["id"]) in minutes or row in share:
@@ -134,10 +137,10 @@ def _tasks(ctx: Context, wishes: Iterable[Wish]) -> tuple[list[Task], dict[int, 
     first: list[int] = []
     for wish in wishes:
         told, share, first = {**told, **wish.minutes}, {**share, **wish.share}, [*first, *wish.first]
-    guessed = ctx.judge([r["title"] for r in rows if not planner.is_event(r["title"]) and r["id"] not in told and not r["minutes"] and not any(re.search(rf"\b{re.escape(k)}\b", r["title"], re.I) for k in learned)])
+    guessed = ctx.judge([r["title"] for r in rows if not planner.is_event(r["title"], r["lasts"]) and r["id"] not in told and not r["minutes"] and not any(re.search(rf"\b{re.escape(k)}\b", r["title"], re.I) for k in learned)])
     tasks, why = [], {}
     for row in rows:
-        event, title = planner.is_event(row["title"]), row["title"]
+        event, title = planner.is_event(row["title"], row["lasts"]), row["title"]
         usual = planner.effort(title, event, learned)
         need, reason = usual, ""
         if row["id"] in told:
@@ -293,6 +296,58 @@ def preview(ctx: Context, cmd: Command) -> Preview:
     return Preview("Pakai jadwal ini", reasons, "\n".join(parts), Command("susun_jadwal", text=json.dumps(ready, ensure_ascii=False), source=cmd.source), plan=rows_of(ctx, result.blocks, by_id))
 
 
+def why_there(ctx: Context, draft: Command | None, text: str) -> str:
+    """Alasan letak satu tugas, dibaca dari jadwalnya sendiri: apa yang mengisi hari sebelumnya dan kapan tenggatnya. Kosong bila tidak jelas tugas mana."""
+    now, rows = ctx.now(), {t["id"]: t for t in ctx.memory.tasks()}
+    ready = json.loads(draft.text) if draft else {}
+    raw = ready["blocks"] if draft else [(b["start"], b["end"], b["task"], b["odd"]) for b in ctx.memory.blocks() if b["end"] > now.isoformat()]
+    held: dict[int, dict[date, int]] = {}
+    for a, b, task, _ in raw:
+        start, end = datetime.fromisoformat(a), datetime.fromisoformat(b)
+        if task in rows:
+            by_day = held.setdefault(task, {})
+            by_day[start.date()] = by_day.get(start.date(), 0) + int((end - start).total_seconds() // 60)
+    asked = set(timeparse.days(text, now))
+    there = [i for i in held if asked & set(held[i])] if asked else list(held)
+    row = _mentioned(ctx, text, [rows[i] for i in there]) or _mentioned(ctx, text, [rows[i] for i in held])
+    if not row and not (asked and len(there) == 1):
+        return ""
+    mine = row["id"] if row else there[0]
+    title, due, days = rows[mine]["title"], datetime.fromisoformat(rows[mine]["due"]), sorted(held[mine])
+    call = lambda d: {0: "hari ini", 1: "besok"}.get((d - now.date()).days, _DAYS[d.weekday()])  # noqa: E731
+    spread = f"jadi kubagi ke {names([call(d) for d in days])}" if len(days) > 1 else f"jadi cukup {call(days[0])}"
+    parts = [f"{title} tenggatnya {when(due, now)} dan kuhitung ±{length(sum(held[mine].values()))}, {spread}."]
+    if asked and not asked & set(days):
+        return f"{title} tidak kutaruh {names([call(d) for d in sorted(asked)])}. {parts[0]}"
+    rules = _rules(ctx, (), bool(ready.get("fresh")))
+    for saved in ready.get("rules", ()):
+        rules = rules.merged(planner.load(saved))
+    empty, full, loose = [], {}, []
+    for n in range((min(asked & set(days) or days) - now.date()).days):
+        day = now.date() + timedelta(days=n)
+        if day in days:
+            continue
+        others = [i for i in held if day in held[i]]
+        start = datetime.combine(day, datetime.min.time())
+        if any(a < start + timedelta(days=1) and start < b and b - a >= timedelta(hours=3) for a, b in rules.off) or any(d == day.weekday() and b - a >= 180 for d, a, b in rules.weekly):
+            empty.append("malam ini" if not n and all(a.hour >= 17 for a, b in rules.off if a.date() == day) else call(day))
+        elif others:
+            full.setdefault(tuple(others), []).append(call(day))
+        else:
+            loose.append(call(day))
+    why = [f"{names(empty)} kamu minta kosong"] if empty else []
+    for others, when_full in full.items():
+        sooner = all(rows[i]["due"] < rows[mine]["due"] for i in others)
+        why.append(f"{names(when_full)} terisi {names([rows[i]['title'] for i in others])}{' yang tenggatnya lebih dekat' if sooner else ''}")
+    if why:
+        parts.append(f"Tidak lebih awal karena {names(why)}.")
+    if loose:
+        parts.append(f"{names(loose)[:1].upper()}{names(loose)[1:]} sebenarnya masih longgar, jadi bisa dimajukan kalau kamu mau.")
+    if rules.cap:
+        parts.append(f"Sehari paling lama {length(rules.cap)}, sesuai permintaanmu.")
+    return " ".join(parts)
+
+
 def save(ctx: Context, cmd: Command) -> Outcome:
     """Menyimpan persis yang ditampilkan, beserta syarat dan koreksi beratnya."""
     ready = json.loads(cmd.text)
@@ -323,10 +378,10 @@ def check(ctx: Context, cmd: Command, outcome: Outcome) -> Outcome | None:
 
 def show(ctx: Context, cmd: Command) -> Outcome:
     now, rows = ctx.now(), {t["id"]: t for t in ctx.memory.tasks()}
-    tasks = {i: Task(i, t["title"], datetime.fromisoformat(t["due"]), 0, (t["lasts"] or _DEFAULT_LASTS) if planner.is_event(t["title"]) else 0) for i, t in rows.items()}
+    tasks = {i: Task(i, t["title"], datetime.fromisoformat(t["due"]), 0, (t["lasts"] or _DEFAULT_LASTS) if planner.is_event(t["title"], t["lasts"]) else 0) for i, t in rows.items()}
     blocks = [Block(datetime.fromisoformat(b["start"]), datetime.fromisoformat(b["end"]), b["task"], bool(b["odd"])) for b in ctx.memory.blocks()]
     ahead = [b for b in blocks if b.end > now and b.task in tasks]
-    waiting = [t for t in rows.values() if datetime.fromisoformat(t["due"]) > now and not planner.is_event(t["title"])]
+    waiting = [t for t in rows.values() if datetime.fromisoformat(t["due"]) > now and not planner.is_event(t["title"], t["lasts"])]
     make = (("Susun jadwalnya", Command("susun_jadwal", source="klik")),) if waiting and not ahead else ()
     invite = f" Ada {len(waiting)} tugas yang belum dibagi waktunya. Mau kususun?" if make else ""
     if cmd.text.isdigit():

@@ -7,7 +7,7 @@ import pytest
 from levian.actions import desktop, launch, work
 from levian.contracts import Command, Entry, Guess, Item, Plan
 from levian.router import timeparse
-from levian.router.steps import Scene, completed, own_times, settle
+from levian.router.steps import Scene, _as_written, completed, own_times, settle
 from levian.social import asks_abilities, plainly
 from levian.sources.apps import App
 from levian.sources.win import Window
@@ -208,10 +208,11 @@ def test_how_to_teach_is_explained_with_apps_that_exist(office):
 
 def test_first_event_is_recorded_when_there_is_nothing_to_schedule(office):
     e = engine(office, Guess("susun_jadwal", confidence=UNSURE))
-    e.brain = planned(("tambah_tugas", "riset keywords", "besok jam 9 pagi sampe jam 12 siang"))
-    e.command("coba bantu gw bikin jadwal buat besok deh. jam 9 pagi gw mau lanjut kerjain riset keywords, sampe jam 12 siang. bisa gak?")
+    e.brain = planned(("tambah_tugas", "riiset keywords", "besok jam 12 siang"))
+    noted = e.command("coba bantu gw bikin jadwal buat besok deh. jam 9 pagi gw mau lanjut kerjain riset keywords, sampe jam 12 siang. bisa gak?")
     [task] = office.memory.tasks()
-    assert task["title"] == "riset keywords" and task["lasts"] == 180
+    assert (task["title"], task["due"], task["lasts"]) == ("riset keywords", task["due"][:11] + "09:00", 180)
+    assert "mulai" in noted["message"] and "12" not in noted["message"].split("mulai")[0]
 
 
 def test_schedule_request_without_tasks_still_asks_for_them(office):
@@ -262,3 +263,38 @@ def test_without_claude_code_there_is_still_a_way(office, monkeypatch, tmp_path)
     monkeypatch.setattr(work.Path, "home", lambda: tmp_path)
     with pytest.raises(work.ActionError, match="buka chatgpt"):
         work.preview_claude(office, Command("serahkan_ke_claude", text="bikinin laporan bulanan"))
+
+
+@pytest.mark.parametrize("again", ["ya udah tutup aja", "buruan tutup discordnya", "tutup discord sekarang juga"])
+def test_repeating_close_never_approves_handing_text_to_claude(office, monkeypatch, tmp_path, again):
+    monkeypatch.setattr(launch, "running", lambda ctx: ([ctx.apps["discord"]], []))
+    monkeypatch.setattr(work, "_claude", lambda: tmp_path / "claude.exe")
+    monkeypatch.setattr(work.subprocess, "Popen", lambda *a, **k: pytest.fail("teks user keluar tanpa disetujui"))
+    office.settings.update(brain_mode="otomatis")
+    office.projects["web"], office.catalog.proyek = tmp_path, [Entry("web", "web")]
+    e = engine(office, Guess("tanya", confidence=UNSURE))
+    e.brain = planned(("tutup_app", "Discord"), ("serahkan_ke_claude", "bikinin halaman login"))
+    assert e.command("tutup discord terus minta claude bikinin halaman login")["confirm"]
+    e.brain = planned(("tutup_app", "Discord"))
+    assert e.command(again)["confirm"]
+
+
+def test_a_drawing_from_downloads_opens_only_in_a_named_editor(office, nothing_real):
+    (work.study.spot("Downloads") / "tagihan.svg").write_text("<svg/>")
+    with pytest.raises(work.ActionError, match="menyamar"):
+        open_file(office, "tagihan.svg")
+    assert "sudah kubuka" in open_file(office, "tagihan.svg pake illustrator").message
+    with pytest.raises(work.ActionError, match="menyamar"):
+        open_file(office, "tagihan.svg pake chrome")
+
+
+@pytest.mark.parametrize("target, text, kept", [("riiset keywords", "kerjain riset keywords besok", "riset keywords"), ("tubes sisop", "tubess sisop dikumpul besok", "tubes sisop"), ("Foto kopi", "foto kopi besok", "Foto kopi")])
+def test_titles_are_copied_as_written(target, text, kept):
+    assert _as_written(target, text) == kept
+
+
+def test_being_asked_to_make_something_is_not_a_task(office):
+    found = settle(Guess("tambah_tugas", "laporan bulanan", source="otak"), "bikinin laporan bulanan dong", Scene(), office.catalog, NOW)
+    assert isinstance(found, Command) and found.action == "serahkan_ke_claude"
+    found = settle(Guess("tambah_tugas", "laporan bulanan", "besok", source="otak"), "besok aku harus bikin laporan bulanan", Scene(), office.catalog, NOW)
+    assert found.action == "tambah_tugas"

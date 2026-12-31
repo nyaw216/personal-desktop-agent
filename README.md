@@ -21,6 +21,7 @@ Levian yang baru dipasang belum tahu apa pun tentang pemiliknya. Isi "mulai kerj
 | `mau main valheim` | Game Steam itu dijalankan |
 | `cari file rekap pajak` | Dicari di Documents, Desktop, dan Downloads |
 | `laporan akhir dikumpul jumat jam 23.59` | Tenggat dicatat dan diingatkan |
+| `ingetin minum obat tiap hari jam 8 pagi` | Diingatkan berulang sampai kamu bilang `batalin pengingat minum obat` |
 | `ada yang belum disave ga?` | Commit yang belum di-push dan jendela yang belum disimpan |
 | `kok laptopku ngelag` | Suhu, RAM, dan app yang paling membebani |
 | `kecilin suaranya` · `puterin lagu galau` · `buka detik.com` | Volume, pencarian lagu di Spotify, dan situs yang alamatnya kamu tulis |
@@ -50,6 +51,7 @@ Kegiatan yang belum dikenal bisa diajarkan lewat kalimat biasa:
 | `kalau aku mau nonton anime, buka discord sama spotify` | Rutinitas baru |
 | `sekarang kalau aku mulai kerja, buka whatsapp juga ya` | Langkah tambahan untuk rutinitas yang sudah ada |
 | `aku mau rekaman podcast` | Belum dikenal, jadi Levian bertanya apa saja yang dibuka |
+| `simpan yang tadi sebagai rekap bulanan` | App, situs, dan folder yang barusan dibuka menjadi satu rutinitas |
 | `kamu sudah diajari apa aja` · `lupain nonton anime` | Melihat dan melupakan |
 
 Levian menunjukkan dulu apa yang ditangkapnya dan baru mengingat setelah satu klik. Yang bisa diajarkan hanya **membuka** app, game, situs, dan folder; menutup, menghapus, dan mengirim tidak bisa. Kalimat ajaran dibaca dengan aturan pasti di laptop, tidak pernah dikirim ke AI.

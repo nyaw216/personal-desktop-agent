@@ -95,9 +95,9 @@ def _overlap(a: Span, b: Span) -> bool:
     return a[0] < b[1] and b[0] < a[1]
 
 
-def is_event(title: str) -> bool:
-    """Rapat dan kelas terjadi pada jamnya; laporan dikerjakan sebelum tenggatnya."""
-    return bool(_EVENT.search(title)) and not _WORK.search(title)
+def is_event(title: str, lasts: int = 0) -> bool:
+    """Rapat dan kelas terjadi pada jamnya; laporan dikerjakan sebelum tenggatnya. Yang disebut "jam 9 sampai 12" juga terjadi pada jamnya."""
+    return lasts > 0 or bool(_EVENT.search(title)) and not _WORK.search(title)
 
 
 def effort(title: str, event: bool, learned: dict[str, int] = {}) -> int:  # noqa: B006
@@ -319,7 +319,8 @@ def _dates(text: str, now: datetime) -> list[date]:
 def read(text: str, now: datetime) -> Rules:
     """"Malam ini libur dulu, sabtu cuma bisa pagi" menjadi tanggal dan jam pasti."""
     rules = Rules()
-    if m := _CAP.search(text):
+    caps = list(_CAP.finditer(text))
+    if m := next((c for c in caps if "hari" in c[0].lower()), caps[0] if caps else None):  # "skripsi cukup 2 jam, maksimal 3 jam sehari"
         number = m[1] or m[2]
         hours = timeparse._ANGKA.get(number.lower()) or int(number) if not number.isdigit() else int(number)
         rules.cap = max(LEAST, int(hours * 60) + (30 if re.search(r"[.,]5", m[0]) else 0))

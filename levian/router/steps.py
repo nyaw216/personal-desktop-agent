@@ -344,7 +344,14 @@ def _folder_words(text: str) -> list[str]:
 
 def own_times(wanted: list[Guess], text: str, now: datetime) -> list[Guess]:
     """Waktu tugas diambil dari pesannya, bukan dari salinan otak: otak kecil kadang mencampur tanggal tugas lain di obrolan."""
-    spans, low = timeparse.moments(text), text.lower()
+    spans, tails, low = [], [], text.lower()
+    for s in timeparse.moments(text):
+        a, b = s[0]
+        if spans and re.search(r"\b(?:sampai|sampe|smp|hingga)\s*$", text[:a], re.I) and timeparse.has_clock(text[a:b]):
+            tails[-1] = f" sampai {text[a:b]}"  # "jam 9 aku riset, sampai jam 12"
+        else:
+            spans.append(s)
+            tails.append("")
     noted = [n for n, s in enumerate(wanted) if s.action == "tambah_tugas" and s.source != "lokal"]
     where: dict[int, tuple[int, int]] = {}
     for n in noted:
@@ -359,14 +366,24 @@ def own_times(wanted: list[Guess], text: str, now: datetime) -> list[Guess]:
     ordered, result = sorted(where, key=lambda n: where[n]), list(wanted)
     for place, n in enumerate(ordered):
         if len(spans) == len(ordered):
-            span = spans[place]
+            at = place
         else:
-            after = [s for s in spans if s[0][0] >= where[n][0]]
-            span = after[0] if after else spans[-1]
+            at = next((i for i, s in enumerate(spans) if s[0][0] >= where[n][0]), len(spans) - 1)
+        span = spans[at]
         start = span[0][0]
         ahead = re.search(r"\b(?:setiap|tiap|saban|hari kerja)\b[^,.;]{0,25}$", text[:start], re.I)  # "tiap senin jam 8": kata "tiap" bagian dari waktunya
-        result[n] = replace(result[n], time=" ".join(text[ahead.start() if ahead and a == start else a:b] for a, b in span))
+        result[n] = replace(result[n], time=" ".join(text[ahead.start() if ahead and a == start else a:b] for a, b in span) + tails[at])
     return result
+
+
+_MAKE = re.compile(r"\b(?:bikin|buat|tulis|susun)(?:in|kan|ken)\b", re.I)
+
+
+def _as_written(target: str, text: str) -> str:
+    """Judul seperti ditulis user. Otak kecil kadang menggandakan huruf saat menyalin: "riiset" untuk "riset"."""
+    single = lambda w: re.sub(r"(\w)\1+", r"\1", w.lower())  # noqa: E731
+    said = {single(w): w for w in re.findall(r"\w+", text)}
+    return re.sub(r"\w+", lambda m: w if (w := said.get(single(m[0]))) and len(w) < len(m[0]) else m[0], target)
 
 
 def settle(step: Guess, text: str, scene: Scene, catalog: Catalog, now: datetime, alone: bool = True) -> Command | Question:
@@ -383,6 +400,10 @@ def settle(step: Guess, text: str, scene: Scene, catalog: Catalog, now: datetime
         return Question("Mengumpulkan tugas harus kamu sendiri. Kalau sudah, bilang saja, nanti kutandai selesai.", refused=True)
     if step.action in ("buka_situs", "buka_app", "cari_web") and (site := _site(step, text)):
         return Command("buka_situs", (site,), source=step.source, using=through(text, catalog)[1])
+    if step.action in ("tambah_tugas", "ingatkan", "catat"):
+        step = replace(step, target=_as_written(step.target, text))
+    if step.action in ("tambah_tugas", "ingatkan") and _MAKE.search(text) and not timeparse.find(text) and not timeparse.repeats(text) and not _REMIND.search(text) and not _LISTED.search(text):
+        step = replace(step, action="serahkan_ke_claude", target=text.strip(), time="")  # "bikinin laporan bulanan" minta dibuatkan, bukan dicatat
     if step.action == "tambah_tugas" and not timeparse.find(text) and _ASKS_TASKS.search(text) and not _REMIND.search(text):
         step = replace(step, action="cek_tugas", target="", time="")
     if step.source != "lokal" and step.action in ("tambah_tugas", "ingatkan") and not timeparse.find(text) and not timeparse.repeats(text) and not _REMIND.search(text):

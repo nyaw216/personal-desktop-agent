@@ -258,6 +258,10 @@ def browser(ctx: Context) -> App:
     return found
 
 
+def is_browser(app: App) -> bool:
+    return bool(re.search(r"chrom|\bedge\b|firefox|mozilla|brave|opera|vivaldi|browser", f"{app.name} {app.exe}", re.I))
+
+
 def chosen_browser(ctx: Context, cmd: Command) -> tuple[App, str]:
     """(browser yang dipakai, catatan). Yang disebut user didahulukan."""
     asked = cmd.using and ctx.apps.get(cmd.using.id)

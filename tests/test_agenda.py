@@ -270,3 +270,36 @@ def test_what_the_owner_wants_first_goes_first(ctx):
     ctx.memory.add_task("essay inggris", "", datetime(2027, 1, 1, 17, 0))
     _, (_, asked) = talk(ctx, "jadwalin semua tugasku", "essaynya duluan aja")
     assert sessions(asked)[0][2] == "essay inggris" and "essay inggris kudahulukan" in asked["message"].lower()
+
+
+def test_the_length_of_one_task_is_not_a_daily_limit(week):
+    week.wish = lambda *a: {"syarat": [], "maks_jam_sehari": 5, "tugas": []}
+    _, (_, limited, longer) = talk(week, "jadwalin semua tugasku", "maksimal 2 jam sehari", "laporan jarkom paling 5 jam")
+    assert "aling lama 2 jam sehari" in limited["message"]
+    assert "aling lama 2 jam sehari" in longer["message"] and "Laporan praktikum jarkom kuhitung 5 jam" in longer["message"]
+
+
+def test_a_daily_limit_and_a_task_length_in_one_message(week):
+    _, (_, both) = talk(week, "jadwalin semua tugasku", "laporan jarkom cukup 1 jam, maksimal 3 jam sehari")
+    assert "aling lama 3 jam sehari" in both["message"] and "kuhitung 1 jam" in both["message"]
+
+
+@pytest.mark.parametrize("saved", [False, True])
+def test_why_a_task_is_on_that_day_comes_from_the_schedule(week, saved):
+    messages = ["jadwalin semua tugasku, malam ini libur, sabtu aku pergi"] + ["oke"] * saved
+    e, replies = talk(week, *messages)
+    day = next(d for d, _, title in sessions(replies[0]) if "Laporan" in title).split(",")[0]
+    told = e.command(f"kenapa laporan ditaruh hari {day.split('(')[-1].lower()}?")
+    assert "Laporan praktikum jarkom tenggatnya" in told["message"] and "malam ini dan Sabtu kamu minta kosong" in told["message"]
+    assert "terisi Resume jurnal NLP yang tenggatnya lebih dekat" in told["message"]
+
+
+def test_why_on_a_day_without_that_task_is_corrected(week):
+    e, _ = talk(week, "jadwalin semua tugasku, malam ini libur, sabtu aku pergi")
+    assert "tidak kutaruh Sabtu" in e.command("kok laporan jarkom ditaruh sabtu sih?")["message"]
+
+
+def test_what_am_i_doing_tomorrow_shows_the_schedule_only_when_there_is_one(week):
+    e, _ = talk(week, "jadwalin semua tugasku, malam ini libur", "oke")
+    assert e.command("besok aku ngapain aja?")["plan"]
+    assert not e.command("tanggal 20 januari ngapain ya enaknya")["plan"]

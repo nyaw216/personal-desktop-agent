@@ -47,14 +47,18 @@ def _wait_title(words: list[str], seconds: float = 10) -> list[str]:
         time.sleep(0.3)
 
 
+_PAGES = {".html", ".htm", ".svg"}
+"""Berisi skrip bila dibuka di browser."""
+
+
 def _open_file(ctx: Context, path: Path, using: Item | None = None) -> str:
     """Catatan untuk user bila dibuka dengan cara lain. Kode selalu ditampilkan di editor, tidak pernah dijalankan."""
     suffix = path.suffix.lower()
     if suffix not in study.SEEN or not path.is_file():
         raise ActionError(f"Jenis file {suffix or 'itu'} tidak kubuka, karena bisa menjalankan sesuatu. Buka sendiri dari foldernya, ya.")
-    if suffix in (".html", ".htm") and study.spot("Downloads") in path.parents:
-        raise ActionError(f"{path.name} itu halaman web dari Downloads. Bisa saja menyamar jadi halaman login, jadi tidak kubuka. Kalau kamu yakin, buka sendiri dari foldernya.")
     app = ctx.apps.get(using.id) if using else None
+    if suffix in _PAGES and study.spot("Downloads") in path.parents and (not (app and app.exe) or launch.is_browser(app)):
+        raise ActionError(f"{path.name} dari Downloads akan terbuka di browser, dan bisa saja menyamar jadi halaman login, jadi tidak kubuka. Sebut app lain untuk membukanya, atau buka sendiri dari foldernya kalau kamu yakin.")
     note = f" {using.label} tidak bisa kupakai untuk itu, jadi kubuka dengan app bawaannya." if using and not (app and app.exe) else ""
     if not (app and app.exe) and suffix in study.CODE:
         app = launch._editor(ctx)
@@ -223,7 +227,7 @@ def _list_tasks(ctx: Context, cmd: Command) -> Outcome:
     head = head if cmd.when else f"{count}, {len(late)} sudah lewat tenggat." if late else f"{count}, {len(soon)} di antaranya dalam 3 hari ini." if len(soon) < len(rows) and soon else f"{len(soon)} tugas{scope} dalam 3 hari ini." if soon else f"Tidak ada yang mendesak, {len(rows)} tugas{scope} masih jauh."
     quiz = any(re.search(r"\b(kuis|quiz|ujian|uts|uas)\b", t["title"], re.IGNORECASE) for t in soon)
     layout = (("Siapkan layar kuis", Command("jalankan_mode", (Item("mode", "kuis", "kuis"),), source="klik")),) if quiz else ()
-    todo = [t for t in every if datetime.fromisoformat(t["due"]) > now and not planner.is_event(t["title"])]
+    todo = [t for t in every if datetime.fromisoformat(t["due"]) > now and not planner.is_event(t["title"], t["lasts"])]
     arrange = (("Susun jadwalnya", Command("susun_jadwal", source="klik")),) if len(todo) > 1 and not any(b["end"] > now.isoformat() for b in ctx.memory.blocks()) else ()
     return Outcome(head, tuple(f"{t['title']}: {when(datetime.fromisoformat(t['due']), now)}" for t in rows[:12]), (*layout, *arrange))
 
@@ -246,7 +250,7 @@ def add_task(ctx: Context, cmd: Command) -> Outcome:
     if same:
         ctx.memory.move_task(same["id"], cmd.when)
         return Outcome(f"{same['title']} sudah tercatat, jadi tenggatnya kuganti ke {when(cmd.when, ctx.now())}.", proof=same["id"])
-    event = planner.is_event(cmd.text)
+    event = planner.is_event(cmd.text, cmd.lasts)
     task = ctx.memory.add_task(cmd.text.strip(), course.id if course else "", cmd.when, cmd.lasts)
     fit = (("Masukkan ke jadwal", Command("susun_jadwal", source="klik")),) if any(b["end"] > ctx.now().isoformat() for b in ctx.memory.blocks()) else ()
     return Outcome(f"Dicatat: {cmd.text.strip()}, {'mulai' if event else 'tenggat'} {when(cmd.when, ctx.now())}.", proof=task, options=fit)
