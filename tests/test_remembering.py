@@ -599,3 +599,18 @@ def test_a_follow_up_to_a_multi_step_problem_is_marked(sharp, ctx):
     e.open_chat(None)
     e.command("nah skrg baru sjf ne, apik endi dr 2 sing mau")
     assert "Soal yang baru dibahas bertahap" not in _scene(e)
+
+
+@pytest.mark.parametrize("title", ["presentasi Manajemen Proyek (manpro)", "Presentasi manajemen proyek manpro"])
+def test_a_postponed_task_is_never_listed_twice(sharp, ctx, title):
+    ctx.memory.add_task("presentasi Manajemen Proyek", "manpro", datetime(2027, 1, 5, 10, 0))
+    e = sharp(([("tambah_tugas", title, {"waktu": "2027-01-07 10.00"})], ""))
+    e.command("presentasine diundur dadi kamis tgl 7, jam e podo")
+    assert [(t["title"], t["due"][:16]) for t in ctx.memory.tasks()] == [("presentasi Manajemen Proyek", "2027-01-07T10:00")]
+
+
+def test_another_task_of_the_same_course_stays_its_own(sharp, ctx):
+    ctx.memory.add_task("presentasi Manajemen Proyek", "manpro", datetime(2027, 1, 5, 10, 0))
+    e = sharp(([("tambah_tugas", "laporan Manajemen Proyek", {"waktu": "2027-01-07 10.00"})], ""))
+    e.command("eh ada laporan manpro juga, kamis tgl 7 jam 10")
+    assert len(ctx.memory.tasks()) == 2

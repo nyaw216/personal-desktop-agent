@@ -794,7 +794,7 @@ class Engine(Learning, Scheduling, Reminding):
     def _tidied(self, given: Iterable[Guess], text: str) -> list[Guess]:
         """Ralat dan simpanan ganda. Mengganti isi tugas bukan menyelesaikannya, dan ingatan yang diralat tidak boleh tinggal berdampingan dengan yang baru."""
         same = lambda a, b: (set(study.words(a)), study._numbers(a)) == (set(study.words(b)), study._numbers(b))  # noqa: E731
-        given = list(given)
+        given = [replace(s, target=self._own_title(s.target, text)) if s.action in ("tambah_tugas", "tandai_selesai", "ingatkan") else s for s in given]
         added = [s.target for s in given if s.action == "tambah_tugas"]
         saved = {w for s in given if s.action in ("tambah_tugas", "ingat") for w in study.words(s.target)}
         opens = {n for s in given if s.action == "buka_app" for n in _split(s.target)}
@@ -818,6 +818,15 @@ class Engine(Learning, Scheduling, Reminding):
                 step = replace(step, using=f"#{old}")
             result.append(step)
         return result
+
+    def _own_title(self, name: str, text: str) -> str:
+        """Judul tugas yang sudah tercatat. Otak sering ikut menyalin mata kuliahnya, "Presentasi (manpro)", sehingga ralatnya menjadi tugas kedua."""
+        words = lambda title: set(study.words(title))  # noqa: E731
+        tasks, wanted = self.ctx.memory.tasks(), words(name)
+        if exact := next((t["title"] for t in tasks if t["course"] and name.strip().lower() == f"{t['title']} ({t['course']})".lower()), None):
+            return exact
+        near = [t["title"] for t in tasks if (have := words(t["title"])) and wanted - words(t["course"] or "") == have - words(t["course"] or "") and have & wanted and study._numbers(name) == study._numbers(t["title"])]
+        return near[0] if len(near) == 1 and _AMENDS.search(text) else name
 
     def _topic(self, text: str) -> str:
         """Pesan ini dan beberapa ucapan sebelumnya, untuk menebak "filenya" yang mana."""
