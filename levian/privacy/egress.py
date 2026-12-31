@@ -6,7 +6,7 @@ import hashlib
 import http.client
 import json
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -43,6 +43,26 @@ def loopback(port: int, path: str, payload: dict[str, Any] | None, timeout: floa
         connection.request("GET" if payload is None else "POST", path, None if payload is None else json.dumps(payload), headers)
         reply = connection.getresponse()
         return reply.status, json.loads(reply.read() or b"null")
+    finally:
+        connection.close()
+
+
+def loopback_stream(port: int, path: str, payload: dict[str, Any], timeout: float, key: str) -> Iterator[str]:
+    """Seperti `loopback`, tetapi jawabannya mengalir sepotong demi sepotong (Server-Sent Events)."""
+    if not re.fullmatch(r"/[\w/-]*", path):
+        raise ValueError("path tidak sah")
+    connection = http.client.HTTPConnection("127.0.0.1", int(port), timeout=timeout)
+    try:
+        connection.request("POST", path, json.dumps({**payload, "stream": True}), {"Content-Type": "application/json", "Authorization": f"Bearer {key}"})
+        reply = connection.getresponse()
+        if reply.status != 200:
+            raise Refused(reply.status)
+        for line in reply:
+            data = line.decode("utf-8").removeprefix("data: ").strip()
+            if data == "[DONE]":
+                return
+            if data and (choices := json.loads(data).get("choices")):
+                yield choices[0].get("delta", {}).get("content") or ""
     finally:
         connection.close()
 

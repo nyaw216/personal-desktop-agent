@@ -1,0 +1,43 @@
+"""Basa-basi yang tidak butuh otak: sapaan, terima kasih, bantuan, dan memanggil namanya."""
+
+from __future__ import annotations
+
+import re
+from datetime import datetime
+
+_HI = r"hai+|halo+|hallo|hello|hei|hey|hi|oi|yo|eh|oke?|(?:selamat )?(?:pagi|siang|sore|malam)"
+_NAME = re.compile(rf"^(?:(?:{_HI})[\s,]+)?(?:levian|lev)\b[\s,:!.?]*", re.I)
+_NAME_LAST = re.compile(r"(,?)\s*\blevian[\s!.?]*$", re.I)
+_HELLO = re.compile(rf"(?:{_HI})(?:\s+(?:juga|semua|bro))*[\s!.?]*", re.I)
+_ACK = re.compile(r"(?:oke?|okay|sip+|mantap+|nice|good|bagus|keren|siap)(?:\s+(?:deh|lah|banget|bgt|bro|jiwa|juga))*[\s!.]*", re.I)
+_HELP = re.compile(r"(?:(?:kamu|lu|lo|elu|levian)\s+)?(?:tuh\s+|itu\s+)?(?:bisa|bs)\s+(?:ngapain|apa)(?:\s+(?:aja|saja|sih|emang))*[\s!.?]*|help|bantuan|cara (?:pakai|pake)(?:nya)?(?:\s+gimana)?[\s!.?]*|(?:gimana )cara (?:pakai|pake)(?:nya)?[\s!.?]*", re.I)
+_CLOSE_CARD = re.compile(r"(?:tolong\s+)?(?:tutup|matiin|hilangkan|ilangin)\s+(?:kartu|pengingat|notif(?:ikasi)?)(?:nya)?(?:\s+(?:itu|dong|ya))*[\s!.]*", re.I)
+_THANKS = re.compile(r"(?:(?:oke?|sip|wah|mantap)[\s,]+)?(?:makasih|makasi|terima ?kasih|thanks|thank you|thx|tq|suwun|nuhun)(?:\s+(?:ya+|yak|banyak|banget|bgt|bro))*[\s!.?]*", re.I)
+ABILITIES = (
+    "Beberapa hal sekaligus: \"tutup yang lain, sisain chrome, terus buka folder skripsi di vscode\"",
+    "App dan jendela: \"buka spotify sama discord\", \"app apa aja yang jalan?\", \"kecilin semua\"",
+    "Main dan mode: \"mau main wilds\", \"mode ngoding\", \"seperti kemarin\"",
+    "Kuliah: \"lanjut tugas manpro\", \"ada tugas mepet?\", \"tubes dikumpul Jumat jam 23.59\"",
+    "File dan folder: \"cari file laporan\", \"buka ppt kelompok kemarin\", \"rapikan downloads\"",
+    "Laptop: \"kok ngelag?\", \"sisa disk berapa\", \"volume 30\", \"kunci layar\"",
+    "Tanya-tanya: \"WBS itu apa?\", \"kenapa tadi gagal?\"",
+    "Diajari: \"kalau aku mau nonton, buka chrome sama netflix.com\"",
+)
+
+
+def called(text: str) -> tuple[str, str]:
+    """(perintah tanpa panggilan nama, jenis basa-basi). "Levian, buka spotify" sama dengan "buka spotify"."""
+    rest = _NAME.sub("", text, count=1)
+    last = _NAME_LAST.search(rest)
+    bare = rest[:last.start()] if last else rest
+    for kind, pattern in (("oke", _ACK), ("sapaan", _HELLO), ("bantuan", _HELP), ("tutup kartu", _CLOSE_CARD), ("terima kasih", _THANKS)):
+        if pattern.fullmatch(bare):
+            return bare, kind
+    if not bare:
+        return bare, "sapaan"
+    return (bare if last and last[1] else rest), ""
+
+
+def greeting(now: datetime, name: str) -> str:
+    part = "Pagi" if 4 <= now.hour < 11 else "Siang" if 11 <= now.hour < 15 else "Sore" if 15 <= now.hour < 18 else "Malam"
+    return f"{part}, {name}." if name else f"Selamat {part.lower()}."

@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import re
 import winreg
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from levian.contracts import Entry
@@ -17,9 +17,19 @@ _NICK = {
     "google chrome": ("chrome", "crome", "browser"), "microsoft edge": ("edge",), "visual studio code": ("vscode", "vs code", "code"),
     "antigravity ide": ("antigravity ide",), "antigravity": ("anti gravity",), "discord": ("dc", "disc"), "spotify": ("spoti", "musik", "lagu"),
     "whatsapp": ("wa",), "powerpoint": ("ppt",), "zoom workplace": ("zoom",), "docker desktop": ("docker",), "calculator": ("kalkulator",),
-    "file explorer": ("explorer",), "diskpulse": ("disk pulse",), "framecraft": ("frame craft",), "microsoft teams": ("teams",),
+    "file explorer": ("explorer", "windows explorer", "jendela folder"), "diskpulse": ("disk pulse",), "framecraft": ("frame craft",), "microsoft teams": ("teams",),
     "obs studio": ("obs",), "vlc media player": ("vlc",),
 }
+
+EXPLORER = "Microsoft.Windows.Explorer"
+_SETTINGS = {
+    "quiethours": ("Setelan Jangan Ganggu", ("mode jangan ganggu", "do not disturb", "dnd", "focus assist")), "notifications": ("Setelan Notifikasi", ("pengaturan notifikasi",)),
+    "network-wifi": ("Setelan Wi-Fi", ("pengaturan wifi", "setting wifi")), "bluetooth": ("Setelan Bluetooth", ("pengaturan bluetooth", "setting bluetooth")),
+    "display": ("Setelan Layar", ("kecerahan layar", "brightness", "resolusi layar")), "sound": ("Setelan Suara", ("pengaturan suara", "setting audio")),
+    "powersleep": ("Setelan Daya", ("pengaturan baterai", "setting baterai")), "appsfeatures": ("Daftar App Terpasang", ("uninstall app", "copot app")),
+    "windowsupdate": ("Windows Update", ("update windows",)),
+}
+"""Halaman Setelan Windows. Levian tidak mengubah isinya, hanya membukakan halamannya."""
 
 
 @dataclass(frozen=True)
@@ -29,9 +39,13 @@ class App:
     name: str
     exe: str = ""
     folder: str = ""
+    others: frozenset[str] = frozenset()
+    """Exe milik app lain di folder yang sama: Word dan Excel tinggal serumah, tetapi "tutup Word" tidak boleh menutup Excel."""
 
     def owns(self, exe: str) -> bool:
-        """`exe` sudah huruf kecil. App dengan folder sendiri memiliki semua proses di dalamnya."""
+        """`exe` sudah huruf kecil. App dengan folder sendiri memiliki semua proses di dalamnya, kecuali yang jelas milik app lain."""
+        if exe in self.others:
+            return False
         if self.folder and not self.folder.startswith(_SHARED):
             return exe.startswith(self.folder + os.sep)
         return bool(self.exe) and exe == self.exe
@@ -54,14 +68,25 @@ def installed() -> dict[str, App]:
             if not package and os.path.basename(folder).lower() in ("bin", "application"):
                 folder = folder if len(Path(folder).parts) < 5 else os.path.dirname(folder)
             found[key] = App(key, name, os.path.normcase(target), os.path.normcase(folder).rstrip("\\"))
-        return found
+        return apart(found | windows_pages())
     finally:
         pythoncom.CoUninitialize()
 
 
+def windows_pages() -> dict[str, App]:
+    pages = {f"ms-settings:{page}": App(f"ms-settings:{page}", name) for page, (name, _) in _SETTINGS.items()}
+    return {EXPLORER: App(EXPLORER, "File Explorer", r"c:\windows\explorer.exe"), **pages}
+
+
+def apart(apps: dict[str, App]) -> dict[str, App]:
+    exes = {a.exe for a in apps.values() if a.exe}
+    return {k: replace(a, others=frozenset(e for e in exes if e != a.exe and e.startswith(a.folder + os.sep))) if a.folder and a.exe else a for k, a in apps.items()}
+
+
 def entries(apps: dict[str, App], extra: dict[str, list[str]]) -> list[Entry]:
     personal = {k.lower(): tuple(v) for k, v in extra.items() if isinstance(v, list)}
-    return [Entry(a.id, a.name, (*_NICK.get(a.name.lower(), ()), *personal.get(a.name.lower(), ()))) for a in apps.values()]
+    pages = {name.lower(): nick for name, nick in _SETTINGS.values()}
+    return [Entry(a.id, a.name, (*_NICK.get(a.name.lower(), ()), *pages.get(a.name.lower(), ()), *personal.get(a.name.lower(), ()))) for a in apps.values()]
 
 
 def games() -> dict[str, App]:

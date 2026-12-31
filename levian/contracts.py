@@ -11,7 +11,7 @@ from datetime import datetime
 from typing import Literal
 
 Permission = Literal["hijau", "kuning"]
-Kind = Literal["app", "game", "matkul", "proyek", "mode", "situs"]
+Kind = Literal["app", "game", "matkul", "proyek", "mode", "situs", "folder"]
 
 
 @dataclass(frozen=True)
@@ -38,12 +38,19 @@ ACTIONS: dict[str, ActionSpec] = {
     "cek_tugas": ActionSpec("Menyebutkan tugas, kuis, atau tenggat yang sudah dicatat. Target: mata kuliah bila disebut.", ("matkul",), "opsional", "opsional"),
     "tambah_tugas": ActionSpec("Mencatat tugas atau kuis baru yang punya tenggat. Target: nama tugasnya. Waktu: tenggatnya.", time="wajib"),
     "tandai_selesai": ActionSpec("Menandai satu tugas sudah selesai atau dikumpulkan. Target: nama tugasnya."),
-    "cek_laptop": ActionSpec("Memeriksa kenapa laptop atau game lemot, panas, atau berat, termasuk suhu, RAM, dan sisa disk.", target="tidak"),
+    "cek_laptop": ActionSpec("Memeriksa kenapa laptop atau game lemot, panas, atau berat, termasuk suhu, RAM, dan sisa disk. Diukur langsung saat itu juga.", target="tidak"),
     "ingatkan": ActionSpec("Memasang pengingat pada waktu tertentu. Target: hal yang diingatkan. Waktu: kapan.", time="wajib"),
     "catat": ActionSpec("Menyimpan catatan atau ide tanpa tenggat. Target: isi catatannya."),
     "cari_file": ActionSpec("Mencari letak file atau materi, belum tahu file yang mana. Target: kata kuncinya."),
     "status_git": ActionSpec("Memeriksa pekerjaan yang belum disimpan, di-commit, atau di-push sebelum laptop dimatikan.", target="tidak"),
     "rapikan_downloads": ActionSpec("Mengusulkan folder untuk file baru di Downloads.", target="tidak"),
+    "buka_folder": ActionSpec("Membuka folder atau direktori lalu menyebutkan isinya, boleh di app tertentu. Target: nama foldernya."),
+    "cek_app": ActionSpec("Menyebutkan app apa saja yang sedang jalan, termasuk yang di latar, beserta RAM tiap app.", target="tidak"),
+    "kecilkan": ActionSpec("Mengecilkan (minimize) jendela app. Target: nama app, atau semua.", ("app",), "opsional"),
+    "atur_suara": ActionSpec("Volume dan pemutar musik. Target: naik, turun, senyap, bunyikan, angka 0-100, jeda, lanjut, berikutnya, atau sebelumnya."),
+    "cari_web": ActionSpec("Mencari sesuatu di internet lewat browser. Target: yang dicari."),
+    "putar_lagu": ActionSpec("Mencarikan lagu, artis, atau playlist tertentu di Spotify. Target: yang dicari."),
+    "kunci_layar": ActionSpec("Mengunci layar laptop.", target="tidak"),
     "serahkan_ke_claude": ActionSpec("Tugas berat: membuat, menulis ulang, memperbaiki kode, atau riset. Target: permintaan utuhnya.", permission="kuning"),
 }
 
@@ -72,6 +79,20 @@ class Guess:
     time: str = ""
     confidence: float = 1.0
     source: Literal["lokal", "otak", "haiku", "gemini", "klik"] = "lokal"
+    exclude: str = ""
+    """Yang disisakan: "tutup semua kecuali chrome"."""
+    where: str = ""
+    """Folder induk."""
+    using: str = ""
+    """App pembuka folder."""
+
+
+@dataclass(frozen=True)
+class Plan:
+    """Pemahaman otak atas satu pesan. Masih tebakan: setiap langkah dipastikan `router.steps` sebelum dijalankan."""
+    meaning: str = ""
+    steps: tuple[Guess, ...] = ()
+    say: str = ""
 
 
 @dataclass(frozen=True)
@@ -89,6 +110,8 @@ class Command:
     text: str = ""
     when: datetime | None = None
     source: str = "lokal"
+    where: str = ""
+    using: Item | None = None
 
 
 @dataclass(frozen=True)

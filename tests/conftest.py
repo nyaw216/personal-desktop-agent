@@ -1,6 +1,6 @@
 import pytest
 
-from levian.actions import launch, work
+from levian.actions import desktop, launch, work
 from levian.config import Settings
 from levian.contracts import Entry
 from levian.memory.db import Memory
@@ -17,9 +17,16 @@ def nothing_real(monkeypatch, tmp_path):
     monkeypatch.setattr(launch, "_WAIT", 0.0)
     monkeypatch.setattr(launch, "alive", lambda apps: {})
     monkeypatch.setattr(work.win, "windows", lambda: [])
+    monkeypatch.setattr(work.win, "processes", lambda: {})
+    monkeypatch.setattr(work.win, "ask_to_end", lambda pids: started.append(("keluar", *pids)))
+    monkeypatch.setattr(desktop.study, "documents", lambda: tmp_path / "home/Documents")
+    monkeypatch.setattr(desktop.volume, "read", lambda: (50, False))
+    monkeypatch.setattr(desktop.volume, "write", lambda level, muted: started.append(("suara", level, muted)))
+    monkeypatch.setattr(desktop, "lock", lambda ctx, cmd: pytest.fail("layar sungguhan dikunci"))
     monkeypatch.setattr(work.Path, "home", classmethod(lambda cls: tmp_path / "home"))
     monkeypatch.setattr(work.subprocess, "Popen", lambda *a, **k: pytest.fail("proses sungguhan dijalankan"))
     (tmp_path / "home/Downloads").mkdir(parents=True)
+    (tmp_path / "home/Documents").mkdir()
     return started
 
 

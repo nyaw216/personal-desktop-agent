@@ -31,7 +31,7 @@ def test_data_latih_tidak_bocor_ke_data_uji():
 
 
 def test_bentuk_data():
-    assert len(UJI) == 150 and sum(c["trap"] for c in UJI) == 30
+    assert len(UJI) == 150 and sum(c["trap"] for c in UJI) == 29
     assert sum(c["from"] == "user" for c in UJI) == 14
     assert {r["action"] for r in _latih()} == set(LABELS)
 

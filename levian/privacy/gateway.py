@@ -6,14 +6,14 @@ import json
 import sqlite3
 from collections.abc import Callable, Sequence
 from contextlib import closing
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
 from typing import Any
 
 from levian.brain import prompt
-from levian.contracts import Catalog
+from levian.contracts import Catalog, Plan
 from levian.privacy import egress, red
 from levian.privacy.providers import ALL, MAX_TOKENS, Provider
 from levian.privacy.redact import Mask
@@ -40,6 +40,11 @@ class Unavailable(Exception):
     """Sudah dicoba, tetapi AI luar tidak menjawab dengan benar."""
 
 
+def _shown(plan: Plan, mask: Mask) -> Plan:
+    show = mask.show
+    return Plan(show(plan.meaning), tuple(replace(s, target=show(s.target), exclude=show(s.exclude), where=show(s.where), using=show(s.using), time=show(s.time)) for s in plan.steps), show(plan.say))
+
+
 class Gateway:
     def __init__(self, db: Path, private: Callable[[], bool], limit_usd: Callable[[], float], key: Callable[[str], str | None], chosen: Callable[[], str] = lambda: "haiku") -> None:
         self._path, self._private, self._limit, self._key, self._chosen = db, private, limit_usd, key, chosen
@@ -56,15 +61,14 @@ class Gateway:
     def provider(self) -> Provider:
         return ALL[self._chosen()]
 
-    def understand(self, text: str, catalog: Catalog) -> dict[str, str]:
-        """Minta AI luar memilih aksi. Kalimat disamarkan di sini, jawabannya dikembalikan ke nama asli di sini juga."""
+    def plan(self, text: str, catalog: Catalog) -> Plan:
+        """Minta AI luar menyusun rencana. Hanya kalimat ini yang dikirim, sudah disamarkan: keadaan laptop dan obrolan sebelumnya tidak ikut."""
         if kinds := red.find(text):
             raise Blocked(f"Kalimatmu memuat {', '.join(kinds)}, jadi tidak kukirim ke luar.")
         mask = Mask(catalog)
-        reply = self.send("memahami perintah", [Piece(Label.KUNING, mask.hide(text))], system=prompt.system(), schema=prompt.SCHEMA)
+        reply = self.send("memahami perintah", [Piece(Label.KUNING, prompt.message(mask.hide(text)))], system=prompt.system(), schema=prompt.SCHEMA)
         try:
-            answer = json.loads(reply)
-            return {k: mask.show(str(answer[k])) for k in ("aksi", "target", "waktu")}
+            return _shown(prompt.read(json.loads(reply), self.provider.id), mask)
         except (ValueError, KeyError, TypeError):
             raise Unavailable(f"Jawaban {self.provider.label} tidak sesuai bentuknya.") from None
 

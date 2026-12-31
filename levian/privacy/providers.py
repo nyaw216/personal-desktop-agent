@@ -6,7 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-MAX_TOKENS = 200
+MAX_TOKENS = 600
 
 
 @dataclass(frozen=True)

@@ -6,7 +6,9 @@ from levian.actions import launch, work
 from levian.actions.base import register
 from levian.brain.local import LocalUnavailable
 from levian.contracts import ACTIONS, Command, Entry, Guess, Item
-from levian.engine import Engine, called
+from levian.brain import prompt
+from levian.engine import Engine
+from levian.social import called
 from levian.privacy.gateway import Unavailable
 from levian.privacy.providers import ALL as PROVIDERS
 from levian.sources.win import Window
@@ -21,16 +23,16 @@ class FixedRouter:
 class Brain:
     provider = PROVIDERS["haiku"]
 
-    def __init__(self, answer=None): self.answer, self.calls = answer, 0
-    def understand(self, text, *_):
+    def __init__(self, answer=None, source="otak"): self.answer, self.source, self.calls = answer, source, 0
+    def plan(self, text, *_):
         self.calls += 1
         if self.answer is None:
             raise LocalUnavailable("mati")
-        return self.answer
+        return prompt.read(self.answer if "langkah" in self.answer else {"maksud": "uji", "langkah": [self.answer], "jawab": ""}, self.source)
 
 
 def engine(ctx, guess, local=None, haiku=None):
-    return Engine(ctx, FixedRouter(guess), Brain(local), Brain(haiku))
+    return Engine(ctx, FixedRouter(guess), Brain(local), Brain(haiku, "haiku"))
 
 
 SURE, UNSURE = 0.95, 0.1
@@ -87,7 +89,7 @@ def test_unsure_router_asks_local_brain_and_private_mode_never_asks_haiku(ctx):
 
 def test_haiku_out_of_credit_falls_back_to_local(ctx):
     class Empty(Brain):
-        def understand(self, *_):
+        def plan(self, *_):
             self.calls += 1
             raise Unavailable("Saldo Haiku habis.")
     e = engine(ctx, Guess("tanya", confidence=UNSURE), local={"aksi": "cek_tugas", "target": "", "waktu": ""})
@@ -100,7 +102,7 @@ def test_haiku_out_of_credit_falls_back_to_local(ctx):
 @pytest.mark.parametrize("answer", [{"aksi": "hapus_semua", "target": "C:\\", "waktu": ""}, {"aksi": "tidak_bisa", "target": "", "waktu": ""}, {"aksi": "tanya", "target": "", "waktu": ""}])
 def test_invented_or_refused_actions_run_nothing(ctx, nothing_real, answer):
     reply = engine(ctx, Guess("tanya", confidence=UNSURE), local=answer).command("hapus semua file")
-    assert reply["status"] in ("ditolak", "pilih") and nothing_real == []
+    assert reply["status"] in ("ditolak", "pilih", "ngobrol") and nothing_real == []
 
 
 def test_hostile_model_target_never_becomes_a_command(ctx, nothing_real):

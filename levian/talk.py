@@ -1,0 +1,118 @@
+"""Ingatan satu obrolan: apa yang sudah diucapkan, apa yang tadi dibuka, dan pertanyaan mana yang masih menunggu jawaban."""
+
+from __future__ import annotations
+
+import re
+import time
+from collections.abc import Callable, Iterable
+from datetime import datetime, timedelta
+from typing import Any
+
+from levian.contracts import Item
+from levian.memory.db import Memory
+from levian.router.steps import Scene, names
+
+_QUIET_HOURS = 3
+_FRESH_SECONDS = 600
+"""Setelah jam segini tidak ada kabar, pesan berikutnya memulai obrolan baru."""
+_KEEP = ("id", "status", "steps", "details", "how", "source", "ms", "opened")
+YES = re.compile(r"(?:ya+|iya+|iyo+|y|yes|yoi|yup|yep|oke?|okay|sip+|gas+|gaskeun|boleh|lanjut(?:in|kan)?|setuju|betul|bener|silakan|jalanin|kerjakan|kerjain|do it|sure)(?:[\s,]+(?:ya|dong|deh|aja|lah|ingat|lanjut(?:in|kan)?|gas|boleh|betul|bener|sekarang|semua(?:nya)?|tutup))*[\s.!]*", re.I)
+NO = re.compile(r"(?:g|ga+|gak|ngga+k?|engga+k?|nggak|tidak|jangan|batal(?:in|kan)?|no|nope|cancel)(?:[\s,]+(?:jadi|usah|dulu|deh|dong|ah|aja))*[\s.!]*", re.I)
+_ORDER = {w: n for n, group in enumerate((("pertama", "satu", "atas"), ("kedua", "dua"), ("ketiga", "tiga"))) for w in group}
+
+
+class Talk:
+    def __init__(self, memory: Memory, now: Callable[[], datetime]) -> None:
+        self._memory, self._now = memory, now
+        self.chat: int | None = None
+        self.recent: tuple[Item, ...] = ()
+        self.waiting: dict[str, Any] | None = None
+        """Balasan terakhir yang masih punya tombol. Boleh dijawab dengan mengetik."""
+        self._deadline = self._opened_at = 0.0
+        latest = next(iter(memory.chats(1)), None)
+        if latest and datetime.fromisoformat(latest["at"]) > now() - timedelta(hours=_QUIET_HOURS):
+            self.open(latest["id"])
+
+    def open(self, chat: int | None) -> None:
+        self.chat, self.waiting, self.recent = chat, None, ()
+        for row in self._memory.messages(chat) if chat else ():
+            if "opened" in row["data"]:
+                self.recent = tuple(Item(*i) for i in row["data"]["opened"])
+
+    def hear(self, text: str, role: str = "user") -> None:
+        """Mencatat ucapan user, dan memulai obrolan baru bila yang lama sudah lama ditinggal atau sudah dihapus."""
+        rows = self._memory.messages(self.chat, 1) if self.chat else []
+        if not rows or datetime.fromisoformat(rows[0]["at"]) < self._now() - timedelta(hours=_QUIET_HOURS):
+            self.open(None)
+            self.chat = self._memory.new_chat(text)
+        self._memory.say(self.chat or 0, role, text)
+
+    def remember(self, opened: list[Item], closed: set[str]) -> None:
+        """Arti "yang tadi": yang baru saja dibuka, ditambah yang dibuka beberapa menit sebelumnya, dikurangi yang sudah ditutup."""
+        if opened:
+            before = self.recent if time.monotonic() - self._opened_at < _FRESH_SECONDS else ()
+            self.recent, self._opened_at = tuple(dict.fromkeys((*before, *opened))), time.monotonic()
+        self.recent = tuple(i for i in self.recent if i.id not in closed)
+
+    def answer(self, reply: dict[str, Any], life: float) -> dict[str, Any]:
+        if self.chat:
+            self._memory.say(self.chat, "levian", reply["message"], {k: reply[k] for k in _KEEP if reply.get(k)} | {"opened": [(i.kind, i.id, i.label) for i in self.recent]})
+        self.waiting = reply if reply["confirm"] or reply["options"] else None
+        self._deadline = time.monotonic() + life
+        return {**reply, "chat": self.chat}
+
+    def asking(self) -> dict[str, Any] | None:
+        """Pertanyaan yang tombolnya masih berlaku."""
+        return self.waiting if time.monotonic() < self._deadline else None
+
+    def reply_to_question(self, text: str, known: Iterable[str] = ()) -> str | None:
+        """Token tombol yang dimaksud ketikan user, "" bila ia membatalkan, None bila ini pesan baru.
+
+        `known`: nama resmi yang disebut lewat julukan ("yang imk"), kosong bila pesannya sebuah perintah."""
+        asked = self.asking()
+        if not asked:
+            return None
+        options = asked["options"]
+        only = asked["confirm"] or (options[0] if len(options) == 1 else None)
+        if NO.fullmatch(text):
+            return ""
+        if only and YES.fullmatch(text):
+            return only["token"]
+        if not options:
+            return None
+        words = re.findall(r"\w+", text.lower())
+        said = [w for w in words if w not in {"yang", "yg", "nomor", "no", "aja", "deh", "dong", "itu", "ke", "saja", "pilih", "si", "nya"}]
+        if len(said) == 1:
+            place = int(said[0]) - 1 if said[0].isdigit() else _ORDER.get(said[0], -1) if not said[0] == "terakhir" else len(options) - 1
+            if 0 <= place < len(options):
+                return options[place]["token"]
+        named = [o for o in options if any(k.lower() in o["label"].lower() for k in known)]
+        if len(named) == 1 and len(options) > 1:
+            return named[0]["token"]
+        hits = [o for o in options if said and all(w in o["label"].lower() for w in said)]
+        return hits[0]["token"] if len(hits) == 1 and len(options) > 1 else None
+
+    def scene(self, visible: tuple[Item, ...], hidden: tuple[Item, ...]) -> Scene:
+        rows = self._memory.messages(self.chat, 9) if self.chat else []
+        return Scene(visible, hidden, self.recent, " \n".join(r["text"] for r in rows[:-1]))
+
+    def script(self, scene: Scene) -> str:
+        """Keadaan dan obrolan untuk otak lokal. Tidak pernah dipakai untuk AI luar."""
+        now = self._now()
+        lines = [f"[Keadaan]\nSekarang: {now:%Y-%m-%d %H.%M}", f"App terbuka: {', '.join(i.label for i in scene.visible) or 'tidak ada'}"]
+        if scene.hidden:
+            lines.append(f"Di latar: {', '.join(i.label for i in scene.hidden[:12])}")
+        if scene.playing:
+            lines.append(f"Sedang diputar di Spotify: {scene.playing}")
+        if scene.recent:
+            lines.append(f"Tadi Levian membuka: {', '.join(i.label for i in scene.recent)}")
+        rows = (self._memory.messages(self.chat, 9) if self.chat else [])[:-1]
+        if rows:
+            lines.append("[Obrolan]")
+            for row in rows:
+                notes = [f"{s['label']} {'gagal: ' + s['note'] if s['state'] == 'gagal' else s['state']}" for s in row["data"].get("steps", []) if s["state"] in ("gagal", "selesai")]
+                shown = "; ".join((*row["data"].get("details", [])[:5], *notes))
+                lines.append(f"{'Levian' if row['role'] == 'levian' else 'User'}: {row['text'][:260]}" + (f" ({shown[:300]})" if shown else ""))
+        if self.waiting:
+            lines.append(f"(Levian masih menunggu jawaban: {', '.join(o['label'] for o in self.waiting['options']) or names([Item('app', '', s['label']) for s in self.waiting['steps']]) or self.waiting['message'][:120]})")
+        return "\n".join(lines) + "\n"

@@ -1,3 +1,4 @@
+import json
 import socket
 
 import pytest
@@ -30,6 +31,14 @@ def app(tmp_path, monkeypatch, key_store):
     rt = Runtime(tmp_path / "data")
     yield rt, TestClient(create_app("rahasia-sesi", 5000, rt), base_url="http://127.0.0.1:5000")
     rt.memory.close()
+
+
+def lines(response):
+    return [json.loads(line) for line in response.text.splitlines()]
+
+
+def said(client, text):
+    return lines(client.post("/api/command", headers=GOOD, json={"text": text}))[-1]["reply"]
 
 
 @pytest.mark.parametrize("headers", [{}, {"x-levian-token": "salah"}, {**GOOD, "host": "jahat.example"}, {**GOOD, "host": "127.0.0.1:9999"}, {**GOOD, "origin": "https://jahat.example"},
@@ -94,8 +103,8 @@ def test_private_mode_runs_every_command_without_any_outside_connection(app, mon
     for text in ("buka spotify", "tutup chrome", "mau main", "main wilds", "lanjut nlp", "buka file tubes", "buka youtube", "ada tugas apa", "tubes dikumpul besok jam 10",
                  "tubes udah selesai", "kok ngelag", "ingetin jam 8 ada kelas", "catat ide baru", "cari pdf evaluasi", "ada yang belum disave ga", "rapihin downloads", "bikinin fungsi login",
                  "bosen nih", "rekap transaksi dari email dong", "entah apa ini maksudnya"):
-        reply = client.post("/api/command", headers=GOOD, json={"text": text}).json()
-        assert reply["status"] in ("selesai", "gagal", "konfirmasi", "pilih", "ditolak") and reply["message"]
+        reply = said(client, text)
+        assert reply["status"] in ("selesai", "gagal", "konfirmasi", "pilih", "ditolak", "ngobrol") and reply["message"]
         assert "salah di sisiku" not in reply["message"], text
     assert tried == [] and rt.gateway.outbox() == []
 
@@ -125,3 +134,36 @@ def test_each_provider_keeps_its_own_key(app, key_store):
     assert client.get("/api/settings", headers=GOOD).json()["cloud"]["has_key"] is False  # yang terpilih masih Haiku
     view = client.put("/api/settings", headers=GOOD, json={"cloud": "gemini"}).json()
     assert view["cloud"]["chosen"] == "gemini" and view["cloud"]["has_key"] and google not in str(view)
+
+
+def test_a_conversation_can_be_read_again_continued_and_deleted(app, tmp_path):
+    rt, client = app
+    told = {**GOOD, "content-type": "application/json"}
+    first = said(client, "halo levian")
+    said(client, "ada tugas apa")
+    rows = client.get(f"/api/chats/{first['chat']}", headers=GOOD).json()["messages"]
+    assert [r["role"] for r in rows] == ["user", "levian"] * 2 and rows[0]["text"] == "halo levian"
+    client.post("/api/chats", headers=GOOD, json={})
+    second = said(client, "makasih kalimatrahasiaku")
+    assert second["chat"] != first["chat"] and len(client.get("/api/chats", headers=GOOD).json()["chats"]) == 2
+    assert client.post(f"/api/chats/{first['chat']}/open", headers=GOOD, json={}).json() == {"current": first["chat"]}
+    assert said(client, "oke")["chat"] == first["chat"]
+    assert client.delete(f"/api/chats/{second['chat']}", headers=told).json()["deleted"] == 1
+    rt.memory._db.execute("DELETE FROM history")  # riwayat perintah dan obrolan disimpan terpisah
+    rt.memory._db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    assert b"kalimatrahasiaku" not in (tmp_path / "data/levian.db").read_bytes()
+    assert client.delete("/api/chats", headers=told).json() == {"deleted": 1, "current": None}
+
+
+def test_the_process_is_told_while_it_happens(app):
+    rt, client = app
+    rt.memory.add_task("laporan", "", __import__("datetime").datetime.now())
+    events = lines(client.post("/api/command", headers=GOOD, json={"text": "ada tugas apa"}))
+    assert events[-1]["type"] == "akhir" and [e["steps"][0]["state"] for e in events if e["type"] == "langkah"][:1] in (["jalan"], [])
+
+
+def test_choosing_accepts_a_list_of_things_to_leave_alone(app):
+    _, client = app
+    assert client.post("/api/choose", headers=GOOD, json={"token": "x", "skip": ["discord"]}).status_code == 200
+    assert client.post("/api/choose", headers=GOOD, json={"token": "x", "skip": "discord"}).status_code == 422
+    assert client.post("/api/choose", headers=GOOD, json={"token": "x", "skip": ["a" * 900]}).status_code == 422

@@ -26,7 +26,7 @@ _NOT_TEACHING = re.compile(r"\b(?:ingat(?:kan|in)|inget(?:in|kan)|diingat(?:kan|
 """Pengingat, larangan, dan keluhan yang kebetulan diawali "kalau"."""
 _CLOSE = {"tutup", "tutupin", "close"}
 _FILE = re.compile(r"\.(?:md|py|zip|pdf|docx?|pptx?|xlsx?|txt|csv|js|ts|html?|sh|rs|java|app|mov|mp[34]|png|jpe?g)$", re.I)
-_URL = re.compile(r"\b(?:https?://)?((?:[a-z0-9-]+\.)+[a-z]{2,})(/[\w./-]*)?(?![\w@])", re.I)
+_URL = re.compile(r"(?<!@)\b(?:https?://)?((?:[a-z0-9-]+\.)+[a-z]{2,})(/[\w./-]*)?(?![\w@])", re.I)
 _EMPTY = frozenset("aku gw gue saya kamu mau mo pengen pgn pingin ingin lagi dong donk ya yak nih ni deh yuk ayo sekarang tolong lakuin ngelakuin bentar dulu ah aja waktunya saatnya bisa ada buat untuk".split())
 _GLUE = PENGISI - {"tutup", "close"} | SAMBUNG | UMUM | frozenset("juga terus trus lalu habis abis itu langsung sekalian plus kamu tolong maka situs web website halaman".split())
 
@@ -47,13 +47,19 @@ def words(phrase: str) -> tuple[str, ...]:
     return tuple(sorted({t for t, _, _ in tokens(phrase)} - _EMPTY - {",", "&", "+"}))
 
 
-def steps_in(text: str, catalog: Catalog) -> tuple[tuple[Item, ...], str]:
-    """(benda yang dibuka, kata yang tidak dikenali)."""
-    found: list[tuple[int, Item]] = []
+def addresses(text: str) -> list[tuple[int, Item]]:
+    """Alamat situs yang ditulis sendiri oleh user, beserta letaknya."""
+    found = []
     for m in _URL.finditer(text):
         address = f"https://{m[1].lower()}{m[2] or ''}"
         if safe_url(address) and not (_FILE.search(m[1]) and not m[2] and "://" not in m[0]):  # "catatan.md" itu file, bukan situs
             found.append((m.start(), Item("situs", address.removeprefix("https://").rstrip("/"), m[1].lower().removeprefix("www."))))
+    return found
+
+
+def steps_in(text: str, catalog: Catalog) -> tuple[tuple[Item, ...], str]:
+    """(benda yang dibuka, kata yang tidak dikenali)."""
+    found = addresses(text)
     text = _URL.sub(lambda m: " " * len(m[0]), text)
     spans = match(text, [(k, e) for k in OPENS for e in catalog.of(k)])
     unclear = [text[s:e] for s, e, same in spans if len(same) > 1]

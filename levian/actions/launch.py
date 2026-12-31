@@ -4,16 +4,17 @@ from __future__ import annotations
 
 import ctypes
 import os
+import re
 import subprocess
 import time
 from ctypes import wintypes
 from dataclasses import replace
 
-from levian.actions.base import ActionError, Context, Outcome, Preview, names, register, with_message
+from levian.actions.base import ActionError, Choice, Context, Outcome, Preview, names, register, with_message
 from levian.config import safe_url
 from levian.contracts import Command, Item
 from levian.sources import laptop, study, win
-from levian.sources.apps import App
+from levian.sources.apps import EXPLORER, App
 
 _WAIT = 12.0
 _PROTECTED = frozenset(n + ".exe" for n in (
@@ -31,9 +32,25 @@ def _spawn(*arguments: str) -> None:
 
 def _open(app: App) -> None:
     try:
-        os.startfile(f"shell:AppsFolder\\{app.id}")  # sekitar 0,4 detik lebih cepat daripada lewat explorer.exe
+        os.startfile(app.id if app.id.startswith("ms-settings:") else f"shell:AppsFolder\\{app.id}")  # sekitar 0,4 detik lebih cepat daripada lewat explorer.exe
     except OSError:
         raise ActionError(f"Windows menolak membuka {app.name}.") from None
+
+
+TITLED = "jendela:"
+"""App palsu untuk satu jendela yang tadi dibuka Levian (file, folder, atau game), dikenali dari judulnya."""
+_BROWSERS = frozenset({"chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe"})
+
+
+def _mine(app: App, window: win.Window, exe: str) -> bool:
+    if app.id.startswith(TITLED):
+        name = os.path.basename(exe)
+        return app.id.removeprefix(TITLED).lower() in window.title.lower() and (window.folder or name not in _PROTECTED and name not in _BROWSERS)
+    return app.id == EXPLORER if window.folder else app.owns(exe)
+
+
+def _item(app: App) -> Item:
+    return Item("jendela", app.id.removeprefix(TITLED), app.name) if app.id.startswith(TITLED) else Item("app", app.id, app.name)
 
 
 def alive(apps: list[App]) -> dict[str, str]:
@@ -44,7 +61,12 @@ def alive(apps: list[App]) -> dict[str, str]:
     framed = [w.title.lower() for w in win.windows() if running.get(w.pid, "").endswith("applicationframehost.exe")]
     state = {}
     for app in apps:
-        if any(app.owns(exe) for exe in shown) or any(app.name.lower() in t for t in framed):
+        if app.id.startswith(TITLED):
+            state |= {app.id: "jendela"} if any(_mine(app, w, running.get(w.pid, "")) for w in win.windows()) else {}
+        elif app.id == EXPLORER or app.id.startswith("ms-settings:"):
+            if any(w.folder for w in win.windows()) if app.id == EXPLORER else any(t in ("settings", "setelan", "pengaturan") for t in framed):
+                state[app.id] = "jendela"
+        elif any(app.owns(exe) for exe in shown) or any(app.name.lower() in t for t in framed):
             state[app.id] = "jendela"
         elif any(app.owns(exe) for exe in running.values()):
             state[app.id] = "latar"
@@ -60,7 +82,7 @@ def _wait_alive(apps: list[App]) -> dict[str, str]:
 
 
 def _chosen(ctx: Context, cmd: Command) -> list[App]:
-    apps = [ctx.apps[i.id] for i in cmd.items if i.kind == "app" and i.id in ctx.apps]
+    apps = [App(TITLED + i.id, i.label) if i.kind == "jendela" else ctx.apps[i.id] for i in cmd.items if i.kind == "jendela" or i.kind == "app" and i.id in ctx.apps]
     if not apps:
         raise ActionError("App itu tidak ada di daftar app laptop ini.")
     return apps
@@ -84,6 +106,8 @@ def check_open(ctx: Context, cmd: Command, outcome: Outcome) -> Outcome | None:
     if fresh:
         already = all(before.get(a.id) == "jendela" for a in apps if a.name in fresh)
         parts.append(f"{names(fresh)} {'sudah terbuka' if already else 'sudah kubuka'}.")
+    if any(a.id.startswith("ms-settings:") and a.id in state for a in apps):
+        parts.append("Tombolnya kamu yang geser, aku hanya bisa membukakan halamannya.")
     if hidden:
         parts.append(f"{names(hidden)} jalan, tapi jendelanya belum terlihat.")
     if missing:
@@ -114,43 +138,112 @@ def check_play(ctx: Context, cmd: Command, outcome: Outcome) -> Outcome | None:
     return None
 
 
+_QUIET = re.compile(r"nvidia|geforce|armou?ry|asus|\bmsi\b|dragon center|lenovo|vantage|razer|logi(?:tech)?\b|realtek|dolby|\bintel|\bamd\b|radeon|security|antivirus|\bvpn\b|forti|cloudflare|tailscale", re.I)
+"""Pengatur perangkat dan jaringan. Jendelanya boleh ditutup, tetapi centangnya mulai kosong."""
+_LOUNGE = re.compile(r"steam|discord|spotify|whatsapp|telegram|zoom|teams|slack|epic games|riot|\bea\b|ubisoft|battle\.net|roblox|minecraft|chrome|edge|firefox|brave|opera|\bobs\b|vlc|word|excel|powerpoint|notion|obsidian|figma|canva|tiktok|instagram|netflix|line\b", re.I)
+"""App sehari-hari yang suka tinggal di latar. Selain ini, app latar ditawarkan tanpa centang: bisa saja VPN atau alat kerja."""
+
+
+def running(ctx: Context) -> tuple[list[App], list[App]]:
+    """(app yang punya jendela, app yang hanya jalan di latar). Satu proses hanya milik satu app."""
+    processes, windows = win.processes(), win.windows()
+    shown = {processes.get(w.pid, "") for w in windows}
+    framed = [w.title.lower() for w in windows if processes.get(w.pid, "").endswith("applicationframehost.exe")]
+    visible: dict[str, App] = {a.id: a for a in ctx.apps.values() if a.folder and any(a.name.lower() in t for t in framed)}
+    if EXPLORER in ctx.apps and any(w.folder for w in windows):
+        visible[EXPLORER] = ctx.apps[EXPLORER]
+    hidden: dict[str, App] = {}
+    for exe in set(processes.values()):
+        if os.path.basename(exe) in _PROTECTED:
+            continue
+        owners = [a for a in ctx.apps.values() if a.owns(exe)]
+        owner = next((a for a in owners if a.exe == exe), None) or max(owners, key=lambda a: len(a.folder), default=None)
+        if owner and os.path.basename(owner.exe) not in _PROTECTED and not owner.name.startswith("Levian"):
+            if exe in shown:
+                visible[owner.id] = owner
+            elif not owner.exe or owner.exe == exe:  # python.exe milik editor bukan berarti "Python Docs" sedang dibuka
+                hidden[owner.id] = owner
+    by_name = lambda a: a.name.lower()  # noqa: E731
+    return sorted(visible.values(), key=by_name), sorted((a for k, a in hidden.items() if k not in visible), key=by_name)
+
+
 def _closable(ctx: Context, apps: list[App]) -> list[win.Window]:
     running = win.processes()
     result = []
     for w in win.windows():
         exe = running.get(w.pid, "")
-        if w.pid in (os.getpid(), os.getppid()) or w.pid <= 4 or os.path.basename(exe) in _PROTECTED:
+        if w.pid in (os.getpid(), os.getppid()) or w.pid <= 4 or not w.folder and os.path.basename(exe) in _PROTECTED:
             continue
-        if any(a.owns(exe) for a in apps):
+        if any(_mine(a, w, exe) for a in apps):
             result.append(w)
     return result
 
 
+def open_now(ctx: Context) -> str:
+    """"Yang terbuka sekarang: ...", supaya user bisa mencocokkan sendiri."""
+    visible, _ = running(ctx)
+    more = f", dan {len(visible) - 6} lagi" if len(visible) > 6 else ""
+    return f"Yang terbuka sekarang: {names([a.name for a in visible]) if not more else ', '.join(a.name for a in visible[:6]) + more}." if visible else ""
+
+
 def preview_close(ctx: Context, cmd: Command) -> Preview:
     apps = _chosen(ctx, cmd)
-    targets = _closable(ctx, apps)
-    if not targets:
-        raise ActionError(f"{names([a.name for a in apps])} tidak punya jendela yang terbuka.")
-    rows = tuple(w.title if len(w.title) < 90 else w.title[:87] + "..." for w in targets[:8])
-    more = (f"dan {len(targets) - 8} jendela lain",) if len(targets) > 8 else ()
-    return Preview("Tutup", rows + more, f"Tutup {names([a.name for a in apps])}? Kalau ada yang belum disimpan, appnya akan bertanya dulu.", cmd)
+    state, counts = alive(apps), {a.id: len(_closable(ctx, [a])) for a in apps}
+    tabs = [a.name for a in apps if a.id.startswith(TITLED) and not counts[a.id] and any(a.id.removeprefix(TITLED).lower() in w.title.lower() for w in win.windows())]
+    apps = [a for a in apps if counts[a.id] or a.id in state]
+    if not apps and tabs:
+        raise ActionError(f"{names(tabs)} terbuka sebagai tab di browser. Kalau jendelanya kututup, tab lain ikut hilang. Klik tab itu lalu tekan Ctrl+W, ya.")
+    if not apps:
+        raise ActionError(f"{names([i.label for i in cmd.items])} memang tidak sedang jalan, jadi tidak ada yang perlu ditutup. {open_now(ctx)}".strip())
+    ready = replace(cmd, items=tuple(_item(a) for a in apps))
+    unsaved = "Kalau ada yang belum disimpan, appnya akan bertanya dulu."
+    if len(apps) == 1:
+        targets = _closable(ctx, apps)
+        rows = tuple(w.title if len(w.title) < 90 else w.title[:87] + "..." for w in targets[:8]) or ("Jalan di latar, tanpa jendela.",)
+        more = (f"dan {len(targets) - 8} jendela lain",) if len(targets) > 8 else ()
+        return Preview("Tutup", rows + more, f"Tutup {apps[0].name}? {unsaved}", ready)
+    choices = tuple(Choice(_item(a).id, a.name, f"{counts[a.id]} jendela" if counts[a.id] else "di latar", not _QUIET.search(a.name) if counts[a.id] else bool(_LOUNGE.search(a.name))) for a in apps)
+    return Preview("Tutup yang dicentang", (), f"Yang mau kututup ini. {unsaved}", ready, choices)
+
+
+def playing(ctx: Context) -> str:
+    """Judul lagu dari jendela Spotify. Judul jendela app lain tidak dibaca: isinya bisa pribadi."""
+    spotify = next((a for a in ctx.apps.values() if a.name == "Spotify"), None)
+    if spotify is None:
+        return ""
+    processes = win.processes()
+    return next((w.title[:80] for w in win.windows() if " - " in w.title and spotify.owns(processes.get(w.pid, ""))), "")
 
 
 def close_apps(ctx: Context, cmd: Command) -> Outcome:
     apps = _chosen(ctx, cmd)
     for w in _closable(ctx, apps):
         win.u32.PostMessageW(w.handle, 0x0010, 0, 0)  # WM_CLOSE, sama dengan menekan X. Tidak pernah dimatikan paksa.
-    return Outcome("", proof=apps, failed=f"{names([a.name for a in apps])} belum tertutup. Mungkin ada yang belum disimpan, cek jendelanya.")
+    return Outcome("", proof=apps)
 
 
 def check_close(ctx: Context, cmd: Command, outcome: Outcome) -> Outcome | None:
-    apps, deadline = outcome.proof, time.monotonic() + 6
-    while _closable(ctx, apps):
-        if time.monotonic() > deadline:
-            return None
+    apps, deadline = outcome.proof, time.monotonic() + (6 if _WAIT else 0)
+    while (waiting := _closable(ctx, apps)) and time.monotonic() < deadline:
         time.sleep(0.2)
-    background = [a.name for a in apps if alive([a])]
-    return with_message(outcome, f"{names([a.name for a in apps])} sudah kututup." + (f" {names(background)} masih jalan di latar." if background else ""))
+    processes = win.processes()
+    asking = {a.id for a in apps if any(_mine(a, w, processes.get(w.pid, "")) for w in waiting)}
+    # Yang jendelanya sudah tertutup tetapi masih tinggal di latar (Steam, Discord, Spotify) diminta keluar juga.
+    leftover = [pid for pid, exe in processes.items() if os.path.basename(exe) not in _PROTECTED and any(a.owns(exe) for a in apps if a.id not in asking)]
+    if leftover:
+        win.ask_to_end(leftover)
+        deadline = time.monotonic() + (4 if _WAIT else 0)
+        while alive([a for a in apps if a.id not in asking]) and time.monotonic() < deadline:
+            time.sleep(0.2)
+    left = alive(apps)
+    closed = [a.name for a in apps if a.id not in left]
+    stuck, background = [a.name for a in apps if a.id in asking], [a.name for a in apps if a.id in left and a.id not in asking]
+    parts = [f"{names(closed + background)} sudah kututup."] if closed or background else []
+    if background:
+        parts.append(f"{names(background)} masih jalan di latar karena appnya menolak keluar. Bisa kamu keluarkan dari ikon di pojok kanan bawah.")
+    if stuck:
+        parts.append(f"{names(stuck)} belum tertutup, kemungkinan sedang menanyakan soal menyimpan. Cek jendelanya, ya.")
+    return with_message(replace(outcome, partial=bool(stuck)), " ".join(parts))
 
 
 def browser(ctx: Context) -> App:
@@ -161,7 +254,7 @@ def browser(ctx: Context) -> App:
 
 
 def site_url(ctx: Context, key: str) -> str:
-    url = ctx.settings["sites"].get(key, "")
+    url = ctx.settings["sites"].get(key, "") or (f"https://{key}" if "." in key else "")  # alamat yang ditulis user
     if not url:
         raise ActionError(f"Alamat {key.upper() if len(key) < 4 else key} belum diisi. Isi sekali di Setelan, bagian Umum.")
     if not safe_url(url):
@@ -281,11 +374,15 @@ def run_mode(ctx: Context, cmd: Command) -> Outcome:
     return Outcome("", tuple(notes), tuple(options), proof=("apps", apps))
 
 
+def editor(ctx: Context) -> App:
+    found = _app_named(ctx, ctx.settings["editor"]) if ctx.settings["editor"] else _app_named(ctx, "Antigravity IDE") or _app_named(ctx, "Visual Studio Code")
+    if found is None or not found.exe:
+        raise ActionError("Editor kode tidak ditemukan di laptop ini. Pasang VS Code atau Antigravity IDE, atau isi nama editormu di config.json.")
+    return found
+
+
 def _open_folder(ctx: Context, project: str) -> None:
-    editor = _app_named(ctx, ctx.settings["editor"]) if ctx.settings["editor"] else _app_named(ctx, "Antigravity IDE") or _app_named(ctx, "Visual Studio Code")
-    if editor is None or not editor.exe:
-        raise ActionError("Editor kode tidak ditemukan.")
-    _spawn(editor.exe, str(ctx.projects[project]))
+    _spawn(editor(ctx).exe, str(ctx.projects[project]))
 
 
 def check_mode(ctx: Context, cmd: Command, outcome: Outcome) -> Outcome | None:
@@ -295,7 +392,7 @@ def check_mode(ctx: Context, cmd: Command, outcome: Outcome) -> Outcome | None:
     if not value:
         return with_message(outcome, f"Mode {cmd.items[0].label} siap.")
     checked = check_open(ctx, cmd, Outcome("", outcome.details, outcome.options, proof=(value, {})))
-    return checked
+    return checked and with_message(checked, f"Mode {cmd.items[0].label}: {checked.message}")  # user tahu kenapa app itu ikut terbuka
 
 
 class _Awake:

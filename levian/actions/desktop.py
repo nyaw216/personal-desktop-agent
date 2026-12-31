@@ -1,0 +1,212 @@
+"""Folder, jendela, suara, pencarian web, dan kunci layar."""
+
+from __future__ import annotations
+
+import ctypes
+import os
+import re
+import time
+from collections import defaultdict
+from dataclasses import replace
+from pathlib import Path
+from urllib.parse import quote, quote_plus
+
+import psutil
+
+from levian.actions import launch
+from levian.actions.base import ActionError, Context, Outcome, contents, empty, names, place, register, with_message
+from levian.contracts import Command, Item, Question
+from levian.privacy import red
+from levian.router.steps import SOUNDS
+from levian.sources import study, volume, win
+
+_EDITORS = re.compile(r"antigravity|visual studio code|cursor|windsurf|vscodium|sublime|webstorm|pycharm|intellij", re.I)
+
+
+def locate(ctx: Context, cmd: Command) -> Command | Question:
+    """Nama folder dari user menjadi folder yang benar-benar ada. Lokasinya selalu dari pemindaian ini, tidak pernah dari teks."""
+    home = Path.home()
+    root, rest = place(ctx, f"{cmd.text} {cmd.where}")
+    if root:
+        inside = study.folders([(root, 4)])
+        elsewhere = [p for p in study.folders([(home / "Desktop", 2), (home / "Downloads", 1)]) if place(ctx, p.name)[0] == root]
+        found = (study.find_folders(rest, "", [*inside, *elsewhere], {}) if rest else []) or [root]
+        return _one(cmd, found)
+    known = [*ctx.projects.values(), *ctx.courses.values(), *study.folders([(home / "Desktop", 2), (home / "Downloads", 1), (_documents(home), 4)])]
+    nicknames = {e.label: list(e.aliases) for e in (*ctx.catalog.matkul, *ctx.catalog.proyek)}
+    found = study.find_folders(cmd.text, cmd.where, list(dict.fromkeys(known)), nicknames)
+    if not found:
+        spot = f" di {cmd.where}" if cmd.where else ""
+        return Question(f"Aku tidak menemukan folder \"{cmd.text[:50]}\"{spot}. Yang kucari: Documents, Desktop, Downloads, dan proyek yang pernah kamu buka. Coba sebut nama foldernya persis.", needs="nama")
+    return _one(cmd, found)
+
+
+def _one(cmd: Command, found: list[Path]) -> Command | Question:
+    ready = [replace(cmd, items=(Item("folder", str(p), p.name),)) for p in found]
+    if len(ready) > 1:
+        return Question(f"Ada {len(ready)} folder yang cocok. Yang mana?", tuple(ready))
+    return ready[0]
+
+
+def _documents(home: Path) -> Path:
+    try:
+        return study.documents()
+    except OSError:
+        return home / "Documents"
+
+
+def _opener(ctx: Context, cmd: Command) -> tuple[launch.App | None, str]:
+    """(app pembuka, catatan). None berarti File Explorer."""
+    if cmd.using is None:
+        return None, ""
+    app = ctx.apps.get(cmd.using.id)
+    if app and app.name == "Antigravity" and (ide := launch._app_named(ctx, "Antigravity IDE")):
+        app = ide  # folder dibuka di editornya; app "Antigravity" adalah pengelola agennya
+    if app and app.exe and _EDITORS.search(app.name):
+        return app, ""
+    return None, f" {cmd.using.label} tidak bisa membuka folder, jadi kupakai File Explorer."
+
+
+def open_folder(ctx: Context, cmd: Command) -> Outcome:
+    if not cmd.items:
+        found = locate(ctx, cmd)
+        if isinstance(found, Question):
+            raise ActionError(found.message)
+        cmd = found
+    path = Path(cmd.items[0].id)
+    if not path.is_dir():
+        raise ActionError(f"Folder {path.name} sudah tidak ada di tempatnya.")
+    app, note = _opener(ctx, cmd)
+    if app:
+        launch._spawn(app.exe, str(path))
+    else:
+        os.startfile(path)
+    where = app.name if app else "File Explorer"
+    root, rest = place(ctx, f"{cmd.text} {cmd.where}")
+    if rest and path == root:
+        note += f" Di dalamnya tidak ada folder \"{rest}\"."
+    bare = empty(path)
+    return Outcome(f"Folder {path.name} sudah kubuka di {where}{', tapi isinya kosong' if bare else ''}.{note}", (f"Lokasi: {path.parent.name} › {path.name}", *(() if bare else (contents(path),))), proof=(path.name, app),
+                   failed=f"{where} sudah kuminta membuka folder {path.name}, tapi jendelanya belum terlihat setelah 10 detik. Mungkin masih memuat, cek sebentar lagi.")
+
+
+def check_folder(ctx: Context, cmd: Command, outcome: Outcome) -> Outcome | None:
+    name, app = outcome.proof
+    deadline = time.monotonic() + (10 if launch._WAIT else 0)
+    while True:
+        processes = win.processes()
+        for w in win.windows():
+            exe = processes.get(w.pid, "")
+            if name.lower() in w.title.lower() and (app.owns(exe) if app else exe.endswith("explorer.exe")):
+                return outcome
+        if time.monotonic() >= deadline:
+            return None
+        time.sleep(0.25)
+
+
+def list_apps(ctx: Context, cmd: Command) -> Outcome:
+    visible, hidden = launch.running(ctx)
+    used: dict[str, float] = defaultdict(float)
+    for process in psutil.process_iter(["exe", "memory_info"]):
+        exe, memory = os.path.normcase(process.info["exe"] or ""), process.info["memory_info"]
+        owner = next((a for a in (*visible, *hidden) if exe and a.owns(exe)), None)
+        if owner and memory:
+            used[owner.id] += memory.rss / 2**30
+    rows = [f"{a.name}{f': RAM {used[a.id]:.1f} GB'.replace('.', ',') if used[a.id] >= 0.05 else ''}" for a in sorted(visible, key=lambda a: -used[a.id])]
+    rows += [f"{a.name} (di latar){f': RAM {used[a.id]:.1f} GB'.replace('.', ',') if used[a.id] >= 0.05 else ''}" for a in sorted(hidden, key=lambda a: -used[a.id])[:8]]
+    if not rows:
+        return Outcome("Tidak ada app yang sedang terbuka.")
+    return Outcome(" ".join(p for p in (launch.open_now(ctx) or "Tidak ada jendela app yang terbuka.", f"{len(hidden)} lagi jalan di latar." if hidden else "") if p), tuple(rows))
+
+
+def shrink(ctx: Context, cmd: Command) -> Outcome:
+    windows = launch._closable(ctx, launch._chosen(ctx, cmd))
+    if not windows:
+        raise ActionError(f"{names([i.label for i in cmd.items])} tidak punya jendela yang terbuka.")
+    for w in windows:
+        win.u32.ShowWindow(w.handle, 6)
+    return Outcome(f"{names([i.label for i in cmd.items])} sudah kukecilkan.", proof=windows, failed="Jendelanya menolak dikecilkan.")
+
+
+def check_shrunk(ctx: Context, cmd: Command, outcome: Outcome) -> Outcome | None:
+    time.sleep(0.2 if launch._WAIT else 0)
+    return outcome if all(win.u32.IsIconic(w.handle) for w in outcome.proof) else None
+
+
+_KEYS = {"berikutnya": (0xB0, "Lagu berikutnya"), "sebelumnya": (0xB1, "Lagu sebelumnya"), "jeda": (0xB3, "Jeda"), "lanjut": (0xB3, "Lanjut")}
+
+
+def sound(ctx: Context, cmd: Command) -> Outcome:
+    wanted = cmd.text.lower()
+    number = re.search(r"\d{1,3}", wanted)
+    kind = next((k for k, pattern in SOUNDS if re.search(pattern, wanted)), "")
+    if kind in _KEYS:
+        code, label = _KEYS[kind]
+        win.u32.keybd_event(code, 0, 1, 0)
+        win.u32.keybd_event(code, 0, 3, 0)
+        return Outcome(f"{label}: tombol medianya sudah kutekan. Kalau tidak ada yang berubah, berarti pemutarnya belum terbuka.", proof=None)
+    level, muted = volume.read()
+    if kind in ("senyap", "bunyikan"):
+        target, mute = level, kind == "senyap"
+    elif number:
+        value = min(100, int(number[0]))
+        relative = kind in ("naik", "turun") and re.search(r"\d\s*%?\s*(?:lagi|poin)|\bsebanyak\b", wanted)
+        target, mute = (level + (value if kind == "naik" else -value) if relative else value), False
+    elif kind:
+        target, mute = level + (10 if kind == "naik" else -10), False
+    else:
+        raise ActionError("Volumenya mau diapakan? Misalnya \"kecilin\", \"senyapkan\", atau \"30 persen\".")
+    target = max(0, min(100, target))
+    volume.write(target, mute)
+    return Outcome("Suaranya kusenyapkan." if mute else f"Volume sekarang {target}%, tadinya {level}%.", proof=(target, mute), failed="Windows belum mengubah volumenya.")
+
+
+def check_sound(ctx: Context, cmd: Command, outcome: Outcome) -> Outcome | None:
+    if outcome.proof is None:
+        return outcome
+    level, muted = volume.read()
+    return outcome if abs(level - outcome.proof[0]) <= 1 and muted == outcome.proof[1] else None
+
+
+def search_web(ctx: Context, cmd: Command) -> Outcome:
+    text = " ".join(cmd.text.split())[:200]
+    if kinds := red.find(text):
+        raise ActionError(f"Kalimatnya memuat {names(kinds)}, jadi tidak kukirim ke Google.")
+    app = launch.browser(ctx)
+    before = {w.handle: w.title for w in win.windows()}
+    launch._spawn(app.exe, f"https://www.google.com/search?q={quote_plus(text)}")
+    return Outcome(f"Hasil pencarian \"{text}\" sudah kubuka di {app.name.removeprefix('Google ')}.", proof=(app, before), failed="Browsernya sudah kuminta membuka pencarian, tapi jendelanya belum berubah.")
+
+
+def find_song(ctx: Context, cmd: Command) -> Outcome:
+    text = " ".join(cmd.text.split())[:120]
+    if kinds := red.find(text):
+        raise ActionError(f"Kalimatnya memuat {names(kinds)}, jadi tidak kucarikan di luar laptop.")
+    if spotify := launch._app_named(ctx, "Spotify"):
+        os.startfile(f"spotify:search:{quote(text, safe='')}")
+        return Outcome(f"Hasil pencarian \"{text}\" sudah kubuka di Spotify. Tinggal klik yang kamu mau.", proof=spotify, failed="Spotify sudah kuminta mencari, tapi jendelanya belum terlihat.")
+    launch._spawn(launch.browser(ctx).exe, f"https://www.youtube.com/results?search_query={quote_plus(text)}")
+    return Outcome(f"Spotify tidak ada di laptop ini, jadi \"{text}\" kucarikan di YouTube.", proof=launch.browser(ctx), failed="Browsernya sudah kuminta membuka YouTube, tapi jendelanya belum terlihat.")
+
+
+def check_song(ctx: Context, cmd: Command, outcome: Outcome) -> Outcome | None:
+    return outcome if outcome.proof.id in launch._wait_alive([outcome.proof]) else None
+
+
+def lock(ctx: Context, cmd: Command) -> Outcome:
+    if not ctypes.WinDLL("user32").LockWorkStation():
+        raise ActionError("Windows menolak mengunci layar.")
+    return Outcome("Layarnya kukunci.")
+
+
+def always(ctx: Context, cmd: Command, outcome: Outcome) -> Outcome:
+    return with_message(outcome, outcome.message)
+
+
+register("buka_folder", open_folder, check_folder)
+register("cek_app", list_apps, always)
+register("kecilkan", shrink, check_shrunk)
+register("atur_suara", sound, check_sound)
+register("cari_web", search_web, launch.check_sites)
+register("putar_lagu", find_song, check_song)
+register("kunci_layar", lock, always)

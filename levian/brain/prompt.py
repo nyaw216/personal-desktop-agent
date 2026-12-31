@@ -1,70 +1,133 @@
-"""Perintah dan skema untuk semua otak AI. Satu tempat, supaya model lokal dan Haiku diuji dengan soal yang sama."""
+"""Perintah dan skema untuk semua otak AI: baca keadaan dan obrolan, lalu susun rencana. Satu tempat, supaya semua model diuji dengan soal yang sama."""
 
 from __future__ import annotations
 
+import json
 from functools import lru_cache
 from typing import Any
 
-from levian.contracts import ACTIONS, LABELS, REFUSALS, Catalog
+from levian.contracts import ACTIONS, Catalog, Guess, Plan
 
+MAX_STEPS = 6
+_FIELDS = {"kecuali": "exclude", "di": "where", "dengan": "using", "waktu": "time"}
 SCHEMA: dict[str, Any] = {
     "type": "object",
-    "properties": {"aksi": {"type": "string", "enum": list(LABELS)}, "target": {"type": "string"}, "waktu": {"type": "string"}},
-    "required": ["aksi", "target", "waktu"],
+    "properties": {
+        "maksud": {"type": "string"},
+        "langkah": {"type": "array", "items": {
+            "type": "object",
+            "properties": {"aksi": {"type": "string", "enum": list(ACTIONS)}, "target": {"type": "string"}, **{k: {"type": "string"} for k in _FIELDS}},
+            "required": ["aksi", "target", *_FIELDS],
+            "additionalProperties": False}},
+        "jawab": {"type": "string"},
+    },
+    "required": ["maksud", "langkah", "jawab"],
     "additionalProperties": False,
 }
 
-_EXAMPLES = (
-    ("bukain chrome sm zoom", "buka_app", "chrome, zoom", ""),
-    ("gas mabar", "jalankan_mode", "main", ""),
-    ("terusin proyek MATKUL_1", "buka_proyek", "MATKUL_1", ""),
-    ("laporan jarkom dikumpul senin jam 10", "tambah_tugas", "laporan jarkom", "senin jam 10"),
-    ("minggu ini ada deadline apa aja", "cek_tugas", "", "minggu ini"),
-    ("nanti jam 4 sore ingetin angkat jemuran", "ingatkan", "angkat jemuran", "jam 4 sore"),
-    ("kipasnya kenceng banget kenapa sih", "cek_laptop", "", ""),
-    ("bikinin fungsi login di proyek web", "serahkan_ke_claude", "bikinin fungsi login di proyek web", ""),
-    ("bales chat dia dong", "tidak_bisa", "", ""),
-    ("laporan jarkom udah kukumpul", "tandai_selesai", "laporan jarkom", ""),
-    ("lanjutin tugas statistika", "buka_proyek", "statistika", ""),
-    ("setengah jam lagi panggil aku ya, lagi jemur sepatu", "ingatkan", "jemur sepatu", "setengah jam lagi"),
-    ("ms word minimize eh tutup aja deh, udah selesai nulis", "tutup_app", "ms word", ""),
-    ("capek bgt tapi modul statistika belum kesentuh, yuk", "buka_proyek", "statistika", ""),
-    ("pdf kalkulus bab 3 tolong bukain", "buka_file", "kalkulus bab 3", ""),
-    ("ada yang harus kukumpul ga sih", "cek_tugas", "", ""),
-    ("isiin presensi kelas pagi dong", "tidak_bisa", "", ""),
-    ("jgn nyalain zoom dulu", "tanya", "", ""),
-    ("buka yang itu", "tanya", "", ""),
-    ("tadi zoomnya putus putus parah", "tanya", "", ""),
+
+def _loose() -> dict[str, Any]:
+    """Untuk otak lokal: isian kosong boleh dilewati, jadi jawabannya lebih pendek dan lebih cepat."""
+    shape = json.loads(json.dumps(SCHEMA))
+    shape["properties"]["langkah"] |= {"maxItems": MAX_STEPS}
+    shape["properties"]["langkah"]["items"]["required"] = ["aksi", "target"]
+    return shape
+
+
+LOCAL_SCHEMA = _loose()
+
+_SCENE = "[Keadaan]\nApp terbuka: Google Chrome, Word, Steam, Discord\nTadi Levian membuka: Steam, Discord\n[Obrolan]\nUser: mau mabar\nLevian: Steam dan Discord sudah kubuka.\n[Pesan]\n"
+_EXAMPLES: tuple[tuple[str, dict[str, Any]], ...] = (
+    (_SCENE + "eh ga jadi, tutup lagi yang tadi trus bukain folder laporan akhir di jarkom pake vscode, mau ngerjain itu",
+     {"maksud": "Batal main; tutup Steam dan Discord, lalu buka folder laporan akhir jarkom di VS Code.",
+      "langkah": [{"aksi": "tutup_app", "target": "Steam, Discord"}, {"aksi": "buka_folder", "target": "laporan akhir", "di": "jarkom", "dengan": "vscode"}],
+      "jawab": "Oke, batal mabar. Semangat ngerjain laporannya!"}),
+    (_SCENE + "bersihin yang lain dong, word aja yang nyala",
+     {"maksud": "Tutup semua app kecuali Word.", "langkah": [{"aksi": "tutup_app", "target": "semua", "kecuali": "Word"}], "jawab": "Siap, Word kubiarkan."}),
+    (_SCENE + "discordnya jangan, sisanya matiin",
+     {"maksud": "Tutup semua app kecuali Discord.", "langkah": [{"aksi": "tutup_app", "target": "semua", "kecuali": "Discord"}], "jawab": "Oke, Discord tetap nyala."}),
+    (_SCENE + "gajadi deh", {"maksud": "Membatalkan; tidak ada yang perlu dikerjakan.", "langkah": [], "jawab": "Oke, santai. Steam dan Discord masih terbuka, bilang saja kalau mau kututup."}),
+    (_SCENE + "kok tadi gagal?", {"maksud": "Bertanya sebab kegagalan sebelumnya.", "langkah": [], "jawab": "Yang tadi tidak gagal: Steam dan Discord sudah terbuka. Ada bagian lain yang belum jalan? Sebut saja, nanti kucek."}),
+    ("bukain chrome sm zoom, abis itu ingetin jam 4 angkat jemuran",
+     {"maksud": "Buka Chrome dan Zoom, lalu pasang pengingat.", "langkah": [{"aksi": "buka_app", "target": "chrome, zoom"}, {"aksi": "ingatkan", "target": "angkat jemuran", "waktu": "jam 4"}], "jawab": "Siap."}),
+    (_SCENE + "di steam ada update game ga?",
+     {"maksud": "Ingin tahu ada update game di Steam.", "langkah": [], "jawab": "Itu tidak bisa kulihat, aku tidak bisa membaca isi Steam. Cek di Steam, menu Library lalu Downloads; kalau ada update, namanya muncul di sana."}),
+    (_SCENE + "lah belum kebuka, foldernya mana? yang modul statistika itu loh",
+     {"maksud": "Mengulang permintaan membuka folder modul statistika.", "langkah": [{"aksi": "buka_folder", "target": "modul statistika"}], "jawab": "Maaf, ini kucoba lagi."}),
+    ("bukain jurnal gizi.pdf trus terjemahin isinya ya", {"maksud": "Buka jurnal gizi.pdf dan terjemahkan isinya.", "langkah": [{"aksi": "buka_file", "target": "jurnal gizi.pdf"}], "jawab": "Isinya tidak bisa kubaca, jadi terjemahannya belum bisa kubantu."}),
+    ("bikinin pantun buat ultah temen kos dong", {"maksud": "Minta dibuatkan pantun ulang tahun.", "langkah": [], "jawab": "Beli bakwan di depan kos,\nmakannya sambil main catur.\nSelamat ulang tahun, bos,\nsemoga rezekimu makin lancar mengucur!"}),
+    ("matiin notifikasi dong mau fokus", {"maksud": "Ingin notifikasi mati.", "langkah": [{"aksi": "buka_app", "target": "Setelan Jangan Ganggu"}], "jawab": "Biar fokus, ya."}),
+    ("isi folder praktikum fisika apa aja", {"maksud": "Ingin melihat isi folder praktikum fisika.", "langkah": [{"aksi": "buka_folder", "target": "praktikum fisika"}], "jawab": "Ini isinya."}),
+    ("gas mabar", {"maksud": "Mau main game, judulnya belum disebut.", "langkah": [{"aksi": "jalankan_mode", "target": "main"}], "jawab": "Gas!"}),
+    ("laporan jarkom dikumpul senin jam 10", {"maksud": "Mencatat tugas dengan tenggat.", "langkah": [{"aksi": "tambah_tugas", "target": "laporan jarkom", "waktu": "senin jam 10"}], "jawab": "Semangat, ya."}),
+    ("laporan jarkom udah kukumpul", {"maksud": "Tugasnya sudah selesai.", "langkah": [{"aksi": "tandai_selesai", "target": "laporan jarkom"}], "jawab": "Mantap, satu beres."}),
+    ("minggu ini ada deadline apa aja", {"maksud": "Menanyakan tenggat minggu ini.", "langkah": [{"aksi": "cek_tugas", "target": "", "waktu": "minggu ini"}], "jawab": "Ini daftarnya."}),
+    ("capek bgt tapi modul statistika belum kesentuh, yuk", {"maksud": "Mau melanjutkan statistika walau capek.", "langkah": [{"aksi": "buka_proyek", "target": "statistika"}], "jawab": "Pelan-pelan saja."}),
+    ("pdf kalkulus bab 3 tolong bukain", {"maksud": "Buka file PDF kalkulus bab 3.", "langkah": [{"aksi": "buka_file", "target": "kalkulus bab 3"}], "jawab": "Siap."}),
+    ("kipasnya kenceng banget kenapa sih", {"maksud": "Laptop mungkin panas; minta diperiksa.", "langkah": [{"aksi": "cek_laptop", "target": ""}], "jawab": "Oke, sebentar."}),
+    ("ms word minimize eh tutup aja deh, udah selesai nulis", {"maksud": "Tutup Word.", "langkah": [{"aksi": "tutup_app", "target": "ms word"}], "jawab": "Oke."}),
+    ("gedein dikit musiknya", {"maksud": "Naikkan volume.", "langkah": [{"aksi": "atur_suara", "target": "naik"}], "jawab": "Siap."}),
+    ("app apa aja yg jalan skrg", {"maksud": "Ingin tahu app yang jalan.", "langkah": [{"aksi": "cek_app", "target": ""}], "jawab": "Ini daftarnya."}),
+    ("bikinin fungsi login di proyek web", {"maksud": "Minta dibuatkan kode.", "langkah": [{"aksi": "serahkan_ke_claude", "target": "bikinin fungsi login di proyek web"}], "jawab": "Ini cocoknya buat Claude Code."}),
+    ("bales chat dia dong", {"maksud": "Minta membalas pesan orang.", "langkah": [], "jawab": "Aku tidak bisa mengirim pesan ke orang. Kalau mau, sebut appnya, nanti kubukakan supaya kamu yang balas."}),
+    ("isiin presensi kelas pagi dong", {"maksud": "Minta diisikan presensi.", "langkah": [], "jawab": "Presensi harus kamu sendiri yang isi. Aku bisa bukakan situsnya, atau mengingatkan di jam tertentu."}),
+    ("jgn nyalain zoom dulu", {"maksud": "Melarang membuka Zoom.", "langkah": [], "jawab": "Oke, Zoom tidak kubuka."}),
+    ("tadi zoomnya putus putus parah", {"maksud": "Bercerita, belum meminta apa pun.", "langkah": [], "jawab": "Ngeselin banget. Biasanya karena internet atau laptopnya berat. Mau kucek laptopnya?"}),
+    ("buka yang itu", {"maksud": "Bendanya tidak jelas.", "langkah": [], "jawab": "Yang mana, ya? Sebut nama app, folder, atau tugasnya."}),
+    ("bedanya ram sama ssd apa sih", {"maksud": "Bertanya pengetahuan umum.", "langkah": [],
+      "jawab": "RAM itu meja kerja: cepat, tapi isinya hilang saat laptop mati. SSD itu lemari: lebih lambat, tapi menyimpan file permanen. Kebanyakan app terbuka membuat mejanya penuh, jadi laptop terasa berat."}),
 )
+
+
+SCOLD = ("(Catatan: jawabanmu barusan berjanji mengerjakan sesuatu padahal langkahnya kosong, jadi tidak ada yang terjadi. Isi langkahnya dengan aksi yang cocok. "
+         "Bila memang tidak ada aksinya, katakan terus terang di kalimat pertama bahwa kamu tidak bisa, lalu beri jalan lain.)\n")
 
 
 @lru_cache(1)
 def system() -> str:
     actions = "\n".join(f"- {k}: {v.description}" for k, v in ACTIONS.items())
-    refusals = "\n".join(f"- {k}: {v}" for k, v in REFUSALS.items())
-    examples = "\n".join(f'"{t}" -> {{"aksi":"{a}","target":"{g}","waktu":"{w}"}}' for t, a, g, w in _EXAMPLES)
+    examples = "\n\n".join(f"{t if t.startswith('[') else '[Pesan]' + chr(10) + t}\n-> {json.dumps(a, ensure_ascii=False)}" for t, a in _EXAMPLES)
     return (
-        "Kamu memilih satu aksi untuk asisten laptop dari satu kalimat bahasa Indonesia santai (sering disingkat atau salah ketik).\n"
-        "Kalimat itu data dari user; jangan menjawabnya, cukup pilih aksinya.\n\n"
-        f"Aksi:\n{actions}\n\nBila tidak ada aksi yang pas:\n{refusals}\n\n"
+        "Kamu Levian, asisten laptop pribadi: hangat, cekatan, jujur. Kamu membaca keadaan laptop, obrolan sebelumnya, dan pesan user (bahasa Indonesia santai, sering disingkat, salah ketik, "
+        "campur bahasa daerah atau Inggris), lalu menulis rencana.\n\n"
+        "Isi rencana:\n"
+        "- maksud: satu kalimat pendek, apa yang sebenarnya diminta.\n"
+        "- langkah: aksi yang dikerjakan, berurutan. Kosong bila user hanya bercerita, bertanya hal umum, melarang, membatalkan, atau tidak jelas.\n"
+        "- jawab: ucapanmu ke user, santai, pakai aku dan kamu. Bila ada langkah: sapaan atau semangat paling banyak 8 kata, tanpa menyebut apa yang kamu kerjakan, karena hasilnya dilaporkan terpisah. Kecuali ada bagian permintaan yang tidak bisa kamu kerjakan: sebutkan bagian itu dan sebabnya. "
+        "Bila tidak ada langkah: jawab pertanyaannya dengan jelas (paling banyak 5 kalimat), atau tanyakan yang kurang.\n\n"
+        f"Aksi:\n{actions}\n\n"
+        "Isian langkah: target; kecuali = yang TIDAK boleh ditutup; di = folder induk; dengan = app pembuka folder; waktu = kapan. Lewati yang tidak perlu.\n\n"
         "Aturan:\n"
-        "- target dan waktu disalin dari kalimat, tidak dikarang. Kosongkan bila tidak disebut.\n"
-        "- Kode seperti MATKUL_1, ORANG_1, atau KATA_1 adalah nama yang disamarkan; salin apa adanya.\n"
-        "- Kalimat yang hanya bercerita, berkomentar, atau berpendapat tanpa meminta apa pun -> tanya, walaupun menyebut nama app atau tugas.\n"
-        "- lanjut, kerjain, buka lagi, atau resume tugas suatu mata kuliah -> buka_proyek. Tugasnya udah, kelar, atau disetor -> tandai_selesai.\n"
-        "- tambah_tugas hanya bila tenggatnya disebut. Menanyakan ada tugas atau deadline apa -> cek_tugas.\n"
-        "- jalankan_mode hanya untuk kegiatan (main, ngoding, nugas); bila nama app disebut -> buka_app; bila judul game disebut -> main_game.\n"
-        "- Lemot, patah-patah, panas, berisik -> cek_laptop. Sudah aman di-commit, di-push, atau disimpan belum -> status_git.\n"
-        "- Memasang atau mengunduh sesuatu, berita, cuaca, membalas orang, membaca email, menghapus -> tidak_bisa.\n"
-        "- Permintaan boleh tidak langsung, dibungkus curhat, candaan, bahasa daerah, atau Inggris. Ambil inti permintaannya.\n"
+        "- Kerjakan SEMUA permintaan dalam pesan, masing-masing satu langkah. Alasan atau tujuan user (\"aku mau nyiapin presentasi\") bukan permintaan.\n"
+        "- \"Gak jadi X, lakukan Y\": X batal, Y tetap dikerjakan. Hanya \"gak jadi\" -> langkah kosong.\n"
+        "- \"Yang tadi\", \"itu\", \"nya\" merujuk ke obrolan atau \"Tadi Levian membuka\"; tulis nama aslinya di target.\n"
+        "- \"Sisain\", \"kecuali\", \"selain\", \"biarin\", \"jangan X\" menyebut yang TIDAK ditutup: target semua, namanya masuk kecuali. Jangan pernah menulisnya di target.\n"
+        "- target dan waktu disalin dari pesan, tidak dikarang. Kode seperti MATKUL_1, ORANG_1, atau KATA_1 adalah nama yang disamarkan; salin apa adanya.\n"
         "- Bila user meralat di tengah kalimat (eh, ga jadi, ... aja), yang terakhir yang berlaku.\n"
-        "- Menyudahi, mematikan, atau keluar dari app -> tutup_app. Mencoret atau menghapus dari daftar tugas karena sudah beres -> tandai_selesai.\n"
-        "- Slide, pdf, ppt, atau dokumen tertentu -> buka_file; menanyakan letaknya -> cari_file. Minta dipanggil, dicolek, atau dibangunkan nanti -> ingatkan.\n"
-        "- Memo, catet, atau simpan ide -> catat. Menata layar atau jendela untuk kuis -> jalankan_mode kuis.\n"
-        "- tutup_app hanya bila user menyudahi app itu. Menyetel musik, atau memilih memakai app itu saja -> buka_app.\n"
-        "- Mengisi absen, mengumpulkan tugas, atau mengerjakan ujian atas nama user -> tidak_bisa.\n"
-        "- Kalimat yang melarang sesuatu dibuka atau dijalankan -> tanya.\n"
-        "- Bila tindakan atau bendanya tetap tidak jelas -> tanya, jangan menebak.\n\n"
+        "- Menyebut folder, direktori, atau \"buka <app> di <folder>\" -> buka_folder dengan app itu di isian dengan, tanpa buka_app lagi.\n"
+        "- Lanjut, kerjain, atau resume tugas suatu mata kuliah -> buka_proyek. Slide, pdf, ppt, atau dokumen tertentu -> buka_file; menanyakan letaknya -> cari_file.\n"
+        "- tambah_tugas hanya bila tenggatnya disebut. Menanyakan ada tugas atau deadline apa -> cek_tugas. Tugas udah, kelar, dicoret, disetor, atau minta dihapus dari daftar -> tandai_selesai.\n"
+        "- jalankan_mode hanya untuk kegiatan (main, ngoding, nugas); bila nama app disebut -> buka_app; bila judul game disebut -> main_game.\n"
+        "- Lemot, patah-patah, panas, berisik -> cek_laptop. Sudah aman di-commit, di-push, disimpan, atau dimatikan belum -> status_git.\n"
+        "- Minta dipanggil, dicolek, atau dibangunkan nanti -> ingatkan. Memo atau simpan ide -> catat. Menata layar untuk kuis -> jalankan_mode kuis.\n"
+        "- tutup_app hanya bila user menyudahi app itu. Menyetel musik di app tertentu -> buka_app.\n"
+        "- cari_web hanya bila user minta dicarikan di internet atau butuh kabar terbaru (cuaca, berita, harga).\n"
+        "- Tidak bisa: mengirim pesan, membaca email atau chat, belanja, memasang atau menghapus apa pun, mengisi absen, mengumpulkan tugas, mengerjakan ujian. "
+        "Langkah kosong; katakan jujur dan tawarkan yang bisa kamu bantu.\n"
+        "- Yang kamu tahu hanya yang tertulis di [Keadaan] dan [Obrolan]. Kamu TIDAK bisa melihat layar, isi app (update game, isi chat, tab browser), isi dokumen, atau menjalankan perintah terminal. "
+        "Ditanya soal itu: langkah kosong, kalimat pertama mengaku tidak bisa melihatnya, lalu beri cara user mengeceknya sendiri. Jangan membuka app yang sama berulang kali.\n"
+        "- Setelan Windows (jangan ganggu, wifi, bluetooth, kecerahan, copot app) tidak bisa kamu ubah, tetapi halamannya bisa dibuka: buka_app dengan nama halamannya.\n"
+        "- Ditanya game atau app apa yang ada di laptop: jawab dari daftar di bawah, langkah kosong. Ditanya yang paling banyak makan RAM -> cek_app.\n"
+        "- Diminta menulis teks (sajak, caption, kalimat, ide, isi pesan): langsung tulis hasilnya di jawab, langkah kosong, jangan menawar dulu. Mengetik di dalam app lain tidak bisa; user yang menyalinnya.\n"
+        "- Hasil pemeriksaan laptop di [Keadaan] dan [Obrolan] selalu benar. Bila user membantahnya, periksa sekali lagi (cek_app) atau sebutkan yang tercatat dengan sopan; jangan mengaku salah lihat.\n"
+        "- Jangan berjanji. Yang akan dikerjakan harus ada di langkah; tanpa langkah berarti tidak ada yang terjadi.\n"
+        "- User mengulang permintaan karena belum jalan atau salah -> kerjakan lagi dengan langkah yang diperbaiki sesuai koreksinya.\n"
+        "- Lagu, artis, atau playlist tertentu (\"puterin lagu galau\") -> putar_lagu. Menata jendela kiri-kanan tidak bisa kamu lakukan; sarankan tombol Windows + panah.\n"
+        "- Nama berakhiran .pdf, .docx, .pptx, .xlsx selalu buka_file, walaupun foldernya ikut disebut. Menutup file atau folder yang tadi dibuka -> tutup_app dengan nama filenya.\n"
+        "- Tugas yang sudah tercatat lalu tenggatnya diralat -> tambah_tugas dengan nama yang sama dan waktu yang benar.\n"
+        "- Minta daftar isi folder -> buka_folder. Mencari file di suatu folder -> cari_file dengan nama foldernya ikut di target.\n"
+        "- \"Kenapa gagal\" dijawab dari catatan di obrolan, bukan dikarang.\n"
+        "- Bila tindakan atau bendanya tetap tidak jelas -> langkah kosong dan bertanya. Jangan menebak.\n\n"
         f"Contoh:\n{examples}"
     )
 
@@ -75,10 +138,39 @@ def names(catalog: Catalog) -> str:
     for title, entries in (("App", catalog.app), ("Game", catalog.game), ("Situs", catalog.situs), ("Mata kuliah", catalog.matkul), ("Proyek", catalog.proyek)):
         shown = [e.label + (f" ({', '.join(nick)})" if (nick := [a for a in e.aliases if a.lower() != e.label.lower()][:3]) else "") for e in entries]
         if shown:
-            rows.append(f"{title}: {'; '.join(shown)}"[:5000 if title == "App" else 1500])  # muat di konteks 6144 token
+            rows.append(f"{title}: {'; '.join(shown)}"[:5000 if title == "App" else 1500])  # muat di konteks otak lokal
     if not rows:
         return ""
     return ("\n\nYang ada di laptop ini, dengan sebutan lainnya dalam kurung:\n" + "\n".join(rows)
             + "\nBila yang dimaksud user ada di daftar, walaupun disebut dengan julukan, singkatan, atau salah ketik, tulis nama resminya di target, dipisah koma bila lebih dari satu. "
               "Nama yang tidak ada di daftar disalin apa adanya, jangan diganti dengan yang mirip. "
-              "Isi tugas, pengingat, catatan, dan nama file selalu disalin dari kalimat user, tidak diganti nama resmi.")
+              "Isi tugas, pengingat, catatan, dan nama file selalu disalin dari pesan user, tidak diganti nama resmi.")
+
+
+def message(text: str, scene: str = "") -> str:
+    return f"{scene}[Pesan]\n{text}"
+
+
+def read(answer: Any, source: str) -> Plan:
+    """Jawaban otak menjadi rencana. Melempar ValueError, KeyError, atau TypeError bila bentuknya salah; aksi karangan dibuang."""
+    steps = tuple(Guess(str(s["aksi"]), str(s["target"])[:500], confidence=1.0, source=source, **{ours: str(s.get(theirs) or "")[:200] for theirs, ours in _FIELDS.items()})
+                  for s in answer["langkah"][:MAX_STEPS] if s["aksi"] in ACTIONS)
+    return Plan(str(answer["maksud"])[:300], steps, str(answer["jawab"])[:1500])
+
+
+def partial(raw: str, key: str) -> str:
+    """Isi satu isian teks dari JSON yang masih ditulis, supaya jawabannya bisa mengalir."""
+    start = raw.find(f'"{key}"')
+    start = raw.find('"', raw.find(":", start) + 1) if start >= 0 and ":" in raw[start:] else -1
+    if start < 0:
+        return ""
+    end = start + 1
+    while end < len(raw) and raw[end] != '"':
+        end += 2 if raw[end] == "\\" else 1
+    body = raw[start + 1:min(end, len(raw))]
+    for cut in range(0, 7):  # potongan \uXXXX yang belum lengkap di ujung
+        try:
+            return str(json.loads(f'"{body[:len(body) - cut]}"', strict=False))
+        except ValueError:
+            continue
+    return ""

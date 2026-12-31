@@ -22,7 +22,8 @@ from levian.privacy.red import scrub
 from levian.runtime import Runtime
 from levian.shell import native
 
-SIZES = {"panel": (460, 470), "bar": (640, 64), "card": (360, 112), "settings": (720, 640)}
+SIZES = {"panel": (460, 470), "bar": (640, 64), "card": (360, 112), "settings": (720, 640), "chat": (1000, 720)}
+_TITLES = {"settings": "Setelan Levian", "chat": "Levian"}
 _LINKS = {"google_ai_studio": "https://aistudio.google.com/apikey", "claude_console": "https://platform.claude.com/settings/keys", "model_license": "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF"}
 _BACK = "#171412"
 log = logging.getLogger("levian")
@@ -59,6 +60,8 @@ class Bridge:
         self._ours()
         if name == "settings":
             self._shell.open_settings()
+        elif name == "chat":
+            self._shell.open_chat()
 
     def quit(self) -> None:
         self._ours()
@@ -79,7 +82,7 @@ class Shell:
 
     def create(self, view: str, **options: Any) -> Any:
         width, height = SIZES[view]
-        window = webview.create_window(f"Levian {view}" if view != "settings" else "Setelan Levian", url=f"{self.base}/?view={view}", js_api=Bridge(self, view),
+        window = webview.create_window(_TITLES.get(view, f"Levian {view}"), url=f"{self.base}/?view={view}", js_api=Bridge(self, view),
                                        width=width, height=height, background_color=_BACK, **{"min_size": (width, height), **options})
         self.windows[view] = window
 
@@ -104,7 +107,7 @@ class Shell:
 
     def refresh(self) -> None:
         def work() -> None:
-            for view in ("panel", "settings"):
+            for view in ("panel", "settings", "chat"):
                 self._tell(view, "refresh")
 
         threading.Thread(target=work, daemon=True).start()
@@ -117,6 +120,10 @@ class Shell:
         s = native.scale(handle)
         native.place(handle, right - int((SIZES["panel"][0] + 32) * s), top + int(32 * s), *SIZES["panel"])
         native.pin_to_desktop(handle)
+        # Dibuat tanpa fokus supaya tidak merebut ketikan saat laptop menyala. Setelah itu harus bisa diklik lalu diketik.
+        self.windows["panel"].focus = True
+        native.allow_typing(handle)
+        self.windows["panel"].native.Deactivate += lambda *_: native.to_bottom(handle)
 
     def apply_panel(self) -> None:
         panel = self.windows["panel"]
@@ -183,12 +190,22 @@ class Shell:
             winsound.MessageBeep(winsound.MB_ICONASTERISK)  # kartu tidak terlihat di layar penuh eksklusif
 
     def open_settings(self) -> None:
+        self._open("settings", (560, 480))
+
+    def open_chat(self) -> None:
+        self._open("chat", (480, 480))
+        self.runtime.warm()
+        self._tell("chat", "focus")
+
+    def _open(self, view: str, smallest: tuple[int, int]) -> None:
         with self._lock:
-            if "settings" in self.windows:
-                native.bring_forward(self.handle("settings"))
+            if self.closing:
                 return
-            window = self.create("settings", min_size=(560, 480), resizable=True)
-            window.events.closed += lambda: self.windows.pop("settings", None)
+            if view in self.windows:
+                native.bring_forward(self.handle(view))
+                return
+            window = self.create(view, min_size=smallest, resizable=True)
+            window.events.closed += lambda: self.windows.pop(view, None)
 
     def close_settings(self) -> None:
         window = self.windows.get("settings")
@@ -196,6 +213,8 @@ class Shell:
             threading.Thread(target=window.destroy, daemon=True).start()  # tidak menutup jendela dari dalam panggilannya sendiri
 
     def quit(self) -> None:
+        if self.closing:  # panel yang tertutup memanggil ini lagi
+            return
         self.closing = True
         for window in list(self.windows.values()):
             window.destroy()
@@ -250,7 +269,7 @@ def main() -> int:
         shell.windows["bar"].native.Deactivate += lambda *_: None if runtime.engine.busy else shell.hide("bar")
         keys.append(native.Hotkey(shell.toggle_bar))
         runtime.hotkey, runtime.hotkey_ok = keys[0].label or "Alt+Spasi", bool(keys[0].label)
-        instance.listen(shell.toggle_bar, stopped)
+        instance.listen(shell.open_chat, stopped)
         last = [runtime.settings["panel"]]
 
         def changed() -> None:
@@ -261,6 +280,8 @@ def main() -> int:
 
         runtime.on_change, runtime.on_card = changed, shell.show_card
         runtime.start()
+        if "--autostart" not in sys.argv:  # dibuka sendiri oleh user, jadi tampilkan tempat ngobrolnya
+            shell.open_chat()
 
     # Penyimpanan WebView dipisah dari browser user dan tidak menyimpan apa pun antar sesi.
     os.environ.setdefault("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--disable-background-networking --disable-component-update --disable-features=msSmartScreenProtection")

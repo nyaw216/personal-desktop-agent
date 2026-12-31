@@ -213,6 +213,8 @@ _AWAL = {
     "tandai_selesai": r"(?:tandai|tandain|centang|ceklis|checklist|coret|mark)|(?:tugas)",
     "ingatkan": r"(?:ingetin|ingatkan|ingetkan|remind(?:\s+me)?|pengingat|reminder|alarm|timer)|"
                 r"(?:pasang|buat|bikin|set)(?=\s+(?:pengingat|alarm|reminder|timer))",
+    "buka_folder": r"(?:buka(?:in|kan)?|open|tampil(?:in|kan)|liat(?:in)?|masuk|akses|pergi|ke|isi)|(?:folder|direktori|directory)(?:nya)?",
+    "cari_web": r"(?:cari(?:in|kan)?(?:\s+tahu)?|search(?:ing)?|google|googling(?:in)?|googlein|browsing|cek|coba)|(?:di|lewat|ke)\s+(?:internet|google|web|browser|online)|(?:soal|tentang|info)",
 }
 _SELA = r"(?:aku|gw|gue|saya|dong|donk|tolong|tlg|pls|ya|buat|untuk|utk|nanti)"
 _EKOR = {
@@ -221,6 +223,8 @@ _EKOR = {
                       r"dikumpul(?:in|kan)?|kumpulin|tandain)",
     "buka_file": r"(?:dong|donk|ya|buka)",
     "cari_file": r"(?:dong|donk|ya|cariin|dimana|di mana|mana)",
+    "cari_web": r"(?:dong|donk|ya|(?:di|lewat)\s+(?:internet|google|web|browser))",
+    "buka_folder": r"(?:dong|donk|ya|bukain|buka|folder)",
 }
 
 

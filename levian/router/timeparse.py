@@ -11,11 +11,14 @@ PERIODE = {"subuh": 5, "pagi": 7, "siang": 12, "sore": 16, "malam": 20, "malem":
            "dzuhur": 12, "zuhur": 12, "ashar": 15, "asar": 15, "maghrib": 18, "magrib": 18, "isya": 19}
 _P = "(?:%s)" % "|".join(PERIODE)
 _B = "(?:%s)" % "|".join(BULAN)
+_ANGKA = {"se": 1, "setengah": 0.5} | {k: i for i, k in enumerate("satu dua tiga empat lima enam tujuh delapan sembilan sepuluh".split(), 1)}
+_BUKAN_JAM = re.compile(r"\b(?:ipk|ip|bab|versi|v|modul|bagian|nilai|skor|harga|rp|rasio|poin|soal|nomor|no)\W*$", re.I)
 
 # Urutan penting: pola yang lebih panjang lebih dulu, potongan yang sudah terpakai tidak dicocokkan lagi.
 POLA = [(k, re.compile(r"(?<!\w)(?:%s)(?!\w)" % p, re.I)) for k, p in [
-    ("lagi", r"(\d{1,4}|se|setengah)\s*(menit|mnt|jam|hari|minggu)\s+(?:lagi|lg)"),
+    ("lagi", rf"(\d{{1,4}}|{'|'.join(_ANGKA)})\s*(menit|mnt|jam|hari|minggu|bulan)\s+(?:lagi|lg|ke\s?depan|mendatang)"),
     ("jam", rf"(?:jam|pukul|pkl)\s*(setengah\s+)?(\d{{1,2}})(?:[.:](\d\d))?(?:\s*an)?(?:\s+({_P}))?"),
+    ("jam", rf"()([01]?\d|2[0-3])[.:]([0-5]\d)(?:\s+({_P}))?(?!\s*(?:%|(?:gb|mb|tb|jt|juta|rb|ribu|persen|ghz|k|derajat|menit|km|kg)\b)|[.:]?\d)"),
     ("tgl", rf"(?:tgl|tanggal)\s*(\d{{1,2}})(?:\s+({_B}))?"),
     ("bulan", rf"(\d{{1,2}})\s+({_B})"),
     ("depan", r"(?:minggu|pekan)\s+depan"),
@@ -31,6 +34,8 @@ def find(text: str) -> list[tuple[int, int, str, re.Match]]:
     hasil: list[tuple[int, int, str, re.Match]] = []
     for jenis, pola in POLA:
         for m in pola.finditer(text):
+            if jenis == "jam" and m[1] == "" and _BUKAN_JAM.search(text[:m.start()]):  # "bab 12.30"
+                continue
             if not any(m.start() < e and s < m.end() for s, e, *_ in hasil):
                 hasil.append((m.start(), m.end(), jenis, m))
     return sorted(hasil, key=lambda h: h[0])
@@ -55,13 +60,13 @@ def _parse(text: str, now: datetime, lewat: bool) -> datetime | None:
     periode = None
     for _, _, jenis, m in find(text):
         if jenis == "lagi":
-            n = {"se": 1, "setengah": 0.5}.get(m[1].lower()) or int(m[1])
+            n = _ANGKA.get(m[1].lower()) or int(m[1])
             satuan = m[2].lower()
             if satuan in ("menit", "mnt"):
                 return now + timedelta(minutes=n + lewat)  # menit yang sedang berjalan tidak dihitung, supaya tidak muncul terlalu cepat
             if satuan == "jam":
                 return now + timedelta(hours=n)
-            hari = now.date() + timedelta(days=int(n * (7 if satuan == "minggu" else 1)))
+            hari = now.date() + timedelta(days=int(n * {"minggu": 7, "bulan": 30}.get(satuan, 1)))
         elif jenis == "jam" and jam is None:
             jam, menit = int(m[2]), int(m[3] or 0)
             if m[1]:  # "setengah 9" = 8.30

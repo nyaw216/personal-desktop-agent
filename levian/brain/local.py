@@ -16,10 +16,13 @@ from typing import Any
 
 from levian import config
 from levian.brain import prompt
+from levian.contracts import Plan
 from levian.privacy import egress
 
 log = logging.getLogger("levian")
 _IDLE_SECONDS = 300
+_LONGEST = 60
+"""Detik. Laptop tanpa GPU menulis pelan, tetapi tidak boleh menggantung."""
 
 
 @dataclass(frozen=True)
@@ -86,7 +89,7 @@ class LocalBrain:
         for place in ((), (), ("--device", "none")):  # port acak bisa kebetulan terpakai; percobaan terakhir tanpa GPU, untuk laptop yang GPU-nya tidak ada atau penuh
             self._port = 20000 + secrets.randbelow(29000)
             self._process = subprocess.Popen(
-                [str(self._engine), "-m", str(self.path), "--host", "127.0.0.1", "--port", str(self._port), "-ngl", "99", "-c", "6144", "-np", "1",
+                [str(self._engine), "-m", str(self.path), "--host", "127.0.0.1", "--port", str(self._port), "-ngl", "99", "-c", "8192", "-np", "1",
                  "--no-webui", "--jinja", "--reasoning-budget", "0", "--log-disable", *place],
                 env={**_clean_environment(), "LLAMA_API_KEY": self._key}, cwd=self._engine.parent, creationflags=subprocess.CREATE_NO_WINDOW,
                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -95,7 +98,7 @@ class LocalBrain:
             while time.monotonic() < deadline and self._process.poll() is None and not self._stopping.is_set():
                 try:
                     if egress.loopback(self._port, "/health", None, 1)[0] == 200:
-                        self._ask("halo", 45)  # menghangatkan cache untuk perintah sistem yang panjang
+                        self._ask(prompt.message("halo"), 45)  # menghangatkan cache untuk perintah sistem yang panjang
                         return
                 except (OSError, ValueError):
                     pass
@@ -105,26 +108,30 @@ class LocalBrain:
                 break
         raise LocalUnavailable("Model lokal gagal dimuat.")
 
-    def _ask(self, text: str, timeout: float) -> dict[str, str]:
-        status, reply = egress.loopback(self._port, "/v1/chat/completions", {
+    def _ask(self, text: str, timeout: float, heard: Callable[[str], None] = lambda raw: None) -> Plan:
+        raw, deadline = "", time.monotonic() + _LONGEST
+        for piece in egress.loopback_stream(self._port, "/v1/chat/completions", {
             "messages": [{"role": "system", "content": prompt.system() + self.names()}, {"role": "user", "content": text}],
-            "temperature": 0, "max_tokens": 160, "cache_prompt": True, "chat_template_kwargs": {"enable_thinking": False},
-            "response_format": {"type": "json_schema", "json_schema": {"name": "aksi", "strict": True, "schema": prompt.SCHEMA}},
-        }, timeout, self._key)
-        if status != 200:
-            raise LocalUnavailable(f"Model lokal menjawab galat {status}.")
-        content = re.sub(r"<think>.*?</think>", "", reply["choices"][0]["message"]["content"], flags=re.DOTALL)
-        answer = json.loads(content)
-        return {k: str(answer[k]) for k in ("aksi", "target", "waktu")}
+            "temperature": 0, "max_tokens": 600, "cache_prompt": True, "chat_template_kwargs": {"enable_thinking": False},
+            "response_format": {"type": "json_schema", "json_schema": {"name": "rencana", "strict": True, "schema": prompt.LOCAL_SCHEMA}},
+        }, timeout, self._key):
+            raw += piece
+            heard(raw)
+            if time.monotonic() > deadline or self._stopping.is_set():
+                raise ValueError("terlalu lama")
+        return prompt.read(json.loads(re.sub(r"<think>.*?</think>", "", raw, flags=re.DOTALL)), "otak")
 
-    def understand(self, text: str, timeout: float = 8) -> dict[str, str]:
+    def plan(self, text: str, scene: str = "", heard: Callable[[str], None] = lambda raw: None, timeout: float = 20) -> Plan:
+        """Susun rencana untuk satu pesan. `heard` menerima JSON yang sudah tertulis sejauh ini."""
         with self._lock:
             self._start()
             self._used = time.monotonic()
             try:
-                return self._ask(text, timeout)
+                return self._ask(prompt.message(text, scene), timeout, heard)
             except (OSError, ValueError, KeyError, IndexError, TypeError):
-                raise LocalUnavailable("Model lokal tidak menjawab dengan benar.") from None
+                raise LocalUnavailable("Otak lokal tidak menjawab dengan benar.") from None
+            finally:
+                self._used = time.monotonic()
 
     def warm(self) -> None:
         with self._lock:

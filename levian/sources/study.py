@@ -10,6 +10,7 @@ from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime
+from difflib import SequenceMatcher
 from math import log
 from pathlib import Path
 from urllib.parse import unquote, urlparse
@@ -58,6 +59,52 @@ def scan(root: Path, depth: int = 5, limit: int = 20_000) -> Iterator[File]:
                         yield File(Path(child.path), child.stat().st_mtime)
             except OSError:
                 continue
+
+
+def folders(roots: list[tuple[Path, int]], limit: int = 6000) -> list[Path]:
+    """Folder di bawah tiap akar sampai kedalaman tertentu. Hanya nama yang dibaca."""
+    found: dict[str, Path] = {}
+    stack = [(root, depth) for root, depth in roots if root.is_dir()]
+    while stack and len(found) < limit:
+        folder, depth = stack.pop(0)
+        try:
+            children = [c for c in os.scandir(folder) if c.is_dir() and not c.is_symlink() and not c.is_junction()]
+        except OSError:
+            continue
+        for child in children:
+            if child.name.lower() in _SKIP_DIRS or child.name.startswith((".", "$")):
+                continue
+            found.setdefault(os.path.normcase(child.path), Path(child.path))
+            if depth > 1:
+                stack.append((Path(child.path), depth - 1))
+    return list(found.values())
+
+
+def _alike(word: str, name: str) -> bool:
+    return word == name or len(word) >= 4 and word[0] == name[:1] and SequenceMatcher(None, word, name).ratio() >= 0.8
+
+
+def find_folders(target: str, where: str, known: list[Path], nicknames: dict[str, list[str]], limit: int = 3) -> list[Path]:
+    """Folder yang paling cocok, terbaik lebih dulu. Kata boleh cocok dengan nama foldernya atau induknya, jadi "manpro yang bismillah presentasi" tetap ketemu.
+
+    Lebih dari satu hasil berarti sama-sama kuat dan user harus memilih."""
+    def parts(name: str) -> list[str]:
+        return [w for w in re.split(r"[\W_]+", re.sub(r"([a-z])([A-Z])", r"\1 \2", name).lower()) if w]
+
+    leaf_words, parent_words = parts(target), parts(where)
+    scored = []
+    for path in known:
+        leaf = parts(path.name) + [w for n in nicknames.get(path.name, []) for w in parts(n)]
+        above = [w for p in path.parts[-5:-1] for w in (*parts(p), *(x for n in nicknames.get(p, []) for x in parts(n)))]
+        own = [w for w in leaf_words if any(_alike(w, n) for n in leaf)]
+        upper = [w for w in leaf_words if w not in own and any(_alike(w, n) for n in above)]
+        placed = sum(any(_alike(w, n) for n in (*above, *leaf)) for w in parent_words)
+        if not own or len(own) + len(upper) < len(leaf_words) * 0.6:
+            continue
+        spare = sum(not any(_alike(w, n) for w in own) for n in parts(path.name))  # "Bismillah" saja tidak seyakin "Bismillah Presentasi"
+        scored.append((len(own) + 0.6 * len(upper) + 0.8 * placed - 0.3 * spare, path))
+    best = max((s for s, _ in scored), default=0)
+    return [p for s, p in sorted(scored, key=lambda x: (-x[0], len(x[1].parts))) if s >= best - 0.05][:limit]
 
 
 def documents() -> Path:
@@ -145,6 +192,12 @@ def search(query: str, files: list[File], limit: int = 5) -> list[File]:
             scored.append((matched, hits, f.modified, f))
     best = max((s[0] for s in scored), default=0)
     return [s[3] for s in sorted((s for s in scored if s[0] == best), key=lambda s: s[:3], reverse=True)[:limit]]
+
+
+def named(query: str, file: File) -> bool:
+    """Setiap kata yang bermakna ada di nama file atau foldernya. "laporan akhir" tidak boleh membuka "modul 7 routing"."""
+    wanted, name = words(query) or [w for w in query.lower().split() if len(w) > 1], f"{file.path.parent.name} {file.path.name}".lower()
+    return bool(wanted) and all(w in name for w in wanted)
 
 
 def first_page(path: Path) -> str:

@@ -9,7 +9,7 @@ import pytest
 from levian import routines
 from levian.actions import launch, work
 from levian.contracts import Catalog, Command, Entry, Guess, Item, Question
-from levian.engine import called
+from levian.social import called
 from levian.privacy import red
 from levian.privacy.redact import Mask
 from levian.router.resolve import match, resolve
@@ -26,7 +26,7 @@ def test_a_half_matching_title_is_asked_not_finished(ctx):
     ctx.memory.add_task("Kuis AI", "", datetime.now() + SOON)
     levian = engine(ctx, Guess("tandai_selesai", "kuis statistik", confidence=SURE))
     reply = levian.command("kuis statistik sudah selesai")
-    assert reply["status"] == "pilih" and [o["label"] for o in reply["options"]] == ["Kuis AI"] and len(ctx.memory.tasks()) == 1
+    assert reply["status"] == "pilih" and [o["label"].split(",")[0] for o in reply["options"]] == ["Kuis AI"] and len(ctx.memory.tasks()) == 1
     assert levian.choose(reply["options"][0]["token"])["status"] == "selesai" and ctx.memory.tasks() == []
 
 
@@ -132,7 +132,7 @@ def test_partial_opening_is_not_reported_as_done(ctx, monkeypatch):
 def test_why_the_outside_ai_was_not_used_is_told(ctx):
     ctx.settings.update(brain_mode="otomatis")
     levian = engine(ctx, Guess("tanya", confidence=UNSURE))
-    levian.gateway.understand = lambda *a: (_ for _ in ()).throw(work_unavailable())
+    levian.gateway.plan = lambda *a: (_ for _ in ()).throw(work_unavailable())
     assert "Jatahnya" in " ".join(levian.command("anu itu lho")["details"])
 
 
@@ -327,6 +327,6 @@ def test_names_on_this_laptop_are_only_for_the_local_model(ctx, monkeypatch, tmp
     from levian.privacy.gateway import Gateway
     assert "toko" in prompt.names(ctx.catalog) and "NLP" in prompt.names(ctx.catalog)
     sent = []
-    monkeypatch.setattr(egress, "post_ai", lambda body, key, to: sent.append(body.decode()) or {"content": [{"type": "text", "text": '{"aksi":"tanya","target":"","waktu":""}'}], "usage": {"input_tokens": 1, "output_tokens": 1}, "stop_reason": "end_turn"})
-    Gateway(tmp_path / "g.db", private=lambda: False, limit_usd=lambda: 3.0, key=lambda _: "x").understand("lanjut yang kemarin", ctx.catalog)
+    monkeypatch.setattr(egress, "post_ai", lambda body, key, to: sent.append(body.decode()) or {"content": [{"type": "text", "text": '{"maksud":"uji","langkah":[],"jawab":"halo"}'}], "usage": {"input_tokens": 1, "output_tokens": 1}, "stop_reason": "end_turn"})
+    Gateway(tmp_path / "g.db", private=lambda: False, limit_usd=lambda: 3.0, key=lambda _: "x").plan("lanjut yang kemarin", ctx.catalog)
     assert sent and "toko" not in sent[0] and "Yang ada di laptop ini" not in sent[0]

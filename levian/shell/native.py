@@ -14,7 +14,7 @@ u32.FindWindowW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR]
 u32.GetWindowLongW.argtypes, u32.SetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int], [wintypes.HWND, ctypes.c_int, ctypes.c_long]
 u32.SetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int, wintypes.HWND]
 u32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, *[ctypes.c_int] * 4, wintypes.UINT]
-u32.SetForegroundWindow.argtypes = u32.IsWindow.argtypes = [wintypes.HWND]
+u32.SetForegroundWindow.argtypes = u32.IsWindow.argtypes = u32.IsIconic.argtypes = [wintypes.HWND]
 u32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
 u32.PostThreadMessageW.argtypes = [wintypes.DWORD, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
 
@@ -51,6 +51,11 @@ def to_bottom(handle: int) -> None:
     u32.SetWindowPos(handle, _BOTTOM, 0, 0, 0, 0, _NOSIZE | _NOMOVE | _NOACTIVATE_POS)
 
 
+def allow_typing(handle: int) -> None:
+    """Klik pada jendela ini boleh mengaktifkannya. Tanpa ini, ketikan tetap jatuh ke desktop."""
+    u32.SetWindowLongW(handle, _EXSTYLE, u32.GetWindowLongW(handle, _EXSTYLE) & ~_NOACTIVATE)
+
+
 def hide_from_switcher(handle: int) -> None:
     u32.SetWindowLongW(handle, _EXSTYLE, u32.GetWindowLongW(handle, _EXSTYLE) | _TOOL)
 
@@ -66,7 +71,7 @@ def ghost(handle: int, click_through: bool) -> None:
 
 def bring_forward(handle: int) -> None:
     """Windows menolak perebutan fokus dari latar; penekan pintasan global diizinkan, jadi cukup diminta langsung."""
-    u32.ShowWindow(handle, 5)
+    u32.ShowWindow(handle, 9 if u32.IsIconic(handle) else 5)
     if not u32.SetForegroundWindow(handle):
         current = u32.GetWindowThreadProcessId(u32.GetForegroundWindow(), None)
         ours = k32.GetCurrentThreadId()

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import datetime
@@ -11,6 +13,7 @@ from typing import Any
 from levian.config import Settings
 from levian.contracts import ACTIONS, Catalog, Command
 from levian.memory.db import Memory
+from levian.router.resolve import PENGISI, SAMBUNG, match, tokens
 from levian.sources.apps import App
 
 
@@ -46,12 +49,22 @@ class Outcome:
 
 
 @dataclass(frozen=True)
+class Choice:
+    id: str
+    label: str
+    note: str
+    checked: bool = True
+
+
+@dataclass(frozen=True)
 class Preview:
     label: str
     details: tuple[str, ...]
     message: str
     command: Command
     """Yang dijalankan bila disetujui: persis yang ditampilkan, bukan dihitung ulang."""
+    choices: tuple[Choice, ...] = ()
+    """Bila lebih dari satu benda: user boleh melepas centangnya."""
 
 
 class ActionError(Exception):
@@ -81,6 +94,37 @@ def register(name: str, run: Callable, verify: Callable, preview: Callable | Non
 
 def with_message(outcome: Outcome, message: str) -> Outcome:
     return replace(outcome, message=message)
+
+
+_ABOUT_PLACE = re.compile(r"\b(?:semester|smt|sem)\s*(?:\d+|satu|dua|tiga|empat|lima|enam|tujuh|delapan)?\b|\b(?:mata\s*kuliah|matkul|mk|kuliah|folder|direktori|directory|dir|documents?|dokumen|proyek|project|repo|nya)\b", re.I)
+
+
+def place(ctx: Context, text: str) -> tuple[Path | None, str]:
+    """(folder mata kuliah atau proyek yang disebut, kata lain yang tersisa). Dua mata kuliah sekaligus berarti tidak ada yang mengunci."""
+    pool = [(kind, e) for kind, homes in (("matkul", ctx.courses), ("proyek", ctx.projects)) for e in ctx.catalog.of(kind) if e.id in homes]
+    hits = [(start, end, same[0]) for start, end, same in match(text, pool) if len(same) == 1]
+    if len({(kind, e.id) for _, _, (kind, e) in hits}) != 1:
+        return None, text
+    kind, entry = hits[0][2]
+    rest = text
+    for start, end, _ in sorted(hits, key=lambda h: -h[0]):
+        rest = f"{rest[:start]} {rest[end:]}"
+    left = [w for w, _, _ in tokens(_ABOUT_PLACE.sub(" ", rest)) if w not in PENGISI | SAMBUNG and w not in ("di", "ke", "dari", "isi", "dalam")]
+    return (ctx.courses if kind == "matkul" else ctx.projects)[entry.id], " ".join(left)
+
+
+def empty(folder: Path) -> bool:
+    return contents(folder) == "Isinya masih kosong."
+
+
+def contents(folder: Path, limit: int = 8) -> str:
+    """Isi folder dalam satu baris; subfolder lebih dulu."""
+    try:
+        found = sorted((e for e in os.scandir(folder) if not e.name.startswith((".", "~$", "$")) and e.name != "desktop.ini"), key=lambda e: (not e.is_dir(), e.name.lower()))
+    except OSError:
+        return "Isinya tidak bisa kubaca."
+    more = f", dan {len(found) - limit} lagi" if len(found) > limit else ""
+    return f"Isinya: {', '.join(e.name for e in found[:limit])}{more}" if found else "Isinya masih kosong."
 
 
 def names(values: list[str]) -> str:

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import replace
-from datetime import datetime
+from datetime import datetime, timedelta
 from difflib import SequenceMatcher
 
 from levian.contracts import ACTIONS, MODES, Catalog, Command, Entry, Guess, Item, Question
@@ -23,7 +23,7 @@ tutup close app aplikasi nya the mau pengen pgn lagi lg""".split())
 UMUM = set("""tugas tugasku kuis ujian file file2 berkas dokumen gambar foto riset new baru test tes print lag proyek project
 nonton kuliah kelas kampus catatan laptop komputer folder data kerja game main lagi mana apa""".split())
 _KERJA = {"buka", "bukain", "open", "tutup", "close", "matiin", "jalanin", "nyalain"}
-_LARANG = re.compile(r"\b((?:jangan|jgn|jngn|jgan)(?!\s+(?:lupa|lp|sampai|sampe|ampe|smp|smpe|kasih|biarin|lama|nanya|banyak))|(?:ga|gak|g|nggak|ngga|gk)\s?usah|(?:ga|gak|gk)\s?jadi|batal(?:in|kan)?)\b", re.I)
+_LARANG = re.compile(r"\b((?:j+a+n+g+a+n+|jgn|jngn|jgan)(?!\s+(?:lupa|lp|sampai|sampe|ampe|smp|smpe|kasih|biarin|lama|nanya|banyak))|(?:ga|gak|g|nggak|ngga|gk)\s?usah|(?:ga|gak|gk)\s?jadi|batal(?:in|kan)?)\b", re.I)
 # Aksi yang kata "jangan"-nya bisa jadi bagian dari isi.
 _ISI_BEBAS = {"catat", "ingatkan", "tambah_tugas", "serahkan_ke_claude"}
 # Menghapus tidak pernah termasuk kemampuan Levian, apa pun tebakan mesinnya.
@@ -184,7 +184,7 @@ def _disebut(text: str, item: Entry) -> bool:
         for k in calon:
             if len(bagian) > 1 and k == "".join(b[0] for b in bagian):
                 return True
-            if len(k) >= 3 and k[0] == rapat[0] and (SequenceMatcher(None, k, rapat).ratio() >= 0.65 or len(k) * 3 >= len(rapat) and _urut(k, rapat)):
+            if len(k) >= 3 and k[0] == rapat[0] and (SequenceMatcher(None, k, rapat).ratio() >= (0.65 if len(rapat) > 4 else 0.8) or len(k) * 3 >= len(rapat) and _urut(k, rapat)):
                 return True
     return False
 
@@ -237,6 +237,8 @@ def _luruskan(guess: Guess, text: str, catalog: Catalog) -> Guess:
     if action == "status_git" and re.search(r"\brepo", text, re.I) and (benda := _satu(text, catalog, "situs")):
         return replace(guess, action="buka_situs", target=benda[1].label)
     if action in _BUKA:
+        if guess.source != "lokal" and guess.target.strip() and len(text.split()) > 10:
+            text = guess.target  # pesan panjang berisi beberapa hal; yang berlaku bagian yang ditunjuk otak
         kuliah = _satu(text, catalog, "matkul")
         if kuliah and _DOKUMEN.search(text) and (action != "buka_proyek" or re.search(r"\bbuka", text, re.I)):
             kata = [t for t, _, _ in tokens(text) if t not in PENGISI | SAMBUNG and t not in {"bukain", "bukakan", "ppt", "slide", "pdf", "file"}]
@@ -305,7 +307,14 @@ def _isi(guess: Guess, action: str, text: str, catalog: Catalog, now: datetime) 
     if action == "cek_tugas":
         hasil = match(text, _pool(catalog, "matkul"))
         items = tuple(dict.fromkeys(_item(*isi[0]) for _, _, isi in hasil if len(isi) == 1))
-        return Command(action, items, when=timeparse.parse(guess.time or text, now), source=kirim)
+        said = f"{guess.time}, {text}"  # otak kadang hanya menyalin waktu pertama
+        times = [t for t in (timeparse.parse(said[s:e], now) for s, e, *_ in timeparse.find(said)) if t]
+        if re.search(r"\b(?:minggu|pekan)\s+ini\b", said, re.I):
+            times.append(now + timedelta(days=6 - now.weekday()))
+        last = max(times, default=None)  # "besok atau lusa": sampai yang paling akhir
+        if last and re.search(r"\bhari\s+(?:se(?:telah|sudah)|berikut)nya\b", said, re.I):
+            last += timedelta(days=1)
+        return Command(action, items, when=last, source=kirim)
 
     if spec.target == "tidak":
         return Command(action, text=text if action == "cek_laptop" else "", source=kirim)  # pertanyaannya menentukan angka mana yang disebut dulu

@@ -3,16 +3,20 @@
 from __future__ import annotations
 
 import hmac
+import json
 import logging
 import mimetypes
+import queue
 import re
+import threading
+from collections.abc import Callable, Iterator
 from datetime import datetime, timedelta
 from typing import Annotated, Any, Literal
 
 import keyring
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
@@ -36,12 +40,20 @@ class _Body(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+_Skip = Annotated[list[Annotated[str, Field(max_length=300)]], Field(max_length=100)]
+
+
 class Text(_Body):
     text: Annotated[str, Field(max_length=5000)]
+    skip: _Skip | None = None
 
 
 class Token(_Body):
     token: Annotated[str, Field(max_length=64)]
+
+
+class Choose(Token):
+    skip: _Skip = []
 
 
 class ReplyId(_Body):
@@ -120,13 +132,69 @@ def create_app(token: str, port: int, runtime: Runtime) -> FastAPI:
         runtime.on_change()
         return reply
 
+    def flowing(deed: Callable[[Callable[[dict[str, Any]], None]], dict[str, Any]]) -> StreamingResponse:
+        """Satu baris JSON per kejadian, supaya user melihat prosesnya. Baris terakhir selalu jawabannya.
+
+        Pekerjaannya tetap diselesaikan walau jendelanya ditutup di tengah jalan; hasilnya tersimpan di obrolan."""
+        events: queue.SimpleQueue[dict[str, Any] | None] = queue.SimpleQueue()
+
+        def work_() -> None:
+            try:
+                events.put({"type": "akhir", "reply": answered(deed(events.put))})
+            except Exception as error:
+                log.error("aliran jawaban putus: %s", type(error).__name__)
+            finally:
+                events.put(None)
+
+        def lines() -> Iterator[str]:
+            while (event := events.get()) is not None:
+                yield json.dumps(event, ensure_ascii=False) + "\n"
+
+        threading.Thread(target=work_, name="levian-jawab", daemon=True).start()
+        return StreamingResponse(lines(), media_type="application/x-ndjson")
+
     @app.post("/api/command")
-    def command(body: Text) -> dict[str, Any]:
-        return answered(runtime.engine.command(body.text))
+    def command(body: Text) -> StreamingResponse:
+        return flowing(lambda emit: runtime.engine.command(body.text, emit, body.skip))
 
     @app.post("/api/choose")
-    def choose(body: Token) -> dict[str, Any]:
-        return answered(runtime.engine.choose(body.token))
+    def choose(body: Choose) -> StreamingResponse:
+        return flowing(lambda emit: runtime.engine.choose(body.token, body.skip, emit))
+
+    @app.post("/api/stop")
+    def stop() -> dict[str, Any]:
+        runtime.engine.stop()
+        return {"ok": True}
+
+    @app.get("/api/chats")
+    def chats() -> dict[str, Any]:
+        return {"chats": runtime.memory.chats(), "current": runtime.engine.talk.chat}
+
+    @app.get("/api/chats/{chat_id}")
+    def chat(chat_id: int) -> dict[str, Any]:
+        rows = [{"id": m["id"], "at": m["at"], "role": m["role"], "text": m["text"], "data": m["data"]} for m in runtime.memory.messages(chat_id)]
+        return {"messages": rows, "waiting": runtime.engine.talk.asking() if chat_id == runtime.engine.talk.chat else None}
+
+    def moved(chat_id: int | None) -> dict[str, Any]:
+        runtime.engine.open_chat(chat_id)
+        runtime.on_change()
+        return {"current": runtime.engine.talk.chat}
+
+    @app.post("/api/chats")
+    def new_chat() -> dict[str, Any]:
+        return moved(None)
+
+    @app.post("/api/chats/{chat_id}/open")
+    def open_chat(chat_id: int) -> dict[str, Any]:
+        return moved(chat_id if runtime.memory.messages(chat_id, 1) else None)
+
+    @app.delete("/api/chats/{chat_id}")
+    def delete_chat(chat_id: int) -> dict[str, Any]:
+        return {"deleted": runtime.engine.forget_chat(chat_id), "current": runtime.engine.talk.chat}
+
+    @app.delete("/api/chats")
+    def delete_chats() -> dict[str, Any]:
+        return {"deleted": runtime.engine.forget_chat(None), "current": None}
 
     @app.post("/api/cancel")
     def cancel(body: Token) -> dict[str, Any]:

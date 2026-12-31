@@ -12,7 +12,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from levian.actions import launch
-from levian.actions.base import ActionError, Context, Outcome, Preview, names, register, with_message
+from levian.actions.base import ActionError, Context, Outcome, Preview, names, place, register, with_message
 from levian.contracts import Command, Item
 from levian.privacy import red
 from levian.sources import laptop, study, win
@@ -74,6 +74,8 @@ def open_work(ctx: Context, cmd: Command) -> Outcome:
 
 
 def check_titles(ctx: Context, cmd: Command, outcome: Outcome) -> Outcome | None:
+    if outcome.proof is None:  # tidak ada yang dibuka, baru menawarkan
+        return outcome
     found = _wait_title(outcome.proof)
     if not found:
         return None
@@ -87,8 +89,46 @@ def _files(ctx: Context) -> list[study.File]:
     return [f for root in roots for f in study.scan(root) if f.suffix in study.OPENABLE]
 
 
+_KINDS = ((r"pdf", (".pdf",)), (r"pptx?|slides?|powerpoint", (".ppt", ".pptx")), (r"docx?|word", (".doc", ".docx")), (r"xlsx?|excel|spreadsheet", (".xls", ".xlsx")))
+_ANY_FILE = re.compile(r"\b(?:file|berkas|dokumen|materi|bahan|semua|apa|apa aja|slides?|pptx?|pdf|docx?|xlsx?|word|excel|powerpoint|nya)\b", re.I)
+
+
+def _look(ctx: Context, text: str) -> tuple[list[study.File], str, Path | None, list[study.File]]:
+    """(yang cocok, kata yang dicari, folder yang disebut, isi folder itu). Folder yang disebut mengunci pencarian: "materi jarkom" tidak pernah berisi file NLP."""
+    root, rest = place(ctx, text)
+    files, asked = _files(ctx), text.lower().strip()
+    if whole := [f for f in files if f.path.name.lower() in asked or "." in asked and len(asked) > 4 and f.path.name.lower().endswith(asked)]:
+        return whole, text, None, []  # nama lengkapnya disebut, jadi tidak perlu ditafsirkan
+    if root is None:
+        return study.search(text, files), text, None, []
+    mine = [f for f in files if root in f.path.parents or place(ctx, f.path.stem)[0] == root]
+    if root not in ctx.courses.values():
+        mine += [f for f in study.scan(root) if f.suffix in study.OPENABLE]
+    kinds = [s for pattern, suffixes in _KINDS if re.search(rf"\b(?:{pattern})\b", rest, re.I) for s in suffixes]
+    typed = [f for f in mine if f.suffix in kinds] if kinds else mine
+    exact = study.search(rest, typed) if rest else []
+    left = " ".join(_ANY_FILE.sub(" ", rest).split())
+    return exact or (study.search(left, typed) if left else [] if kinds and not typed else sorted(typed, key=lambda f: -f.modified)[:5]), rest, root, sorted(mine, key=lambda f: -f.modified)
+
+
+def _instead(ctx: Context, root: Path, inside: list[study.File], rest: str) -> Outcome:
+    """Yang dicari tidak ada, jadi sebutkan yang ada, termasuk yang namanya cocok di tempat lain."""
+    missing = f"Tidak ada file \"{rest}\" di {root.name}." if rest else f"Belum ada dokumen di {root.name}."
+    elsewhere = [f for f in study.search(rest, _files(ctx)) if study.named(rest, f) and f not in inside][:3] if rest else []
+    if elsewhere:
+        options = tuple((f.path.name, Command("buka_file", text=str(f.path), source="klik")) for f in elsewhere)
+        return Outcome(f"{missing} Yang namanya cocok ada di tempat lain. Yang ini?", tuple(f"{f.path.name}, di {f.path.parent.name}" for f in elsewhere), options, proof=None)
+    options = tuple((f.path.name, Command("buka_file", text=str(f.path), source="klik")) for f in inside[:3])
+    return Outcome(f"{missing} Yang ada di sana ini. Mau kubuka salah satunya?" if inside else missing, tuple(f"{f.path.name}, di {f.path.parent.name}" for f in inside[:6]), options, proof=None)
+
+
 def find_file(ctx: Context, cmd: Command) -> Outcome:
-    found = study.search(cmd.text, _files(ctx))
+    found, rest, root, inside = _look(ctx, cmd.text)
+    if not found and root:
+        return _instead(ctx, root, inside, rest)
+    if not found and (places := study.find_folders(cmd.text, "", study.folders([(r, 3) for r in {*(p.parent for p in ctx.courses.values()), Path.home() / "Desktop", Path.home() / "Downloads"}]), {}, 5)):
+        options = tuple((f"Buka {p.name} ({p.parent.name})", Command("buka_folder", (Item("folder", str(p), p.name),), text=p.name, source="klik")) for p in places[:3])
+        return Outcome(f"Tidak ada file bernama \"{cmd.text}\", tapi ada foldernya. Mau kubuka?", tuple(f"{p.name}, di {p.parent.name}" for p in places), options, proof=None)
     if not found:
         return Outcome(f"Tidak ada file yang cocok dengan \"{cmd.text}\" di folder kuliah, Downloads, atau Desktop.", proof=[])
     rows = tuple(f"{f.path.name}, di {f.path.parent.name}" for f in found)
@@ -97,13 +137,15 @@ def find_file(ctx: Context, cmd: Command) -> Outcome:
 
 
 def check_found(ctx: Context, cmd: Command, outcome: Outcome) -> Outcome | None:
-    return outcome if all(f.path.exists() for f in outcome.proof) else None
+    return outcome if all(f.path.exists() for f in outcome.proof or ()) else None
 
 
 def open_file(ctx: Context, cmd: Command) -> Outcome:
     files = _files(ctx)
     exact = [f for f in files if str(f.path) == cmd.text]
-    found = exact or study.search(cmd.text, files)
+    found, rest, root, inside = (exact, "", None, []) if exact else _look(ctx, cmd.text)
+    if root and (not found or not study.named(rest, found[0])):
+        return _instead(ctx, root, inside, rest)
     if not found:
         raise ActionError(f"Tidak ada file yang cocok dengan \"{cmd.text}\".")
     path = found[0].path
@@ -118,14 +160,20 @@ def list_tasks(ctx: Context, cmd: Command) -> Outcome:
     now, rows = ctx.now(), ctx.memory.tasks()
     if cmd.items:
         rows = [t for t in rows if t["course"] == cmd.items[0].id]
+    scope, every = f" {cmd.items[0].label}" if cmd.items else "", rows
     if cmd.when:
         rows = [t for t in rows if datetime.fromisoformat(t["due"]) <= cmd.when.replace(hour=23, minute=59)]
-    scope = f" {cmd.items[0].label}" if cmd.items else ""
+    if not rows and every:  # "tidak ada" harus jelas tidak ada yang mana
+        return Outcome(f"Sampai {when(cmd.when.replace(hour=23, minute=59), now)} tidak ada tugas{scope} yang jatuh tempo. Yang paling dekat ini.", tuple(f"{t['title']}: {when(datetime.fromisoformat(t['due']), now)}" for t in every[:3]))
     if not rows:
         return Outcome(f"Tidak ada tugas{scope} yang tercatat. Kasih tahu aku kalau ada, misalnya \"tubes dikumpul Jumat jam 23.59\".")
     late = [t for t in rows if datetime.fromisoformat(t["due"]) < now]
     soon = [t for t in rows if t not in late and datetime.fromisoformat(t["due"]) - now <= timedelta(days=3)]
-    head = f"{len(late)} tugas{scope} sudah lewat tenggat." if late else f"{len(soon)} tugas{scope} dalam 3 hari ini." if soon else f"Tidak ada yang mendesak, {len(rows)} tugas{scope} masih jauh."
+    if cmd.when:  # saringannya disebut, supaya user tahu masih ada yang di luar itu
+        after = len(every) - len(rows)
+        head = f"Sampai {when(cmd.when, now).rsplit(' ', 1)[0]} ada {len(rows)} tugas{scope}{f', {len(late)} sudah lewat tenggat' if late else ''}." + (f" Setelah itu masih ada {after} lagi." if after else "")
+    count = f"{len(rows)} tugas{scope} belum selesai"
+    head = head if cmd.when else f"{count}, {len(late)} sudah lewat tenggat." if late else f"{count}, {len(soon)} di antaranya dalam 3 hari ini." if len(soon) < len(rows) and soon else f"{len(soon)} tugas{scope} dalam 3 hari ini." if soon else f"Tidak ada yang mendesak, {len(rows)} tugas{scope} masih jauh."
     quiz = any(re.search(r"\b(kuis|quiz|ujian|uts|uas)\b", t["title"], re.IGNORECASE) for t in soon)
     layout = (("Siapkan layar kuis", Command("jalankan_mode", (Item("mode", "kuis", "kuis"),), source="klik")),) if quiz else ()
     return Outcome(head, tuple(f"{t['title']}: {when(datetime.fromisoformat(t['due']), now)}" for t in rows[:8]), layout)
@@ -145,6 +193,10 @@ def add_task(ctx: Context, cmd: Command) -> Outcome:
     if cmd.when < ctx.now():
         raise ActionError(f"Tenggat itu sudah lewat ({when(cmd.when, ctx.now())}). Coba tulis tanggalnya lebih lengkap.")
     course = next((i for i in cmd.items if i.kind == "matkul"), None) or _course_in(ctx, cmd.text)
+    same = next((t for t in ctx.memory.tasks() if set(study.words(cmd.text)) and set(study.words(cmd.text)) == set(study.words(t["title"]))), None)
+    if same:
+        ctx.memory.move_task(same["id"], cmd.when)
+        return Outcome(f"{same['title']} sudah tercatat, jadi tenggatnya kuganti ke {when(cmd.when, ctx.now())}.", proof=same["id"])
     task = ctx.memory.add_task(cmd.text.strip(), course.id if course else "", cmd.when)
     return Outcome(f"Dicatat: {cmd.text.strip()}, tenggat {when(cmd.when, ctx.now())}.", proof=task)
 
@@ -154,18 +206,22 @@ def check_task(ctx: Context, cmd: Command, outcome: Outcome) -> Outcome | None:
 
 
 def finish(ctx: Context, cmd: Command) -> Outcome:
-    rows = ctx.memory.tasks()
+    rows, drop = ctx.memory.tasks(), cmd.where == "coret"
+    ask = "Yang mana yang mau dicoret?" if drop else "Yang mana yang sudah selesai?"
+    pick = lambda some: tuple((f"{t['title']}, {when(datetime.fromisoformat(t['due']), ctx.now())}", Command("tandai_selesai", text=str(t["id"]), source="klik", where=cmd.where)) for t in some[:4])  # noqa: E731
     exact = [t for t in rows if cmd.source == "klik" and str(t["id"]) == cmd.text]
     wanted = set(study.words(cmd.text)) or set(cmd.text.lower().split())
     scored = [(len(wanted & set((t["title"] + " " + t["course"]).lower().split())), t) for t in rows]
     best = max((s for s, _ in scored), default=0)
     found = exact or [t for s, t in scored if s == best and s > 0]
+    if not found and rows:
+        return Outcome(ask, options=pick(rows), proof=None)
     if not found:
-        raise ActionError("Tidak ada tugas tercatat yang cocok." if rows else "Belum ada tugas yang tercatat.")
+        raise ActionError("Belum ada tugas yang tercatat.")
     if len(found) > 1 or not exact and best < len(wanted):  # "kuis statistik" tidak boleh menandai "Kuis AI"
-        return Outcome("Yang mana yang sudah selesai?" if len(found) > 1 else "Maksudmu yang ini?", options=tuple((t["title"], Command("tandai_selesai", text=str(t["id"]), source="klik")) for t in found[:3]), proof=None)
+        return Outcome(ask if len(found) > 1 else "Maksudmu yang ini?", options=pick(found), proof=None)
     ctx.memory.finish_task(found[0]["id"])
-    return Outcome(f"Mantap, {found[0]['title']} kutandai selesai.", proof=found[0]["id"])
+    return Outcome(f"{found[0]['title']} kucoret dari daftar tugas." if drop else f"Mantap, {found[0]['title']} kutandai selesai.", proof=found[0]["id"])
 
 
 def check_finish(ctx: Context, cmd: Command, outcome: Outcome) -> Outcome | None:

@@ -20,8 +20,19 @@ CREATE TABLE IF NOT EXISTS corrections(id INTEGER PRIMARY KEY, at TEXT NOT NULL,
 CREATE TABLE IF NOT EXISTS sessions(boot TEXT PRIMARY KEY, at TEXT NOT NULL, apps TEXT NOT NULL, project TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS routines(id INTEGER PRIMARY KEY, at TEXT NOT NULL, key TEXT NOT NULL UNIQUE, label TEXT NOT NULL, steps TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS choices(text TEXT PRIMARY KEY, at TEXT NOT NULL, action TEXT NOT NULL, item TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS chats(id INTEGER PRIMARY KEY, at TEXT NOT NULL, title TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY, chat INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE, at TEXT NOT NULL, role TEXT NOT NULL, text TEXT NOT NULL, data TEXT NOT NULL DEFAULT '{}');
+CREATE INDEX IF NOT EXISTS messages_chat ON messages(chat, id);
 CREATE TABLE IF NOT EXISTS moves(id INTEGER PRIMARY KEY, batch TEXT NOT NULL, source TEXT NOT NULL, target TEXT NOT NULL);
 """
+
+
+def _clean(value: Any) -> Any:
+    if isinstance(value, str):
+        return scrub(value)
+    if isinstance(value, dict):
+        return {k: _clean(v) for k, v in value.items()}
+    return [_clean(v) for v in value] if isinstance(value, (list, tuple)) else value
 
 
 class Memory:
@@ -30,6 +41,8 @@ class Memory:
         self._db = sqlite3.connect(path, check_same_thread=False, isolation_level=None, timeout=5)
         self._db.row_factory = sqlite3.Row
         self._db.execute("PRAGMA journal_mode=WAL")
+        self._db.execute("PRAGMA foreign_keys=ON")
+        self._db.execute("PRAGMA secure_delete=ON")  # obrolan yang dihapus user tidak boleh tersisa di berkas
         self._db.executescript(_SCHEMA)
         self.prune()
 
@@ -43,7 +56,7 @@ class Memory:
 
     def prune(self, now: datetime | None = None) -> None:
         limit = ((now or datetime.now()) - timedelta(days=RETENTION_DAYS)).isoformat()
-        for table, column in (("history", "at"), ("corrections", "at"), ("choices", "at"), ("sessions", "at"), ("cards", "at"), ("tasks", "done_at")):
+        for table, column in (("history", "at"), ("corrections", "at"), ("choices", "at"), ("sessions", "at"), ("cards", "at"), ("messages", "at"), ("chats", "at"), ("tasks", "done_at")):
             self._run(f"DELETE FROM {table} WHERE {column} IS NOT NULL AND {column}<?", limit)
 
     # Tugas
@@ -52,6 +65,12 @@ class Memory:
 
     def tasks(self) -> list[dict[str, Any]]:
         return self._run("SELECT * FROM tasks WHERE done_at IS NULL ORDER BY due")
+
+    def move_task(self, task_id: int, due: datetime) -> None:
+        """Ganti tenggat. Peringatan untuk tenggat lama dibuang supaya yang baru dibuat ulang."""
+        with self._lock:
+            self._db.execute("DELETE FROM cards WHERE source LIKE ?", (f"tenggat-{int(task_id)}-%",))
+            self._db.execute("UPDATE tasks SET due=? WHERE id=?", (due.isoformat(timespec="minutes"), task_id))
 
     def finish_task(self, task_id: int) -> bool:
         with self._lock:
@@ -125,6 +144,34 @@ class Memory:
     def last_session(self, boot: str) -> dict[str, Any] | None:
         rows = self._run("SELECT * FROM sessions WHERE boot<>? ORDER BY at DESC LIMIT 1", boot)
         return {**rows[0], "apps": json.loads(rows[0]["apps"])} if rows else None
+
+    # Obrolan
+    def new_chat(self, title: str) -> int:
+        return self._insert("INSERT INTO chats(at,title) VALUES(?,?)", datetime.now().isoformat(timespec="seconds"), scrub(title)[:80])
+
+    def chats(self, limit: int = 200) -> list[dict[str, Any]]:
+        return self._run("SELECT id,at,title FROM chats ORDER BY at DESC, id DESC LIMIT ?", limit)
+
+    def say(self, chat: int, role: str, text: str, data: dict[str, Any] | None = None) -> int:
+        """Satu ucapan. Semua teksnya dibersihkan dulu, termasuk yang ada di dalam rinciannya."""
+        now = datetime.now().isoformat(timespec="seconds")
+        with self._lock:
+            row = self._insert("INSERT INTO messages(chat,at,role,text,data) VALUES(?,?,?,?,?)", chat, now, role, scrub(text), json.dumps(_clean(data or {}), ensure_ascii=False))
+            self._run("UPDATE chats SET at=? WHERE id=?", now, chat)
+            return row
+
+    def messages(self, chat: int, limit: int = 400) -> list[dict[str, Any]]:
+        rows = self._run("SELECT * FROM (SELECT * FROM messages WHERE chat=? ORDER BY id DESC LIMIT ?) ORDER BY id", chat, limit)
+        return [{**r, "data": json.loads(r["data"])} for r in rows]
+
+    def delete_chat(self, chat: int | None = None) -> int:
+        """Satu obrolan, atau semuanya bila tidak disebut. Salinan kalimatnya di riwayat perintah ikut hilang, juga dari berkas jurnal."""
+        only, which = ("", ()) if chat is None else (" WHERE {}=?", (chat,))
+        with self._lock:
+            self._db.execute(f"DELETE FROM history WHERE id IN (SELECT json_extract(data,'$.id') FROM messages{only.format('chat')})", which)
+            gone = self._db.execute(f"DELETE FROM chats{only.format('id')}", which).rowcount
+            self._db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            return gone
 
     # Pemindahan file, supaya bisa dikembalikan
     def add_move(self, batch: str, source: str, target: str) -> None:

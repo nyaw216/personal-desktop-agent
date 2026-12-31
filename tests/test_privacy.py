@@ -47,8 +47,8 @@ class Wire:
     def __call__(self, body: bytes, key: str, to):
         self.sent.append(body.decode())
         if to.id == "gemini":
-            return {"candidates": [{"content": {"parts": [{"text": '{"aksi":"tanya","target":"","waktu":""}'}]}, "finishReason": "STOP"}], "usageMetadata": {"promptTokenCount": 100, "candidatesTokenCount": 10}}
-        return {"content": [{"type": "text", "text": '{"aksi":"tanya","target":"","waktu":""}'}], "usage": {"input_tokens": 100, "output_tokens": 10}, "stop_reason": "end_turn"}
+            return {"candidates": [{"content": {"parts": [{"text": '{"maksud":"uji","langkah":[],"jawab":"halo"}'}]}, "finishReason": "STOP"}], "usageMetadata": {"promptTokenCount": 100, "candidatesTokenCount": 10}}
+        return {"content": [{"type": "text", "text": '{"maksud":"uji","langkah":[],"jawab":"halo"}'}], "usage": {"input_tokens": 100, "output_tokens": 10}, "stop_reason": "end_turn"}
 
 
 @pytest.fixture
@@ -80,7 +80,7 @@ def test_fixture_is_fifty():
 @pytest.mark.parametrize("text,secret", LEAKS)
 def test_personal_data_never_reaches_the_wire(gate, wire, text, secret):
     try:
-        gate.understand(text, CATALOG)
+        gate.plan(text, CATALOG)
     except Blocked:
         pass
     assert not _leaked(secret, "".join(wire.sent))
@@ -89,7 +89,7 @@ def test_personal_data_never_reaches_the_wire(gate, wire, text, secret):
 @pytest.mark.parametrize("text,secret", LEAKS)
 def test_the_second_provider_is_behind_the_same_gate(google, wire, text, secret):
     try:
-        google.understand(text, CATALOG)
+        google.plan(text, CATALOG)
     except Blocked:
         pass
     assert not _leaked(secret, "".join(wire.sent))
@@ -102,13 +102,13 @@ def test_file_contents_never_go_where_they_may_be_trained_on(google, wire):
 
 
 def test_second_provider_answers_and_is_counted(google, wire):
-    assert google.understand("lanjut nlp", CATALOG)["aksi"] == "tanya"
+    assert google.plan("lanjut nlp", CATALOG).say == "halo"
     assert "MATKUL_1" in wire.sent[0] and google.month_usd() > 0
 
 
 def test_masked_sentence_still_carries_the_request(gate, wire):
     """Penyamaran yang membuang seluruh kalimat juga aman, tetapi tidak berguna."""
-    gate.understand("lanjut tubes nlp bareng Raka", CATALOG)
+    gate.plan("lanjut tubes nlp bareng Raka", CATALOG)
     sentence = json.loads(wire.sent[0])["messages"][-1]["content"]
     assert re.search(r"lanjut tubes MATKUL_\d bareng ORANG_\d", sentence)
 
@@ -116,9 +116,10 @@ def test_masked_sentence_still_carries_the_request(gate, wire):
 def test_answer_is_unmasked_locally(gate, monkeypatch):
     def answer(body, key, to):
         code = re.findall(r"MATKUL_\d", json.loads(body)["messages"][-1]["content"])[-1]
-        return {"content": [{"type": "text", "text": json.dumps({"aksi": "buka_proyek", "target": code, "waktu": ""})}], "usage": {"input_tokens": 1, "output_tokens": 1}, "stop_reason": "end_turn"}
+        return {"content": [{"type": "text", "text": json.dumps({"maksud": f"Lanjut {code}.", "langkah": [{"aksi": "buka_proyek", "target": code}], "jawab": ""})}], "usage": {"input_tokens": 1, "output_tokens": 1}, "stop_reason": "end_turn"}
     monkeypatch.setattr(egress, "post_ai", answer)
-    assert gate.understand("lanjut nlp yang kemarin", CATALOG)["target"] == "nlp"
+    plan = gate.plan("lanjut nlp yang kemarin", CATALOG)
+    assert plan.steps[0].target == "nlp" and plan.meaning == "Lanjut nlp."
 
 
 def test_unlabelled_data_is_refused(gate, wire):
@@ -153,19 +154,19 @@ def test_green_label_cannot_smuggle_red_content(gate, wire):
 def test_private_mode_blocks_before_the_wire(tmp_path, wire):
     gate = Gateway(tmp_path / "db.sqlite", private=lambda: True, limit_usd=lambda: 3.0, key=lambda _: "kunci-uji")
     with pytest.raises(Blocked):
-        gate.understand("lanjut nlp", CATALOG)
+        gate.plan("lanjut nlp", CATALOG)
     assert wire.sent == []
 
 
 def test_budget_blocks_before_the_wire(tmp_path, wire):
     gate = Gateway(tmp_path / "db.sqlite", private=lambda: False, limit_usd=lambda: 0.0, key=lambda _: "kunci-uji")
     with pytest.raises(Blocked):
-        gate.understand("lanjut nlp", CATALOG)
+        gate.plan("lanjut nlp", CATALOG)
     assert wire.sent == []
 
 
 def test_outbox_shows_exactly_what_was_sent(gate, wire):
-    gate.understand("lanjut nlp", CATALOG)
+    gate.plan("lanjut nlp", CATALOG)
     assert [e["body"] for e in gate.outbox()] == wire.sent
     assert gate.clear_outbox() == 1 and gate.outbox() == []
 
@@ -175,7 +176,7 @@ def test_failed_send_is_still_listed(gate, monkeypatch):
     def boom(body, key, to): raise OSError("putus")
     monkeypatch.setattr(egress, "post_ai", boom)
     with pytest.raises(gateway.Unavailable):
-        gate.understand("lanjut nlp", CATALOG)
+        gate.plan("lanjut nlp", CATALOG)
     assert len(gate.outbox()) == 1
 
 
@@ -185,7 +186,7 @@ def test_key_never_lands_in_database_or_error(tmp_path, monkeypatch):
     def boom(body, k, to): raise OSError(f"gagal dengan {k}")
     monkeypatch.setattr(egress, "post_ai", boom)
     with pytest.raises(gateway.Unavailable) as error:
-        gate.understand("lanjut nlp", CATALOG)
+        gate.plan("lanjut nlp", CATALOG)
     assert key not in str(error.value) and error.value.__cause__ is None
     assert all(key.encode() not in f.read_bytes() for f in tmp_path.iterdir() if f.is_file())
 

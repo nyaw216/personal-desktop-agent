@@ -19,10 +19,11 @@ from levian.actions.base import Context
 from levian.brain import models, prompt
 from levian.brain.local import LocalBrain
 from levian.contracts import Entry
-from levian.engine import Engine, greeting
+from levian.engine import Engine
 from levian.memory.db import Memory
 from levian.privacy.gateway import Gateway
 from levian.router.classifier import Router
+from levian.social import greeting
 from levian.sources import apps, laptop, study, win
 
 log = logging.getLogger("levian")

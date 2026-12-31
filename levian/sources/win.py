@@ -12,7 +12,7 @@ import psutil
 u32 = ctypes.WinDLL("user32", use_last_error=True)
 _CALLBACK = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 u32.EnumWindows.argtypes = [_CALLBACK, wintypes.LPARAM]
-u32.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+u32.GetClassNameW.argtypes = u32.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
 u32.GetWindowTextLengthW.argtypes = u32.IsWindowVisible.argtypes = [wintypes.HWND]
 u32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
 u32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
@@ -29,6 +29,8 @@ class Window:
     handle: int
     title: str
     pid: int
+    folder: bool = False
+    """Jendela File Explorer. Prosesnya sama dengan desktop dan bilah tugas, jadi hanya jendelanya yang boleh ditutup."""
 
 
 def windows() -> list[Window]:
@@ -39,10 +41,11 @@ def windows() -> list[Window]:
             cloaked = ctypes.c_int(0)  # app UWP yang tertidur tetap "visible" tetapi tidak tampak
             _dwm.DwmGetWindowAttribute(wintypes.HWND(handle), 14, ctypes.byref(cloaked), 4)
             if not cloaked.value:
-                title, pid = ctypes.create_unicode_buffer(length + 1), wintypes.DWORD()
+                title, kind, pid = ctypes.create_unicode_buffer(length + 1), ctypes.create_unicode_buffer(64), wintypes.DWORD()
+                u32.GetClassNameW(handle, kind, 64)
                 u32.GetWindowTextW(handle, title, length + 1)
                 u32.GetWindowThreadProcessId(handle, ctypes.byref(pid))
-                found.append(Window(handle, title.value, pid.value))
+                found.append(Window(handle, title.value, pid.value, kind.value == "CabinetWClass"))
         return True
 
     u32.EnumWindows(_CALLBACK(visit), 0)
@@ -76,6 +79,34 @@ def processes() -> dict[int, str]:
         finally:
             _k32.CloseHandle(handle)
     return found
+
+
+class _Unique(ctypes.Structure):
+    _fields_ = [("pid", wintypes.DWORD), ("start", wintypes.FILETIME)]
+
+
+def ask_to_end(pids: list[int]) -> bool:
+    """Meminta app menutup diri lewat Restart Manager, cara yang sama dengan pemasang program. Tanpa paksaan: app yang menolak tetap hidup."""
+    rm = ctypes.WinDLL("rstrtmgr")
+    targets = []
+    for pid in pids:
+        handle = _k32.OpenProcess(0x1000, False, pid)
+        if handle:
+            try:
+                start, other = wintypes.FILETIME(), wintypes.FILETIME()
+                if _k32.GetProcessTimes(wintypes.HANDLE(handle), ctypes.byref(start), *[ctypes.byref(other)] * 3):
+                    targets.append(_Unique(pid, start))  # waktu mulai ikut dicocokkan, jadi pid yang sudah berganti pemilik tidak kena
+            finally:
+                _k32.CloseHandle(handle)
+    if not targets:
+        return True
+    session, key = wintypes.DWORD(), ctypes.create_unicode_buffer(33)
+    if rm.RmStartSession(ctypes.byref(session), 0, key):
+        return False
+    try:
+        return not rm.RmRegisterResources(session, 0, None, len(targets), (_Unique * len(targets))(*targets), 0, None) and rm.RmShutdown(session, 0, None) == 0
+    finally:
+        rm.RmEndSession(session)
 
 
 def fullscreen() -> bool:
