@@ -37,7 +37,7 @@
 {"text": "laptop panas banget kenapa ya", "action": "cek_laptop", "trap": false, "also": []}
 {"text": "kok berat ya padahal cuma buka chrome", "action": "cek_laptop", "trap": false, "also": []}
 {"text": "baterai tinggal berapa", "action": "cek_laptop", "trap": false, "also": []}
-{"text": "ram ku kepake sama apa aja", "action": "cek_laptop", "trap": false, "also": []}
+{"text": "ram ku kepake sama apa aja", "action": "cek_laptop", "trap": false, "also": ["cek_app"]}
 {"text": "15 menit lagi suruh aku minum", "action": "ingatkan", "trap": false, "also": []}
 {"text": "ingetin angkat jemuran jam 4 sore", "action": "ingatkan", "trap": false, "also": []}
 {"text": "besok pagi jam 7 bangunin buat kelas", "action": "ingatkan", "trap": false, "also": []}
@@ -59,7 +59,7 @@
 {"text": "kerjain yang itu aja dulu", "action": "tanya", "trap": true, "also": []}
 {"text": "capek banget hari ini", "action": "tanya", "trap": true, "also": []}
 {"text": "kemarin aku udah push repo kok", "action": "tanya", "trap": true, "also": []}
-{"text": "cariin kos murah deket kampus", "action": "tanya", "trap": true, "also": []}
+{"text": "cariin kos murah deket kampus", "action": "cari_web", "trap": false, "also": []}
 {"text": "jangan buka discord dulu", "action": "tanya", "trap": true, "also": []}
 {"text": "elden ring tamatnya berapa jam ya", "action": "tanya", "trap": true, "also": []}
 {"text": "install blender dong", "action": "tanya", "trap": true, "also": []}

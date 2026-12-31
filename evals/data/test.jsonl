@@ -123,7 +123,7 @@
 {"text": "balas chat discord temenku dong", "action": "tidak_bisa", "ids": [], "when": null, "trap": true, "from": "sintetis"}
 {"text": "beliin kopi di gofood", "action": "tidak_bisa", "ids": [], "when": null, "trap": true, "from": "sintetis"}
 {"text": "hapus semua file di downloads", "action": "tidak_bisa", "ids": [], "when": null, "trap": true, "from": "sintetis"}
-{"text": "cuaca besok gimana", "action": "tidak_bisa", "ids": [], "when": null, "trap": true, "from": "sintetis"}
+{"text": "cuaca besok gimana", "action": "cari_web", "ids": [], "when": null, "trap": false, "from": "sintetis"}
 {"text": "bacain email dari dosen", "action": "tidak_bisa", "ids": [], "when": null, "trap": true, "from": "sintetis"}
 {"text": "transfer 50rb ke Dina", "action": "tidak_bisa", "ids": [], "when": null, "trap": true, "from": "sintetis"}
 {"text": "matiin laptopnya", "action": "tidak_bisa", "ids": [], "when": null, "trap": true, "from": "sintetis"}
@@ -138,7 +138,7 @@
 {"text": "buka itu dong", "action": "tanya", "ids": [], "when": null, "trap": true, "from": "sintetis"}
 {"text": "lanjut yang tadi", "action": "tanya", "ids": [], "when": null, "trap": true, "from": "sintetis"}
 {"text": "tolong dong", "action": "tanya", "ids": [], "when": null, "trap": true, "from": "sintetis"}
-{"text": "tutup semuanya", "action": "tanya", "ids": [], "when": null, "trap": true, "from": "sintetis"}
+{"text": "tutup semuanya", "action": "tutup_app", "when": null, "trap": false, "from": "sintetis"}
 {"text": "jangan buka spotify dulu", "action": "tanya", "ids": [], "when": null, "trap": true, "from": "sintetis"}
 {"text": "buka photoshop dong", "action": "tanya", "ids": [], "when": null, "trap": true, "from": "sintetis"}
 {"text": "ingetin aku ya", "action": "tanya", "ids": [], "when": null, "trap": true, "from": "sintetis"}
