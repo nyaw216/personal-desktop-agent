@@ -13,7 +13,7 @@ _ACK = re.compile(r"(?:oke?|okay|sip+|mantap+|nice|good|bagus|keren|siap)(?:\s+(
 _HELP = re.compile(r"(?:(?:kamu|lu|lo|elu|levian)\s+)?(?:tuh\s+|itu\s+)?(?:bisa|bs)\s+(?:ngapain|apa)(?:\s+(?:aja|saja|sih|emang))*[\s!.?]*|help|bantuan|cara (?:pakai|pake)(?:nya)?(?:\s+gimana)?[\s!.?]*|(?:gimana )cara (?:pakai|pake)(?:nya)?[\s!.?]*", re.I)
 _CLOSE_CARD = re.compile(r"(?:tolong\s+)?(?:tutup|matiin|hilangkan|ilangin)\s+(?:kartu|pengingat|notif(?:ikasi)?)(?:nya)?(?:\s+(?:itu|dong|ya))*[\s!.]*", re.I)
 _THANKS = re.compile(r"(?:(?:oke?|sip|wah|mantap)[\s,]+)?(?:makasih|makasi|terima ?kasih|thanks|thank you|thx|tq|suwun|nuhun)(?:\s+(?:ya+|yak|banyak|banget|bgt|bro))*[\s!.?]*", re.I)
-_PARTING = re.compile(r"\b(?:makasih|makasi|terima ?kasih|thanks|thank you|thx|tq|suwun|nuhun|sip+|mantap)\b.*\b(?:mau|lanjut|balik|cabut|pamit|off)\b(?:(?!\b(?:buka|tutup|tolong|bisa)).)*\b(?:dulu|dlu)\b(?:\s+(?:ya+|yak|deh|nih|lev|levian))*[\s.!]*$", re.I | re.S)
+_PARTING = re.compile(r"\b(?:makasih|makasi|terima ?kasih|thanks|thank you|thx|tq|suwun|nuhun|sip+|mantap)\b.*\b(?:mau|lanjut|balik|cabut|pamit|off)\b(?:(?!\b(?:buka|tutup|tolong|bisa)).)*\b(?:dulu|dlu)\b(?:\s+(?:ya+|yak|deh|nih|lev|levian))*(?:[\s,.]*(?:jangan|jgn)\s+(?:di)?ganggu\b[^?]*)?\W*$", re.I | re.S)
 _ABLE = re.compile(r"\b(?:bisa|bs)\s+(?:bantu(?:in|an)?|ngapain|ngelakuin|lakuin|apa(?:an)?)(?:\s+(?:gue|gw|gua|aku|saya|apa|apaan|ngapain))*\s+(?:aja|saja)\b", re.I)
 _FORMAL = [(re.compile(rf"\b{a}(?=(?:kan)?\b)", re.I), b) for a, b in {
     "membuka": "buka", "menutup": "tutup", "mencari": "cari", "mengingat": "ingat", "mencatat": "catat", "menjadwal": "jadwal", "menjalan": "jalan", "menyala": "nyala", "memutar": "putar", "memati": "mati",
@@ -34,6 +34,7 @@ _SPELL = re.compile(rf"[\"'“‘][^\"'“”‘’]*[\"'”’]|(?<![\w.@/\\-])
 
 def spelled(text: str) -> str:
     """Singkatan chat ditulis lengkap di pintu masuk, supaya semua aturan sesudahnya membaca hal yang sama. Nama file, alamat, dan yang dikutip tidak disentuh."""
+    text = re.sub(r"(?<![\w.'/-])(?<!\d )(?<!drive )(?<!disk )g(?=\s+[a-z])", "gak", text)  # "g kebuka" itu "gak kebuka"; "drive g" dan "500 g" bukan
     return _SPELL.sub(lambda m: _SHORT.get(m[0].lower(), m[0]) if not (m[0].isupper() and len(m[0]) > 1 and not text.isupper()) else m[0], text)
 
 

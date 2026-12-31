@@ -127,6 +127,8 @@ class Learning:
             items = self._just_opened()
         if routines.words(name) and items:
             return self._propose(routines.Lesson(name, items))
+        if not items and not set(routines.words(name)) & set(routines.words(text)):  # nama karangan otak: yang diminta bukan soal membuka sesuatu
+            return self._reply("ngobrol", "Yang bisa kuingat baru apa saja yang dibuka untuk satu kegiatan, misalnya \"kalau mulai kerja, buka chrome sama word\". Kebiasaan lain belum bisa.")
         if not routines.words(name):
             return self._reply("pilih", "Boleh. Nama kegiatannya apa, dan apa saja yang dibuka? Misalnya \"kalau mulai kerja, buka chrome sama word\".")
         self._learning = (name, time.monotonic() + TOKEN_LIFE, self._built_in(name))

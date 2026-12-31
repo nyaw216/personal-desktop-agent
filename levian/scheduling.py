@@ -52,6 +52,11 @@ _CALLED = re.compile(r"[\"'“‘](\w[^\"'“”‘’]{2,60})[\"'”’]")
 _CHATTER = re.compile(r"\b(?:makasih|makasi|terima ?kasih|thanks|thank you|thx|nah|nih|oke?|sip+|mantap|levian|lev|halo|hai|eh|target(?:nya)?|selesai|kelar|beres|harus|udah|sudah|jadi|(?:di)?kumpul\w*|deadline(?:nya)?|tenggat(?:nya)?|dl)\b", re.I)
 
 
+def _on_paper(text: str) -> bool:
+    """"Jadwal piket di excel" itu berkas; "jadwal ngerjain laporan di excel" tetap pembagian waktu."""
+    return bool(_PAPER.search(re.split(r"\b(?:ngerja|kerja|mengerja|garap|menggarap|nulis|menulis|revisi|nyusun|menyusun)\w*\s+(?!jadwal)", text, maxsplit=1, flags=re.I)[0]))
+
+
 def _subject(text: str) -> str:
     """Nama pekerjaannya saja: "Nah, sekarang" dan "targetnya besok pagi selesai" tidak menyebut pekerjaan apa pun."""
     for a, b, *_ in sorted(timeparse.find(text), reverse=True):
@@ -95,7 +100,7 @@ class Scheduling:
             return told
         if _WHY_THERE.search(text) and (told := agenda.why_there(self.ctx, draft[1] if draft else None, text)):
             return self._reply("ngobrol", told + (" Kalau usulnya sudah cocok, bilang \"oke\"." if draft else ""))
-        if _PAPER.search(text):
+        if _on_paper(text):
             return None
         text = self._due_aside(text)
         if draft and not _OTHER.search(text) and self._wish(text):
@@ -169,7 +174,8 @@ class Scheduling:
         if not self._first_event(text):
             return text
         timed = " ".join(s for s in re.split(r"(?<=[.!?])\s+", text) if timeparse.find(s))  # salam dan terima kasih di sekitarnya bukan bagian acaranya
-        return f"catat acara {' '.join(re.sub(rf'(?:{_ARRANGE.pattern})(?:\s+(?:buat|untuk)\b)?', ' ', timed if self._first_event(timed) else text, flags=re.I).split())}"
+        session = "sesi " if re.search(r"\b(?:ngerja|mengerja|garap|menggarap|nulis|menulis|belajar|revisi)\w*", timed or text, re.I) else ""  # terjadi pada jamnya, bukan tenggat
+        return f"catat acara {session}{' '.join(re.sub(rf'(?:{_ARRANGE.pattern})(?:\s+(?:buat|untuk)\b)?', ' ', timed if self._first_event(timed) else text, flags=re.I).split())}"
 
     def _first_event(self, text: str) -> bool:
         """"Bikin jadwal besok, jam 9 sampai 12 riset" padahal belum ada tugas: yang dimaksud satu acara, bukan membagi waktu."""
@@ -193,7 +199,7 @@ class Scheduling:
 
     @staticmethod
     def _asks_schedule(text: str) -> bool:
-        return bool(_ARRANGE.search(_ALREADY.sub(" ", text))) and not _PAPER.search(text)
+        return bool(_ARRANGE.search(_ALREADY.sub(" ", text))) and not _on_paper(text)
 
     @staticmethod
     def _one_event(text: str) -> bool:

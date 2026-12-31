@@ -83,7 +83,7 @@ _SHUTTING = re.compile(rf"\b(?:{_CLOSING}|udahan|sudahi|kelar|selesai|beres|kelu
 _PRESS = re.compile(rf"(?:(?:iya+|ya+|oke?|udah|udh|sudah|langsung|tolong|tlg|cepet(?:an)?|buruan)\s+)*(?:{_CLOSING}|klik|pencet|tekan|jalan(?:in|kan)|lakukan|lakuin)\b", re.I)
 _HURRY = PENGISI | SAMBUNG | set("buruan cepetan cepet cepat sekarang semua semuanya aja saja iya ya oke ok udah udh sudah langsung klik pencet tekan tombol tombolnya appnya aplikasinya app apps aplikasi tolong tlg itu yang".split())
 _ONE_SOUND = re.compile(r"\b(?:hanya|cuma|cuman|khusus)\b.*\b(?:musik|lagu|app|aplikasi|game|spotify|discord)\w*|\b(?:musik|lagu|app|aplikasi|game|spotify|discord)(?:nya)?\s+(?:aja|saja|doang)\b|\byang\s+lain(?:nya)?\s+(?:jangan|biarin|tetap|tetep)", re.I)
-_DICTATED = re.compile(r"\b(?:tulis|ketik|isi)(?:kan|in|nya)?\s*:\s*(.{3,})", re.I)
+_DICTATED = re.compile(r"(?:.*\b)?(?:tulis|ketik|isi)(?:kan|in|nya)?\s*:\s*(?:[\"'“‘](?=.+[\"'”’]))?(.{3,}?)(?:[\"'”’]\s*(?:di\s+(?:situ|sana)\b.*)?)?$", re.I | re.S)
 _NEW_NOTE = re.compile(r"\b(?:buat|bikin)(?:in|kan)?\s+(?:(?:aku|saya|gue|gw|satu|sebuah)\s+)*catatan\b.*?\b(?:(?:ber)?judul(?:nya)?|(?:ber)?isi(?:nya)?|tentang|soal|bahwa)\b\W*(.{3,})", re.I)
 _BARE_FILE = PENGISI | SAMBUNG | set("file berkas dokumen slide ppt pptx powerpoint pdf doc docx xls xlsx nya filenya di".split())
 _EMPTY = (PENGISI | SAMBUNG | set("oke ok eh yaudah yaudahlah ah wes udah jadinya".split())) - set("buka bukain open tutup close app aplikasi tadi itu lagi".split())
@@ -458,7 +458,9 @@ def settle(step: Guess, text: str, scene: Scene, catalog: Catalog, now: datetime
         found = replace(found, where="hari")  # hanya harinya yang disebut
     if isinstance(found, Command) and found.action == "catat" and (into := re.search(r"\b(?:di|ke|dalam|pakai|pake)\s+(?:app\s+|aplikasi\s+)?(.{3,30})", text, re.I)):
         app = next((i for s, _, same in match(into[1], [("app", e) for e in catalog.app]) if s == 0 for i in [Item("app", same[0][1].id, same[0][1].label)]), None)
-        return replace(found, using=app)
+        found = replace(found, using=app)
+    if isinstance(found, Command) and found.action == "catat":
+        return replace(found, where=step.where if step.where == "ketik" else "")
     if isinstance(found, Command) and found.action == "buka_file":
         name, app = opened_with(found.text, text, catalog)
         app = None if app and app.label == "File Explorer" else app  # tempat file, bukan pembukanya
@@ -515,6 +517,8 @@ def completed(plan: Plan, text: str, catalog: Catalog) -> Plan:
         return replace(plan, steps=(Guess("status_git", source="otak"),), say="")
     if all(s.action in OPENS.values() for s in plan.steps) and (lesson := packed(text)):  # "bikin paket pas mau gambar, isinya X sama Y" mengajari, bukan minta dibukakan
         return replace(plan, steps=(Guess(LESSON, lesson[0], using=", ".join(s.target for s in plan.steps) or lesson[1], source="otak"),), say="")
+    if not plan.steps and _DICTATED.match(text):  # "ketik: ..." di app lain tidak bisa, jadi isinya disimpan supaya tinggal disalin
+        return replace(plan, steps=(Guess("catat", _DICTATED.match(text)[1].strip(" .\"'"), where="ketik", source="otak"),), say="")  # type: ignore[index]
     if any(s.action == "buka_app" for s in plan.steps) and not any(s.action in ("catat", "tambah_tugas", "ingatkan") for s in plan.steps) and (note := _DICTATED.search(text)):
         plan = replace(plan, steps=(Guess("catat", note[1].strip(" .\"'"), source="otak"), *plan.steps), say="")  # menulis di dalam app lain tidak bisa, jadi isinya disimpan di catatan Levian
     covered = {i for s in plan.steps for field in (s.target, s.exclude, s.using) for _, i in _names(field, catalog, "app")}

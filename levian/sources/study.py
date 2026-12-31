@@ -104,7 +104,7 @@ def find_folders(target: str, where: str, known: list[Path], nicknames: dict[str
     leaf_words, parent_words = parts(target), parts(where)
     scored = []
     for path in known:
-        leaf = parts(path.name) + [w for n in nicknames.get(path.name, []) for w in parts(n)]
+        leaf = parts(path.name) + ["".join(parts(path.name))] + [w for n in nicknames.get(path.name, []) for w in parts(n)]
         above = [w for p in path.parts[-5:-1] for w in (*parts(p), *(x for n in nicknames.get(p, []) for x in parts(n)))]
         own = [w for w in leaf_words if any(_alike(w, n) for n in leaf)]
         upper = [w for w in leaf_words if w not in own and any(_alike(w, n) for n in above)]

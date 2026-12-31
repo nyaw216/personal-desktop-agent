@@ -48,6 +48,8 @@ def _theirs(own: dict[str, Any]) -> Catalog:
     return Catalog(app=entries(found, {}), game=game_entries(games))
 
 
+_NEEDS_APP = frozenset(".doc .docx .xls .xlsx .ppt .pptx .psd .ai .aep .prproj .indd .cdr .dwg .skp .blend .fig .rdata .sav".split())
+"""Tanpa appnya, Windows menolak membukanya. PDF, gambar, dan teks punya penampil bawaan."""
 _READERS = ((".pdf", ("acrobat", "foxit", "pdf", "edge", "chrome")), (".docx.doc.rtf.odt", ("word", "wps", "libreoffice")), (".xlsx.xls.csv.ods", ("excel", "wps", "libreoffice")), (".pptx.ppt.odp", ("powerpoint", "wps", "libreoffice")),
             (".png.jpg.jpeg.heic", ("photos", "photoshop", "paint")), (".mp4.mov.mkv.mp3.wav", ("vlc", "mediaplayer", "spotify")), (".txt.md.log", ("notepad",)), (".psd", ("photoshop",)), (".ai", ("illustrator",)))
 
@@ -139,6 +141,10 @@ class Laptop:
             self.windows.append(Window(next(self.ids), Path(text).name, 8, folder=True))
         elif reader := self._reader(Path(text).suffix.lower()):
             self.start(reader, Path(text).name)
+        elif Path(text).suffix.lower() in _NEEDS_APP:
+            error = OSError("tidak ada app untuk jenis ini")
+            error.winerror = 1155
+            raise error
         else:
             pid = next(self.ids)
             self.processes[pid] = r"c:\windows\penampil.exe"

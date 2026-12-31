@@ -374,7 +374,7 @@ def note(ctx: Context, cmd: Command) -> Outcome:
         f.write(line)
     at = timeparse.parse(text, ctx.now()) if timeparse.find(text) else None
     remind = ((f"Ingatkan juga {when(at, ctx.now())}", Command("ingatkan", text=text, when=at, source="klik")),) if at and at > ctx.now() else ()
-    into = f" Di {cmd.using.label} harus kamu sendiri yang menulis, karena aku tidak bisa mengetik di app lain." if cmd.using else ""
+    into = f" Di {cmd.using.label if cmd.using else 'app lain'} harus kamu sendiri yang menulis, karena aku tidak bisa mengetik di app lain." if cmd.using or cmd.where == "ketik" else ""
     return Outcome(f"Dicatat di {path.parent.name if course else 'Documents'}, file {path.name}.{into}" if into else f"Dicatat di {path.parent.name if course else 'Documents'}.", options=remind, proof=(path, line))
 
 

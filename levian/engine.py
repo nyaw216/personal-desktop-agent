@@ -91,7 +91,7 @@ _RUN_ALL = re.compile(r"(?:(?:udah|ya|yaudah|oke?|gas|tolong|langsung|cepet|buru
 _SAME = r"(?:[^.!?]|\.(?=\w))*"  # masih di kalimat yang sama; titik di "rekap.xlsx" bukan akhir kalimat
 _REST = re.compile(r"^\W*(?:(?:mau|waktu|jam|malam|hari)\s+)*(?:istirahat|libur|santai|rebahan|tidur|off|kosong(?:kan|in)?|healing)\b", re.I)
 _PREPARE = re.compile(r"\bmode\b|\b(?:siap|jalan|aktif)(?:in|kan)\b", re.I)
-_UNSEEN = re.compile(r"\b(?:belum|gak?|gk|nggak|ngga|tidak|tak)\b(?!\s*(?:usah|perlu|mau|jadi|boleh))[^.?!]{0,30}?(?:\b(?:ke|ter|di)?buka\b|\b(?:muncul|nongol|tampil|terlihat|ke?lihatan|keliatan)|\b(?:melihat|lihat|liat)\b)", re.I)
+_UNSEEN = re.compile(r"\b(?:belum|gak?|gk|nggak|ngga|tidak|tak)\b(?!\s*(?:usah|perlu|mau|jadi|boleh))[^.?!]{0,30}?(?:\b(?:ke|ter|di)?buka\b|\bada\s+(?:file|berkas|jendela|appnya|apa-?apa)\w*|\b(?:muncul|nongol|tampil|terlihat|ke?lihatan|keliatan)|\b(?:melihat|lihat|liat)\b)", re.I)
 """Yang baru dibuka tidak kelihatan di layar user."""
 _SOMEDAY = re.compile(rf"\b(?:besok|nanti|kapan-kapan|lain\s+kali)\b{_SAME}\b(?:kalau|kalo|klo)\b{_SAME}\bbisa\b{_SAME}\?", re.I)
 """Bertanya apakah nanti bisa, bukan menyuruh sekarang."""
@@ -407,7 +407,7 @@ class Engine(Learning, Scheduling, Reminding):
         if not steps.surviving(text):
             return self._called_off(plan)
         plan = steps.completed(plan, text, self.ctx.catalog)
-        if not plan.steps and _UNSEEN.search(text) and (last := self._reopening()):
+        if _UNSEEN.search(text) and (not plan.steps or all(s.action == "cek_laptop" for s in plan.steps) and not _MACHINE.search(text)) and (last := self._reopening()):
             plan = replace(plan, steps=(last,), say="")
         return self._carry_out(plan, text, source) if plan.steps else self._answer(plan, text)
 

@@ -141,7 +141,9 @@ def list_apps(ctx: Context, cmd: Command) -> Outcome:
 def shrink(ctx: Context, cmd: Command) -> Outcome:
     windows = launch._closable(ctx, launch._chosen(ctx, cmd))
     if not windows:
-        raise ActionError(f"{names([i.label for i in cmd.items])} tidak punya jendela yang terbuka.")
+        alive = launch.alive([ctx.apps[i.id] for i in cmd.items if i.id in ctx.apps])
+        state = "jalan di latar tanpa jendela, jadi tidak ada yang bisa dikecilkan" if any(alive.values()) else "tidak sedang jalan, jadi tidak ada yang bisa dikecilkan"
+        raise ActionError(f"{names([i.label for i in cmd.items])} {state}. {launch.open_now(ctx)}".strip())
     for w in windows:
         win.u32.ShowWindow(w.handle, 6)
     return Outcome(f"{names([i.label for i in cmd.items])} sudah kukecilkan.", proof=windows, failed="Jendelanya menolak dikecilkan.")

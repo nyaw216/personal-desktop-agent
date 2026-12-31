@@ -10,6 +10,7 @@ from levian.actions import desktop, work
 from levian.contracts import Command, Entry, Guess, Plan
 from levian.router.resolve import through
 from levian.router.steps import Scene, completed, settle
+from levian.social import parting, spelled
 from levian.sources import study
 from tests.test_strangers import office  # noqa: F401
 from tests.test_understanding import levian
@@ -231,3 +232,42 @@ def test_a_deadline_said_twice_is_not_a_condition(office):  # noqa: F811
     e = levian(office)
     assert e._due_aside("buat ulang jadwal ngerjain 'Draf Orasi' buat besok jam 07.00 pagi") == "buat ulang jadwal ngerjain 'Draf Orasi'"
     assert e._due_aside("jadwalin draf orasi, besok jam 9 aku kuliah") == "jadwalin draf orasi, besok jam 9 aku kuliah"
+
+
+@pytest.mark.parametrize("typed, full", [("kok g kebuka", "kok gak kebuka"), ("buka drive g dong", "buka drive g dong"), ("gula 500 g sama telur", "gula 500 g sama telur")])
+def test_a_lonely_g_is_a_no(typed, full):
+    assert spelled(typed) == full
+
+
+@pytest.mark.parametrize("text", ["lah kok g ada file-nya? coba cek lgi deh, g muncul nih di layar", "lah kok g kebuka? lo beneran udh buka blm?? cek lg dong"])
+def test_not_seeing_the_file_reopens_it_instead_of_reading_the_temperature(office, nothing_real, text):  # noqa: F811
+    e = levian(office, ("buka_file", "rekap_januari.xlsx"))
+    assert "Rekap_Januari.xlsx" in e.command("buka file rekap_januari.xlsx")["message"]
+    e.brain = levian(office, ("cek_laptop", "")).brain
+    assert "Rekap_Januari.xlsx" in e.command(text)["message"]
+
+
+def test_typing_into_another_app_is_refused_with_the_text_kept(office):  # noqa: F811
+    said = levian(office, say="busi vario - 2 pcs").command("KETIK: 'busi vario - 2 pcs' di situ.")
+    assert "tidak bisa mengetik" in said["message"] and "busi vario - 2 pcs" in work.notes(office)[-1]
+
+
+def test_please_do_not_disturb_is_a_goodbye():
+    assert parting("Makasih ya Levian! 🌸 Sekarang aku mau fokus kerja dulu ya, jangan diganggu dulu kecuali aku panggil. 🌿")
+
+
+def test_work_done_in_excel_can_be_scheduled(office):  # noqa: F811
+    from levian.scheduling import _on_paper
+    text = "tolong buatkan jadwal untuk saya mengerjakan laporan di Microsoft Excel besok pagi pukul 08.00"
+    assert not _on_paper(text) and _on_paper("bikin jadwal piket di excel") and _on_paper("buka file jadwal kuliah")
+    assert levian(office)._without_request(text).startswith("catat acara sesi")
+
+
+def test_a_habit_that_opens_nothing_is_not_a_lesson(office):  # noqa: F811
+    said = levian(office, ("ingat_kegiatan", "tolak ngetik")).command("besok lagi kalau gw suruh nulis, langsung bilang ga bisa ya")
+    assert "belum bisa" in said["message"] and not said["confirm"]
+
+
+def test_a_misspelled_folder_written_as_one_word(tmp_path):
+    (tmp_path / "DataPasien").mkdir()
+    assert study.find_folders("dapasien", "", [tmp_path / "DataPasien"], {}) == [tmp_path / "DataPasien"]
