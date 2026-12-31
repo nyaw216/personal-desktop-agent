@@ -15,6 +15,7 @@ import psutil
 
 from levian.actions import launch
 from levian.actions.base import ActionError, Context, Outcome, contents, empty, names, place, register, with_message
+from levian.actions.work import _files
 from levian.contracts import Command, Item, Question
 from levian.privacy import red
 from levian.router.steps import SOUNDS
@@ -56,6 +57,17 @@ def locate(ctx: Context, cmd: Command, said: str = "") -> Command | Question:
         spot = f" di {cmd.where}" if cmd.where else ""
         return Question(f"Aku tidak menemukan folder \"{cmd.text[:50]}\"{spot}. Yang kucari: Documents, Desktop, Downloads, dan proyek yang pernah kamu buka. Coba sebut nama foldernya persis.", needs="nama")
     return _one(cmd, found)
+
+
+def called_exactly(ctx: Context, name: str) -> Command | None:
+    """"Buka LabelBarcode" padahal itu nama folder, dan tidak ada file yang namanya begitu."""
+    joined = lambda s: re.sub(r"[\W_]+", "", s).lower()  # noqa: E731
+    wanted = joined(name)
+    if len(wanted) < 4 or Path(name).suffix or any(joined(f.path.stem) == wanted for f in _files(ctx)):
+        return None
+    places = study.folders([(study.spot("Desktop"), 2), (study.spot("Downloads"), 1), (study.spot("Documents"), 4)])
+    same = [p for p in places if joined(p.name) == wanted]
+    return Command("buka_folder", (Item("folder", str(same[0]), same[0].name),)) if len(same) == 1 else None
 
 
 def _one(cmd: Command, found: list[Path]) -> Command | Question:

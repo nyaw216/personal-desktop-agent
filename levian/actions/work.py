@@ -84,7 +84,7 @@ def _open_file(ctx: Context, path: Path, using: Item | None = None) -> str:
         os.startfile(path)
     except OSError as error:
         if getattr(error, "winerror", 0) == 1155:
-            raise ActionError(f"Windows belum punya app untuk membuka {suffix}. Coba sebut appnya, misalnya \"buka {path.name} pake ...\".") from error
+            raise ActionError(f"Windows belum punya app untuk membuka {suffix}. Pasang dulu app pembacanya, atau minta aku menunjukkan foldernya.") from error
         raise
     return note
 
@@ -260,22 +260,31 @@ def _course_in(ctx: Context, text: str) -> Item | None:
     return None
 
 
+def span(moment: datetime, lasts: int, now: datetime) -> str:
+    """"besok 20.00 sampai 03.00" bila lamanya diketahui."""
+    return when(moment, now) + (f" sampai {moment + timedelta(minutes=lasts):%H.%M}" if lasts else "")
+
+
 def add_task(ctx: Context, cmd: Command) -> Outcome:
     if cmd.when is None or not cmd.text.strip():
         raise ActionError("Tugas apa dan kapan tenggatnya? Misalnya \"laporan dikumpul Jumat jam 23.59\".")
     if cmd.when < ctx.now():
         raise ActionError(f"Tenggat itu sudah lewat ({when(cmd.when, ctx.now())}). Coba tulis tanggalnya lebih lengkap.")
+    if (old := re.fullmatch(r"ganti (\d+)", cmd.where)) and (row := next((t for t in ctx.memory.tasks() if t["id"] == int(old[1])), None)):  # ralat atas yang barusan dicatat
+        ctx.memory.change_task(row["id"], cmd.text.strip(), cmd.when, cmd.lasts)
+        return Outcome(f"Kubetulkan: {cmd.text.strip()}, {span(cmd.when, cmd.lasts, ctx.now())}.", proof=(row["id"], cmd.when))
     course = next((i for i in cmd.items if i.kind == "matkul"), None) or _course_in(ctx, cmd.text)
+    aside = f" Tanggal yang kamu tulis bukan hari {_DAYS[cmd.when.weekday()]}, melainkan {_DAYS[(cmd.when + timedelta(days=int(gap[1]))).weekday()]}; kuikuti nama harinya." if (gap := re.search(r"nama (-?\d)", cmd.where)) else ""
     same = next((t for t in ctx.memory.tasks() if set(study.words(cmd.text)) and set(study.words(cmd.text)) == set(study.words(t["title"]))), None)
     if same:
         old = datetime.fromisoformat(same["due"])
-        due = cmd.when.replace(hour=old.hour, minute=old.minute) if cmd.where == "hari" else cmd.when  # yang diralat harinya, jamnya tetap
-        ctx.memory.move_task(same["id"], due)
-        return Outcome(f"{same['title']} sudah tercatat, jadi {'waktunya' if planner.is_event(same['title'], same['lasts']) else 'tenggatnya'} kuganti ke {when(due, ctx.now())}.", proof=(same["id"], due))
+        due = cmd.when.replace(hour=old.hour, minute=old.minute) if cmd.where.startswith("hari") else cmd.when  # yang diralat harinya, jamnya tetap
+        ctx.memory.change_task(same["id"], same["title"], due, cmd.lasts or same["lasts"])
+        return Outcome(f"{same['title']} sudah tercatat, jadi {'waktunya' if planner.is_event(same['title'], same['lasts']) else 'tenggatnya'} kuganti ke {span(due, cmd.lasts, ctx.now())}.{aside}", proof=(same["id"], due))
     event = planner.is_event(cmd.text, cmd.lasts)
     task = ctx.memory.add_task(cmd.text.strip(), course.id if course else "", cmd.when, cmd.lasts)
     fit = (("Masukkan ke jadwal", Command("susun_jadwal", source="klik")),) if any(b["end"] > ctx.now().isoformat() for b in ctx.memory.blocks()) else ()
-    return Outcome(f"Dicatat: {cmd.text.strip()}, {'mulai' if event else 'tenggat'} {when(cmd.when, ctx.now())}.", proof=(task, cmd.when), options=fit)
+    return Outcome(f"Dicatat: {cmd.text.strip()}, {'mulai' if event else 'tenggat'} {span(cmd.when, cmd.lasts, ctx.now())}.{aside}", proof=(task, cmd.when), options=fit)
 
 
 def check_task(ctx: Context, cmd: Command, outcome: Outcome) -> Outcome | None:
@@ -293,6 +302,18 @@ def finish(ctx: Context, cmd: Command) -> Outcome:
         ctx.memory.cancel_card(card["id"])
         return Outcome(f"Pengingat {card['title']} kubatalkan.")
     rows, drop = ctx.memory.tasks(), cmd.where == "coret"
+    if drop and (listed := re.fullmatch(r"semua((?: \d+)*)", cmd.text)):
+        gone = [t for t in rows if str(t["id"]) in listed[1].split()] if cmd.source == "klik" else rows if len(rows) == 1 else []
+        if not rows:
+            raise ActionError("Belum ada tugas yang tercatat.")
+        if not gone:  # daftarnya ditunjukkan dulu, dan yang dicatat sesudahnya tidak ikut
+            return Outcome(f"Ada {len(rows)} di daftar. Coret semuanya?", tuple(f"{t['title']}: {when(datetime.fromisoformat(t['due']), ctx.now())}" for t in rows[:8]),
+                           (("Coret semuanya", Command("tandai_selesai", text=f"semua {' '.join(str(t['id']) for t in rows)}", source="klik", where="coret")),), proof=None)
+        for t in gone:
+            ctx.memory.finish_task(t["id"])
+        return Outcome(f"{gone[0]['title'] if len(gone) == 1 else f'{len(gone)} catatan'} kucoret dari daftar tugas.", proof=gone[0]["id"])
+    if drop and cmd.text == "terakhir" and rows:
+        cmd = replace(cmd, text=str(max(t["id"] for t in rows)), source="klik")
     ask = "Yang mana yang mau dicoret?" if drop else "Yang mana yang sudah selesai?"
     pick = lambda some: tuple((f"{t['title']}, {when(datetime.fromisoformat(t['due']), ctx.now())}", Command("tandai_selesai", text=str(t["id"]), source="klik", where=cmd.where)) for t in some[:4])  # noqa: E731
     exact = [t for t in rows if cmd.source == "klik" and str(t["id"]) == cmd.text]
@@ -321,7 +342,7 @@ def remind(ctx: Context, cmd: Command) -> Outcome:
     if cmd.when <= ctx.now():
         raise ActionError("Waktu itu sudah lewat. Coba sebut jamnya lagi.")
     text = cmd.text.strip() or "Pengingat"
-    if cmd.where == "hari" and (planned := next((datetime.fromisoformat(t["due"]) for t in ctx.memory.tasks() if (own := set(study.words(t["title"]))) and own <= set(study.words(text)) and t["due"][:10] == cmd.when.date().isoformat()), None)) and planned > ctx.now():
+    if cmd.where.startswith("hari") and (planned := next((datetime.fromisoformat(t["due"]) for t in ctx.memory.tasks() if (own := set(study.words(t["title"]))) and own <= set(study.words(text)) and t["due"][:10] == cmd.when.date().isoformat()), None)) and planned > ctx.now():
         cmd = replace(cmd, when=planned)  # "ingetin pas telepon klien": jamnya sudah ada di daftar
     card = ctx.memory.add_card(cmd.when, text[:1].upper() + text[1:], f"Kamu minta diingatkan {how_often(cmd.every, cmd.when)}.", urgent=True, every=cmd.every)
     if cmd.every:
@@ -343,7 +364,7 @@ def reminder_row(ctx: Context, card: dict[str, Any]) -> str:
 
 def check_remind(ctx: Context, cmd: Command, outcome: Outcome) -> Outcome | None:
     card = ctx.memory.card(outcome.proof)
-    return outcome if card and card["state"] == "menunggu" and (card["at"] == cmd.when.isoformat(timespec="seconds") or cmd.where == "hari" and card["at"][:10] == cmd.when.date().isoformat()) else None
+    return outcome if card and card["state"] == "menunggu" and (card["at"] == cmd.when.isoformat(timespec="seconds") or cmd.where.startswith("hari") and card["at"][:10] == cmd.when.date().isoformat()) else None
 
 
 def _notes_file(ctx: Context, course: Item | None) -> Path:
@@ -528,11 +549,17 @@ def check_moved(ctx: Context, cmd: Command, outcome: Outcome) -> Outcome | None:
 _BY_HAND = "Yang bisa kubantu: bukakan AI di browser (\"buka chatgpt\", \"buka gemini\") atau bukakan bahannya (\"buka file laporan\")."
 
 
+_HELPER = ".local/bin/claude.exe"
+
+
+def has_claude() -> bool:
+    return (Path.home() / _HELPER).is_file()
+
+
 def _claude() -> Path:
-    path = Path.home() / ".local/bin/claude.exe"
-    if not path.is_file():
+    if not has_claude():
         raise ActionError(f"Membuatkan isinya belum bisa kulakukan sendiri. Biasanya kuserahkan ke Claude Code, tapi itu belum terpasang di laptop ini. {_BY_HAND}")
-    return path
+    return Path.home() / _HELPER
 
 
 def preview_claude(ctx: Context, cmd: Command) -> Preview:

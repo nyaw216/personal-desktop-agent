@@ -143,7 +143,9 @@ def _tasks(ctx: Context, wishes: Iterable[Wish]) -> tuple[list[Task], dict[int, 
         event, title = planner.is_event(row["title"], row["lasts"]), row["title"]
         usual = planner.effort(title, event, learned)
         need, reason = usual, ""
-        if row["id"] in told:
+        if event and not usual:
+            pass  # acara terjadi pada jamnya, jadi tidak pernah dibagi, berapa pun lama yang disebut
+        elif row["id"] in told:
             need, reason = told[row["id"]], "sesuai katamu"
         elif row["minutes"]:
             need, reason = max(planner.LEAST, row["minutes"] - spent.get(row["id"], 0)), "sesuai katamu"
@@ -151,7 +153,7 @@ def _tasks(ctx: Context, wishes: Iterable[Wish]) -> tuple[list[Task], dict[int, 
             hours, note = guessed[title]
             low, high = (usual * 0.75, usual * 1.6) if planner.kind(title) else (planner.LEAST, 600)  # tebakan otak hanya menggeser, tidak menentukan sendiri
             need, reason = int(min(high, max(low, hours * 60))), note
-        if row["id"] in share:
+        if row["id"] in share and need:
             need = int(need * share[row["id"]])
         if row["id"] not in told and not row["minutes"] and need:
             need = max(planner.LEAST, need - spent.get(row["id"], 0))
@@ -270,7 +272,8 @@ def preview(ctx: Context, cmd: Command) -> Preview:
     tasks, why, first, told = _tasks(ctx, wishes)
     by_id = {t.id: t for t in tasks}
     if not any(t.minutes for t in tasks):
-        raise ActionError("Belum ada tugas yang perlu dijadwalkan. Sebut dulu tugas dan tenggatnya, misalnya \"laporan dikumpul Jumat jam 23.59\"." if not tasks else "Yang tercatat hanya agenda, jadi tidak ada yang perlu dibagi waktunya.")
+        raise ActionError("Belum ada tugas yang perlu dijadwalkan. Sebut dulu tugas dan tenggatnya, misalnya \"laporan dikumpul Jumat jam 23.59\"." if not tasks else
+                          f"Yang tercatat hanya acara yang jamnya sudah pasti: {names([f'{t.title} ({when(t.due, now)})' for t in tasks[:3]])}. Kalau jamnya salah, sebut jam yang benar. Kalau ada tugas lain, sebut nama dan tenggatnya.")
     rules = _rules(ctx, wishes, _fresh(cmd))
     result = planner.schedule(tasks, rules, now, first)
     work = sorted((t for t in tasks if t.minutes), key=lambda t: t.due)

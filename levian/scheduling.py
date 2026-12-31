@@ -21,7 +21,7 @@ from levian.talk import Talk
 _PLAN_WORD = r"(?:jadwal|agenda|timeline|time ?table|rencana|planning|plan)"
 _ALREADY = re.compile(r"\b(?:(?:yang|yg|udah|udh|sudah|telah|pernah|barusan|tadi|saya|aku|gue|gw|kamu|anda|lu|lo)\s+)+(?:di|ku|kau)?jadwal(?:in|kan)\b", re.I)
 """Jadwal yang sudah dibuat: "tugas yang telah saya jadwalkan"."""
-_ARRANGE = re.compile(rf"\b(?:di|men)?jadwal(?:in|kan)\b|\b(?:susun|atur|bikin|buat|membuat|menyusun|mengatur|merancang|rancang|rapi|tata|ubah|ganti|geser|revisi|perbarui|update)(?:in|kan)?\b(?:\s+\w+){{0,3}}?\s+{_PLAN_WORD}(?:ku|nya)?\b|\breschedule\b|\b(?:atur|susun|bagi)(?:in|kan)?\s+ulang\b|\b(?:enak|baik|mending|bagus|harus|sebaik)(?:nya)?\b.{{0,30}}\b(?:di|ke|ku)?(?:kerja|garap)\w*\b.{{0,12}}\bkapan\b|\bkapan\b.{{0,20}}\b(?:enak|baik|sebaik|harus)(?:nya)?\b.{{0,20}}\b(?:di|ke|ku)?(?:nger|ker|gar)\w+|\b(?:bagi|atur)(?:in|kan)?\s+waktu(?:ku|nya)?\b|\bjadwal\w*\s+ulang\b", re.I)
+_ARRANGE = re.compile(rf"\b(?:di|men)?jadwal(?:in|kan)\b|\b(?:susun|atur|bikin|buat|membuat|menyusun|mengatur|merancang|rancang|rapi|tata|ubah|ganti|geser|revisi|perbarui|update)(?:in|kan)?\b(?:\s+\w+){{0,3}}?\s+{_PLAN_WORD}(?:ku|nya)?\b|\breschedule\b|\b(?:di)?(?:atur|susun|bagi)(?:in|kan)?\s+ulang\b|\b(?:enak|baik|mending|bagus|harus|sebaik)(?:nya)?\b.{{0,30}}\b(?:di|ke|ku)?(?:kerja|garap)\w*\b.{{0,12}}\bkapan\b|\bkapan\b.{{0,20}}\b(?:enak|baik|sebaik|harus)(?:nya)?\b.{{0,20}}\b(?:di|ke|ku)?(?:nger|ker|gar)\w+|\b(?:bagi|atur)(?:in|kan)?\s+waktu(?:ku|nya)?\b|\bjadwal\w*\s+ulang\b", re.I)
 _MINE = r"\b(?:jadwal(?:ku|nya)|jadwal(?=\s*(?:$|[?.!,]|(?:ada|aku|gue|gw|saya|hari|minggu ini|besok|lusa|malam|malem|senin|selasa|rabu|kamis|jum'?at|sabtu|dong|ya|sih|apa|gimana|ke ?depan|sekarang|tugas|belajar|ngerjain|pengerjaan)\b)))"
 _SHOW = re.compile(rf"\b(?:lihat|liat|tampil(?:in|kan)|cek|gimana|apa|mana|show|tunjuk(?:in|kan)|buka(?:in)?)\b.*{_MINE}|^\s*{_MINE}|{_MINE}.*\b(?:apa|gimana|mana)\b|"
                    r"\b(?:hari ini|malam ini|malem ini|besok|sekarang|abis ini|habis ini)\b.*\b(?:ngerjain|kerjain|garap|belajar)\b.*\b(?:apa|mana)\b|\b(?:ngerjain|kerjain|garap)\s+(?:yang )?(?:apa|mana)\b.*\b(?:hari ini|malam ini|malem ini|besok|sekarang|dulu)\b", re.I)
@@ -49,7 +49,7 @@ _NO_NAME = set("semua semuanya agenda agendaku kegiatan kegiatanku aktivitas ker
 
 
 _CALLED = re.compile(r"[\"'“‘](\w[^\"'“”‘’]{2,60})[\"'”’]")
-_CHATTER = re.compile(r"\b(?:makasih|makasi|terima ?kasih|thanks|thank you|thx|nah|nih|oke?|sip+|mantap|levian|lev|halo|hai|eh|target(?:nya)?|selesai|kelar|beres|harus|udah|sudah|jadi|(?:di)?kumpul\w*|deadline(?:nya)?|tenggat(?:nya)?|dl)\b", re.I)
+_CHATTER = re.compile(r"\b(?:maaf|mohon|maksud\w*|bantuan\w*|tersebut|acara|sebagai|bukan|makasih|makasi|terima ?kasih|thanks|thank you|thx|nah|nih|oke?|sip+|mantap|levian|lev|halo|hai|eh|target(?:nya)?|selesai|kelar|beres|harus|udah|sudah|jadi|(?:di)?kumpul\w*|deadline(?:nya)?|tenggat(?:nya)?|dl)\b", re.I)
 
 
 def _on_paper(text: str) -> bool:
@@ -65,6 +65,33 @@ def _subject(text: str) -> str:
     return " ".join(w for w in re.findall(r"[\w'./-]+", left) if w.lower() not in PENGISI | _NO_NAME | {"buat", "untuk", "ya", "itu"})
 
 
+_FOR = re.compile(r"\b(?:buat|untuk|utk)\s+([^,.;:!?\n]+)", re.I)
+_RUDE = set("goblok goblog gblg gblk tolol bego budek bodoh anjir anjing anjay njir bangsat tai kampret sialan pliss plis please pls cepet cepetan cepat ngerti fix banget bgt manual persis tepat pokoknya dari sampai mulai pada di hari jam ga gak nggak "
+            "tidak set usul otomatis lagi dong ya deh aja saja tolong mohon".split())
+_SET = re.compile(r"\b(?:set|setting|pasang|blok|plot|manual)\b", re.I)
+_WINDOW = re.compile(r"\b(?:(?:ga|gak|nggak|tidak|ngga)?\s*bisa(?:nya)?|kosong|free|luang|senggang|sempat|sempet|cuma|cuman|hanya|libur\w*|sibuk|kecuali|selain|tiap|setiap|maks\w*|semua(?:nya)?|jangan taruh)\b", re.I)
+"""Jam yang menjadi syarat, bukan jam yang sudah pasti."""
+_THAT_ONE = re.compile(r"\b(?:acara|tugas|agenda|jadwal|kegiatan|sesi|tenggat|deadline|catatan)(?:nya)?\s+(?:tersebut|itu|tadi|barusan)\b|\b(?:tenggat|deadline|waktu|jam|tanggal|hari)nya\b", re.I)
+_FIXES = re.compile(r"\b(?:maksud\w*|bukan|salah|(?:se)?harusnya|mestinya|(?:di)?ubah|(?:di)?ganti|perbaiki|(?:di)?pindah\w*|(?:di)?geser|undur|mundur\w*|maju\w*|revisi|ralat|koreksi|betulkan|benerin)\b", re.I)
+_ANOTHER = re.compile(r"\b(?:hapus\w*|coret|batal\w*|baru|tambah\w*|catat|sekalian|terus|kemudian)\b", re.I)
+
+
+def _deed(text: str) -> str:
+    """Pekerjaan yang jamnya disebut, tanpa jam, basa-basi, dan umpatannya. Kosong bila pesannya hanya menyebut jam."""
+    for a, b, *_ in sorted(timeparse.find(text), reverse=True):
+        text = f"{text[:a]}, {text[b:]}"
+    parts = [p for p in re.split(r"[,.;:!?\n]+", _ARRANGE.sub(" , ", text)) if p.strip()]
+    for pattern, group in ((planner.WORKING, 0), (_FOR, 1)):
+        for part in parts:
+            words = m[group].split() if (m := pattern.search(part)) else []
+            while words and words[-1].lower() in PENGISI | _RUDE | {"buat", "untuk", "nya"}:
+                words.pop()
+            if len(words) > (0 if group else 1):
+                said = " ".join(words)
+                return said.lower() if said.isupper() else said
+    return ""
+
+
 class Scheduling:
     ctx: Context
     talk: Talk
@@ -74,6 +101,8 @@ class Scheduling:
     _start: Callable[[Command, str], dict[str, Any]]
     _take: Callable[..., dict[str, Any]]
     _reply: Callable[..., dict[str, Any]]
+    _noted: tuple[int, float] = (0, 0.0)
+    """Tugas atau acara yang terakhir dicatat di obrolan ini, dan kapan."""
 
     def _draft(self) -> tuple[str, Command] | None:
         """(token, usul) jadwal yang belum disetujui. Tetap hidup walaupun user bertanya hal lain dulu."""
@@ -102,6 +131,8 @@ class Scheduling:
             return self._reply("ngobrol", told + (" Kalau usulnya sudah cocok, bilang \"oke\"." if draft else ""))
         if _on_paper(text):
             return None
+        if fixed := self._moved(text) or self._fixed(text, bool(draft)):
+            return self._start(fixed, text)
         text = self._due_aside(text)
         if draft and not _OTHER.search(text) and self._wish(text):
             return self._start(Command("susun_jadwal", text=agenda.said_after(draft[1], text)), text)
@@ -122,6 +153,47 @@ class Scheduling:
         if memory.blocks() and _NOT_DONE.search(text) and not _OTHER.search(text) and len(text.split()) <= 12 and memory.drop_past_blocks(now, now - timedelta(days=3)):
             return self._start(Command("susun_jadwal", text=agenda.said_after(Command("susun_jadwal"), "")), text)
         return None
+
+    def _newest(self) -> dict[str, Any] | None:
+        """Yang dicatat setengah jam terakhir, tempat ralat "acara tersebut" dan "tenggatnya" menunjuk."""
+        return next((t for t in self.ctx.memory.tasks() if t["id"] == self._noted[0]), None) if time.monotonic() - self._noted[1] < 1800 else None
+
+    def _moved(self, text: str) -> Command | None:
+        """"Maksud saya acara tersebut tanggal 1 pukul 8, bukan tugas dengan tenggat tanggal 3": yang barusan dicatat diralat, bukan dibuat lagi."""
+        if not _THAT_ONE.search(text) or not _FIXES.search(text) or _ANOTHER.search(text) or not (row := self._newest()):
+            return None
+        said, now = timeparse.NAMED_NOT.sub(" ", text), self.ctx.now()
+        when = timeparse.parse(said, now)
+        other = agenda._mentioned(self.ctx, said, self.ctx.memory.tasks())
+        if not when or when <= now or other and other["id"] != row["id"] or len(timeparse.moments(said)) > 1 or planner.lasting(said):
+            return None
+        event = planner.is_event(row["title"], row["lasts"])
+        title = f"sesi {row['title']}" if not event and re.search(r"\bacara\b|\bbukan\s+(?:sebagai\s+)?(?:tugas|tenggat|deadline)", text, re.I) else row["title"]
+        if not timeparse.has_clock(said):
+            old = datetime.fromisoformat(row["due"])
+            when = when.replace(hour=old.hour, minute=old.minute)
+        if odd := timeparse.clash(text, now):
+            when = datetime.combine(odd[0] if odd[2] else odd[1], when.time())
+        return Command("tambah_tugas", text=title, when=when, lasts=row["lasts"], where=f"ganti {row['id']}") if when > now else None
+
+    def _fixed(self, text: str, drafted: bool) -> Command | None:
+        """"Jadwal ngerjain revit dari jam 8 malam sampai jam 3 pagi": jamnya sudah ditentukan user, jadi dicatat persis begitu, bukan dibagi-bagi."""
+        lasts, asks, row, told = planner.lasting(text), self._asks_schedule(text), self._newest(), timeparse.NAMED_NOT.sub(" ", text)
+        session = bool(row and planner.is_event(row["title"], row["lasts"]))
+        if _WINDOW.search(told) or _ADDS.search(told) or _DUE.search(told) or not (asks or lasts and (drafted or session or _SET.search(text))):
+            return None
+        now, name = self.ctx.now(), _deed(told)
+        when = timeparse.parse(text, now) if timeparse.has_clock(text) else None
+        if not when or when <= now or not lasts and len(timeparse.moments(text)) > 1:
+            return None
+        work = [t for t in self.ctx.memory.tasks() if t["due"] > now.isoformat() and not planner.is_event(t["title"], t["lasts"])]
+        if work and (agenda._mentioned(self.ctx, text, work) or not name) and not _SET.search(text):
+            return None  # tugas yang sudah tercatat dibagi waktunya oleh penyusun jadwal
+        again = row if row and session and lasts and (not name or _FIXES.search(text) or drafted or _SET.search(text) or set(study.words(name)) == set(study.words(row["title"].removeprefix("sesi ")))) else None
+        if not name and not again:
+            return None
+        title = again["title"] if again and not name else name if planner.is_event(name) else f"sesi {name}"
+        return Command("tambah_tugas", text=title, when=when, lasts=lasts, where=f"ganti {again['id']}" if again else "")
 
     def _due_aside(self, text: str) -> str:
         """"Jadwalin draf orasi buat besok jam 7" padahal tenggatnya memang itu: yang diulang tenggatnya, bukan syarat jam kerja."""
@@ -158,7 +230,7 @@ class Scheduling:
                 part, new = f"{called[1]} {' '.join(part[a:b] for a, b, *_ in timeparse.find(part))}", True
             fresh += [part] if new else []
             (kept if new or not asks and not planner.read(part, now) else rest).append(part)
-        if not fresh:
+        if not fresh or not any(map(_subject, [*kept, *rest])):  # "acara tersebut tanggal 1, bukan tanggal 3" tidak menyebut tugas baru
             return "", text
         named = [p for p in kept if timeparse.find(p) or _subject(p) and not re.match(r"\W*(?:hapus|batal|buang|coret)", p, re.I)] if any(map(_subject, fresh)) else []
         if not named and (what := next((s for p in rest if _ARRANGE.search(p) and (s := _subject(p))), "")):  # "jadwal buat draf orasi, targetnya besok pagi"

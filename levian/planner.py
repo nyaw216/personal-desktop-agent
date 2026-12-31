@@ -95,7 +95,10 @@ def _overlap(a: Span, b: Span) -> bool:
     return a[0] < b[1] and b[0] < a[1]
 
 
-_BEGINS = re.compile(r"(?:mau\s+)?(?:lanjut(?:in|kan)?|mulai|sesi)\s+(?:ngerjain|kerjain|mengerjakan|garap|nggarap|nulis|menulis|belajar|baca|membaca|nyicil|ngoding|revisi|bikin|nugas)\b", re.I)
+WORKING = re.compile(r"\b(?:(?:nger|menger|ker)ja\w*|(?:ng|meng)?garap\w*|menggarap|(?:be|nge|mempe)lajar\w*|nulis|menulis|(?:me|nge)?revisi|(?:me)?nyusun|susun|bikin|membuat|nyiap\w+|siap(?:in|kan)|menyiapkan|(?:mem)?baca|nyicil|mencicil|(?:nge)?coding|ngoding|latihan|rapat|meeting|riset|"
+                   r"nugas|nonton|main|olahraga|senam|belanja|bersih\w*|masak|desain|(?:me)?rekap\w*|(?:ng|men)edit|edit|(?:me)?ngoreksi|koreksi|istirahat)\b[^,.;:!?\n]*", re.I)
+"""Pekerjaannya: "ngerjain revit", "menyusun teks khotbah"."""
+_BEGINS = re.compile(r"sesi\s+\w|(?:mau\s+)?(?:lanjut(?:in|kan)?|mulai|sesi)\s+(?:ngerjain|kerjain|mengerjakan|garap|nggarap|nulis|menulis|belajar|baca|membaca|nyicil|ngoding|revisi|bikin|nugas)\b", re.I)
 """Mulai bekerja pada satu jam: waktunya jam mulai, bukan tenggat."""
 
 
@@ -448,8 +451,13 @@ def lasting(text: str) -> int:
     """Lama acara dalam menit bila disebut: "rapat jam 3 sampai 5", "jam 9 aku riset, sampai jam 12"."""
     if not _RANGE.search(text) and (apart := _APART.search(text)):
         text = f"{apart[1]} {apart[2]}"
-    clocks = _clocks(text) if _RANGE.search(text) else None
-    return clocks[1] - clocks[0] if clocks and clocks[1] < _DAY else 0
+    clocks = _clocks(text) if (m := _RANGE.search(text)) else None
+    if not clocks:
+        return 0
+    if clocks[1] < _DAY:
+        return clocks[1] - clocks[0]
+    over = _minutes(m[5], m[6], m[7], m[8]) + _DAY - clocks[0]  # type: ignore[index]  # "jam 8 malam sampai jam 3 pagi" selesai besoknya
+    return over if over <= 12 * 60 else 0
 
 
-__all__ = ["Block", "Result", "Rules", "Task", "build", "dump", "effort", "free", "is_event", "kind", "lasting", "load", "mentions_time", "read", "schedule"]
+__all__ = ["WORKING", "Block", "Result", "Rules", "Task", "build", "dump", "effort", "free", "is_event", "kind", "lasting", "load", "mentions_time", "read", "schedule"]

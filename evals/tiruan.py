@@ -61,6 +61,7 @@ class Laptop:
         self.windows: list[Window] = []
         self.processes: dict[int, str] = {4: r"c:\windows\system32\svchost.exe", 8: r"c:\windows\explorer.exe"}
         self.level, self.muted, self.small = 50, False, set()
+        self.own = own
         catalog = _theirs(own) if own else muat_katalog()
         catalog.app += [Entry("agide", "Antigravity IDE", ("antigravity ide",)), Entry("taskmgr", "Task Manager"), Entry("cmd", "Command Prompt", ("cmd",))][1 if own else 0:]
         apps = {e.id: App(e.id, e.label, rf"c:\apps\{e.id}\{e.id}.exe", rf"c:\apps\{e.id}") for e in catalog.app}
@@ -187,6 +188,7 @@ class Laptop:
         REGISTRY["status_git"] = Action(lambda c, m: Outcome("Ada 1 hal yang belum beres.", ("kasirku: 2 file belum di-commit",)), always)
         REGISTRY["kunci_layar"] = Action(lambda c, m: Outcome("Layarnya kukunci."), always)
         REGISTRY["rapikan_downloads"] = Action(lambda c, m: Outcome("Tidak ada file baru yang cocok di Downloads."), always)
+        work.has_claude = lambda: not self.own or any("claude" in a.lower() for a in self.own["app"])  # laptop orang lain biasanya tidak punya Claude Code
         REGISTRY["serahkan_ke_claude"] = Action(lambda c, m: Outcome("Claude Code sudah terbuka."), always, lambda c, m: Preview("Buka Claude Code", (m.text,), "Serahkan ke Claude Code?", m))
         for name, action in list(REGISTRY.items()):
             REGISTRY[name] = Action(self._noted(action.run), action.verify, action.preview)

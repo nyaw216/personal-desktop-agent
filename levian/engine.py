@@ -28,7 +28,7 @@ from levian.router.classifier import Router, isian
 from levian.router.resolve import THRESHOLD, resolve
 from levian.scheduling import Scheduling
 from levian.sources import study
-from levian.social import ABILITIES, asks_abilities, called, greeting, parting, plainly, spelled
+from levian.social import ABILITIES, asks_abilities, called, grateful, greeting, parting, plainly, spelled
 from levian.talk import NO, Talk
 
 log = logging.getLogger("levian")
@@ -56,6 +56,9 @@ _WRONG = re.compile(r"(?:bukan|salah|keliru|wrong)(?:\s+(?:itu|yang|yg|gitu|tang
 _REFERS = re.compile(r"\b(?:tadi|td|barusan|itu|tersebut|lagi|kenapa|knp|gagal|maksud\w*|bukan|sisanya|yang lain(?:nya)?)\b", re.I)
 _ACT = r"(?:buka|tutup|catat|pasang|cari|kecil|kunci|simpan|atur|jalan|siap|cek|naik|turun|matik|nyala|ingat|kirim|hapus|unduh)"
 _PROMISE = re.compile(rf"\b(?:ku|aku\s+){_ACT}\w*|\b(?:sudah|udah|telah|berhasil|barusan)\s+(?:ku|di|ter|aku\s+)?{_ACT}\w*", re.I)
+_CHANGED = re.compile(r"\b(?:sudah|udah|telah|berhasil)\s+(?:ku|di|ter|aku\s+)?(?:ubah|ganti|geser|pindah|perbaiki|perbarui|betul|batal|coret|jadwal|tambah)\w*", re.I)
+_ENTRY = re.compile(r"\b(?:tugas|tenggat|deadline|jadwal|pengingat|catatan|agenda|acara|sesi)\w*\b", re.I)
+_COMPLAINT = re.compile(r"\b(?:bukan|bkn|salah|kok|masih|goblok|gblg|tolol|ngawur|ngaco|maksud\w*|(?:se)?harusnya|kenapa|jangan|jgn|ulang|gimana sih)\b", re.I)
 _WROTE = re.compile(r"\b(?:sudah|udah|telah|berhasil)\s+(?:ku|aku\s+)(?:buat|tulis|ketik|tempel|masuk|salin|isi|edit|ubah|unggah|cetak)\w*\s+(?:\w+\s+){0,3}?(?:di|ke)\s+(?!sini|bawah|atas)", re.I)
 """Menulis ke dalam app lain tidak pernah bisa, jadi tidak pernah boleh diakui."""
 _OWN_DEED = re.compile(r"\bku[btcjskhmp]\w{3,}", re.I)
@@ -221,6 +224,9 @@ class Engine(Learning, Scheduling, Reminding):
             except Exception as error:  # batas terakhir: user tidak boleh melihat layar kosong
                 log.error("perintah gagal: %s", type(error).__name__)
                 reply = self._reply("gagal", "Ada yang salah di sisiku dan perintahnya tidak selesai. Coba sekali lagi, ya.")
+            if typed and reply["status"] != "selesai" and _COMPLAINT.search(text) and self.talk.just_said(reply["message"]):
+                understood = f" Yang kupahami: {reply['how']['meaning'].rstrip('.')}." if reply["how"].get("meaning") else ""
+                reply["message"] = f"Jawabanku sama dengan yang tadi, jadi sepertinya aku masih salah tangkap.{understood} Coba sebut satu hal yang harus berubah, misalnya harinya, jamnya, atau nama filenya.\n\n{reply['message']}"
             return self.talk.answer(reply, TOKEN_LIFE)
         finally:
             self._turn = _Turn()
@@ -239,6 +245,7 @@ class Engine(Learning, Scheduling, Reminding):
             return amended
         bare, social = called(text)
         bare = plainly(bare)
+        social = social or ("terima kasih" if grateful(bare) else "")
         if social or asks_abilities(bare) and not steps.asked(bare):
             return self._chat(social or "bantuan")
         if _WRONG.fullmatch(bare):
@@ -528,12 +535,17 @@ class Engine(Learning, Scheduling, Reminding):
             wanted = [*wanted, Guess("susun_jadwal", confidence=1.0, source=source)]  # "catat ujiannya, sekalian susun jadwalnya"
         wanted = [part for s in steps.own_times(list(wanted), self._without_request(text), now) for part in self._apart(s, text, scene, now)]
         alone = alone and len(wanted) == 1
+        wanted.sort(key=lambda s: s.action != "tandai_selesai")  # "hapus yang salah tadi, lalu buat yang baru": yang lama dulu
         for step in wanted:
             if step.action in ("jalankan_mode", *routines.OPENS.values(), "buka_file") and (taught := self._taught(step, text)):
                 ready += taught
                 continue
             found = steps.settle(step, text, scene, self.ctx.catalog, now, alone)
-            if isinstance(found, Command) and found.action == "buka_folder":
+            if isinstance(found, Command) and found.action == "buka_file" and (home := desktop.called_exactly(self.ctx, found.text)):
+                found = Command("buka_folder", home.items, source=found.source)
+            elif isinstance(found, Command) and found.action == "serahkan_ke_claude" and alone and not re.search(r"\bclaude\b", text, re.I) and not work.has_claude() and (inside := steps.named_apps(text, self.ctx.catalog)):
+                found, plan = Command("buka_app", inside, source=found.source), replace(plan, say="Mengerjakan isinya di sana belum bisa kulakukan sendiri.")
+            if isinstance(found, Command) and found.action == "buka_folder" and not found.items:
                 found = desktop.locate(self.ctx, found, text if alone else "")
             if isinstance(found, Question) and alone and _twins(found) and (known := self.ctx.memory.choice(text)):
                 found = next((c for c in found.options if (c.action, c.items[0].id) == known), found)
@@ -598,7 +610,7 @@ class Engine(Learning, Scheduling, Reminding):
         options: list[dict[str, str]] = []
         for step, question in asks:
             if question.options and not options:
-                options = self._offer([(self._label(c), c) for c in question.options[:5]], text, twin=len(asks) == 1 and _twins(question))
+                options = self._offer([(self._dated(c) if len({o.when for o in question.options}) > 1 else self._label(c), c) for c in question.options[:5]], text, twin=len(asks) == 1 and _twins(question))
             elif question.needs in ("waktu", "isi"):
                 again = text if len(asks) == 1 and not steps.tangled(text) else f"{_AGAIN.get(step.action, '')} {step.target}".strip()
                 self._unfinished = (again, step.action, question.needs, time.monotonic() + TOKEN_LIFE)
@@ -619,6 +631,10 @@ class Engine(Learning, Scheduling, Reminding):
             if isinstance(found, Command) and found.action in REGISTRY:
                 result.append((self._label(found), found))
         return result
+
+    @staticmethod
+    def _dated(cmd: Command) -> str:
+        return f"{work._DAYS[cmd.when.weekday()]}, {cmd.when.day} {work._MONTHS[cmd.when.month - 1]}" if cmd.when else TITLES[cmd.action]
 
     @staticmethod
     def _label(cmd: Command) -> str:
@@ -778,6 +794,7 @@ class Engine(Learning, Scheduling, Reminding):
                 (failed if checked.partial else done).append(checked.message)
                 options += checked.options
                 opened += _opened(command, outcome.proof)
+                self._noted = (outcome.proof[0], time.monotonic()) if command.action == "tambah_tugas" else self._noted
                 closed |= {i.id for i in command.items} if command.action == "tutup_app" else set()
             shown()
         self.talk.remember(opened, closed)
@@ -877,6 +894,7 @@ def _promises(say: str, short: bool | None = None) -> bool:
     """`short`: jawabannya pendek, jadi "Chrome ditutup." adalah pengakuan, bukan penjelasan pengetahuan."""
     short = len(say.split()) <= 12 if short is None else short
     return any((_HANDS_ON.search(s) or re.search(rf"^\W*{_VERBS}\w*\b.*\bsekarang\W*$", s, re.I)) and not _IF_ASKED.search(s)
+               or _CHANGED.search(s) and (_ENTRY.search(s) or _OKAY.match(s))
                or _PASSIVE.search(s) and (short or _OKAY.match(s)) and not _SOFT.search(s) for s in re.split(r"(?<=[.!?])\s+", say))
 
 

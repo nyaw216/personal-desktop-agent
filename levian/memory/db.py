@@ -85,6 +85,10 @@ class Memory:
             self._db.execute("DELETE FROM cards WHERE source LIKE ?", (f"tenggat-{int(task_id)}-%",))
             self._db.execute("UPDATE tasks SET due=? WHERE id=?", (due.isoformat(timespec="minutes"), task_id))
 
+    def change_task(self, task_id: int, title: str, due: datetime, lasts: int) -> None:
+        self.move_task(task_id, due)
+        self._run("UPDATE tasks SET title=?, lasts=? WHERE id=?", scrub(title), lasts, task_id)
+
     def finish_task(self, task_id: int) -> bool:
         with self._lock:
             self._db.execute("UPDATE cards SET state='selesai' WHERE source LIKE ? OR source LIKE ?", (f"tenggat-{int(task_id)}-%", f"jadwal-{int(task_id)}-%"))

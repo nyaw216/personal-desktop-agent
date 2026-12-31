@@ -11,6 +11,7 @@ from typing import Any
 from levian.contracts import Item
 from levian.memory.db import Memory
 from levian.router.steps import Scene, names
+from levian.router.timeparse import NAMED_NOT
 
 _QUIET_HOURS = 3
 _FRESH_SECONDS = 600
@@ -18,6 +19,7 @@ _FRESH_SECONDS = 600
 _KEEP = ("id", "status", "steps", "details", "plan", "how", "source", "ms", "opened")
 YES = re.compile(r"(?:ya+|iya+|iyo+|y|yes|yoi|yup|yep|oke?|okay|sip+|gas+|gaskeun|boleh|lanjut(?:in|kan)?|setuju|betul|bener|silakan|jalanin|kerjakan|kerjain|do it|sure)(?:[\s,]+(?:ya|dong|deh|aja|lah|ingat|lanjut(?:in|kan)?|gas|boleh|betul|bener|sekarang|semua(?:nya)?|tutup))*[\s.!]*", re.I)
 NO = re.compile(r"(?:g|ga+|gak|ngga+k?|engga+k?|nggak|tidak|jangan|batal(?:in|kan)?|no|nope|cancel)(?:[\s,]+(?:jadi|usah|dulu|deh|dong|ah|aja))*[\s.!]*", re.I)
+_DATED = re.compile(r"(?:Senin|Selasa|Rabu|Kamis|Jumat|Sabtu|Minggu), \d")
 _ORDER = {w: n for n, group in enumerate((("pertama", "satu", "atas"), ("kedua", "dua"), ("ketiga", "tiga"))) for w in group}
 
 
@@ -80,6 +82,10 @@ class Talk:
             return only["token"]
         if not options:
             return None
+        if len(options) > 1 and all(_DATED.match(o["label"]) for o in options):  # "Jumat, bukan Sabtu" menjawab pilihan hari
+            meant = NAMED_NOT.sub(" ", text).lower()
+            if len(hits := [o for o in options if re.search(rf"\b{o['label'].split(',')[0].lower()}\b", meant)]) == 1:
+                return hits[0]["token"]
         words = re.findall(r"\w+", text.lower())
         said = [w for w in words if w not in {"yang", "yg", "nomor", "no", "aja", "deh", "dong", "itu", "ke", "saja", "pilih", "si", "nya"}]
         if len(said) == 1:

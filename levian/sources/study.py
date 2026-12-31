@@ -99,13 +99,13 @@ def find_folders(target: str, where: str, known: list[Path], nicknames: dict[str
 
     Lebih dari satu hasil berarti sama-sama kuat dan user harus memilih."""
     def parts(name: str) -> list[str]:
-        return [w for w in re.split(r"[\W_]+", re.sub(r"([a-z])([A-Z])", r"\1 \2", name).lower()) if w]
+        return [w for w in re.split(r"[\W_]+", re.sub(r"([a-z])([A-Z])|(?<=[A-Za-z])(?=\d)|(?<=\d)(?=[A-Za-z])", lambda m: f"{m[1]} {m[2]}" if m[1] else " ", name).lower()) if w]  # "kelas 11" itu Kelas11
 
     leaf_words, parent_words = parts(target), parts(where)
     scored = []
     for path in known:
         leaf = parts(path.name) + ["".join(parts(path.name))] + [w for n in nicknames.get(path.name, []) for w in parts(n)]
-        above = [w for p in path.parts[-5:-1] for w in (*parts(p), *(x for n in nicknames.get(p, []) for x in parts(n)))]
+        above = [w for p in path.parts[-5:-1] for w in (*parts(p), "".join(parts(p)), *(x for n in nicknames.get(p, []) for x in parts(n)))]
         own = [w for w in leaf_words if any(_alike(w, n) for n in leaf)]
         upper = [w for w in leaf_words if w not in own and any(_alike(w, n) for n in above)]
         placed = sum(any(_alike(w, n) for n in (*above, *leaf)) for w in parent_words)

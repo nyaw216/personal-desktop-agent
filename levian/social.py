@@ -14,6 +14,7 @@ _HELP = re.compile(r"(?:(?:kamu|lu|lo|elu|levian)\s+)?(?:tuh\s+|itu\s+)?(?:bisa|
 _CLOSE_CARD = re.compile(r"(?:tolong\s+)?(?:tutup|matiin|hilangkan|ilangin)\s+(?:kartu|pengingat|notif(?:ikasi)?)(?:nya)?(?:\s+(?:itu|dong|ya))*[\s!.]*", re.I)
 _THANKS = re.compile(r"(?:(?:oke?|sip|wah|mantap)[\s,]+)?(?:makasih|makasi|terima ?kasih|thanks|thank you|thx|tq|suwun|nuhun)(?:\s+(?:ya+|yak|banyak|banget|bgt|bro))*[\s!.?]*", re.I)
 _PARTING = re.compile(r"\b(?:makasih|makasi|terima ?kasih|thanks|thank you|thx|tq|suwun|nuhun|sip+|mantap)\b.*\b(?:mau|lanjut|balik|cabut|pamit|off)\b(?:(?!\b(?:buka|tutup|tolong|bisa)).)*\b(?:dulu|dlu)\b(?:\s+(?:ya+|yak|deh|nih|lev|levian))*(?:[\s,.]*(?:jangan|jgn)\s+(?:di)?ganggu\b[^?]*)?\W*$", re.I | re.S)
+_GRATEFUL = re.compile(r"^\W*(?:(?:oke?|sip|wah|mantap|baik(?:lah)?|nah)[\s,]+)*(?:makasih|makasi|terima ?kasih|thanks|thank you|thx|tq|suwun|nuhun)\b(?:\s+(?:ya+|yak|banyak|banget|bgt|bro|sekali|atas|buat|untuk|udah|sudah|telah|di\w*bantu\w*|(?:mem)?bantu\w*|pertolongan\w*|kerja\s?sama\w*|levian|lev|anda|kamu|semua\w*|jawaban\w*|informasi\w*|info(?:nya)?|segala\w*))*\W*(?:semoga\b[^?]*)?$", re.I)
 _ABLE = re.compile(r"\b(?:bisa|bs)\s+(?:bantu(?:in|an)?|ngapain|ngelakuin|lakuin|apa(?:an)?)(?:\s+(?:gue|gw|gua|aku|saya|apa|apaan|ngapain))*\s+(?:aja|saja)\b", re.I)
 _FORMAL = [(re.compile(rf"\b{a}(?=(?:kan)?\b)", re.I), b) for a, b in {
     "membuka": "buka", "menutup": "tutup", "mencari": "cari", "mengingat": "ingat", "mencatat": "catat", "menjadwal": "jadwal", "menjalan": "jalan", "menyala": "nyala", "memutar": "putar", "memati": "mati",
@@ -29,12 +30,22 @@ _SHORT = {short: full for row in (
     "mnta minta", "msh masih", "mksd maksud", "nti nanti", "ntr nanti", "pke pake", "sblm sebelum", "stlh setelah", "sdh sudah", "udh udah", "skrg sekarang", "skrng sekarang", "skg sekarang", "sklian sekalian", "skalian sekalian",
     "sm sama", "smua semua", "smw semua", "sy saya", "tdk tidak", "mksh makasih", "mksih makasih", "makasi makasih", "mkasih makasih", "tlp telepon", "telp telepon", "tlpn telepon", "tlpon telepon", "td tadi", "tdi tadi", "tgs tugas", "tlg tolong", "tlong tolong", "tp tapi", "tpi tapi", "trs terus", "trus terus", "ttup tutup", "utk untuk", "yg yang", "yng yang",
 ) for short, full in (row.split(),)}
+_SHORT |= {"jm": "jam", "ampe": "sampai", "ampek": "sampai", "smpe": "sampai", "smpai": "sampai", "sampek": "sampai", "pgi": "pagi", "bknny": "bukannya", "bknnya": "bukannya", "jdwlnya": "jadwalnya", "jdwlny": "jadwalnya"}
 _SPELL = re.compile(rf"[\"'“‘][^\"'“”‘’]*[\"'”’]|(?<![\w.@/\\-])(?:{'|'.join(sorted(_SHORT, key=len, reverse=True))})(?![\w@/\\-]|\.\w)", re.I)
+
+
+_ONES = "satu dua tiga empat lima enam tujuh delapan sembilan".split()
+_SAID = {w: n for n, w in enumerate(_ONES, 1)} | {"sepuluh": 10, "sebelas": 11} | {f"{w} belas": n for n, w in enumerate(_ONES[1:], 12)} | {"dua puluh": 20, "tiga puluh": 30, "tiga puluh satu": 31} | {f"dua puluh {w}": n for n, w in enumerate(_ONES, 21)}
+_SAID_CLOCK = re.compile(rf"\b((?:(?<!\d )(?<!{' )(?<!'.join((*_ONES, 'beberapa'))} )jam|pukul|pkl|tanggal|tgl)\s+(?:setengah\s+)?)({'|'.join(sorted(_SAID, key=len, reverse=True))})\b(?!-)", re.I)
+_NYA = re.compile(r"\b(jadwal|tugas|file|jam|hari|waktu|tenggat|nama|lagu|folder|aplikasi|laptop|isi|kata|maksud|harus|bukan)ny\b", re.I)
+_FROM = re.compile(r"\bdr(?=\s+(?:jam|jm|pukul|pkl|pagi|siang|sore|malam|malem|mlm|tadi|kemarin|besok|\d))", re.I)
 
 
 def spelled(text: str) -> str:
     """Singkatan chat ditulis lengkap di pintu masuk, supaya semua aturan sesudahnya membaca hal yang sama. Nama file, alamat, dan yang dikutip tidak disentuh."""
     text = re.sub(r"(?<![\w.'/-])(?<!\d )(?<!drive )(?<!disk )g(?=\s+[a-z])", "gak", text)  # "g kebuka" itu "gak kebuka"; "drive g" dan "500 g" bukan
+    text = _NYA.sub(r"\1nya", text)
+    text = _SAID_CLOCK.sub(lambda m: f"{m[1]}{_SAID[' '.join(m[2].lower().split())]}", _FROM.sub("dari", text))  # "pukul delapan"
     return _SPELL.sub(lambda m: _SHORT.get(m[0].lower(), m[0]) if not (m[0].isupper() and len(m[0]) > 1 and not text.isupper()) else m[0], text)
 
 
@@ -48,6 +59,11 @@ def plainly(text: str) -> str:
 def parting(text: str) -> bool:
     """"Makasih lev, mau lanjut ngerjain laporan dulu ya": pamit, bukan minta dibukakan."""
     return bool(_PARTING.search(text))
+
+
+def grateful(text: str) -> bool:
+    """Hanya berterima kasih, sepanjang apa pun: "terima kasih banyak atas bantuan Levian, semoga harinya menyenangkan"."""
+    return bool(_GRATEFUL.match(text))
 
 
 def asks_abilities(text: str) -> bool:

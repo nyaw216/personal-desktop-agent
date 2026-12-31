@@ -28,6 +28,7 @@ POLA = [(k, re.compile(r"(?<!\w)(?:%s)(?!\w)" % p, re.I)) for k, p in [
     ("bulan", r"(0?[1-9]|[12]\d|3[01])/(0?[1-9]|1[0-2])(?:/(?:20)?\d\d)?"),
     ("depan", r"(?:minggu|pekan)\s+depan"),
     ("bukan", r"(?:minggu|pekan)\s+(?:ini|lalu|kemarin)"),
+    ("hari", rf"(?:hari\s+)?({'|'.join(HARI)})\s+(?:besok|bsk|esok)(?=\s*(?:$|[,.;!?)]|(?:jam|pukul|pkl|{_P})\b))"),  # "Minggu besok" itu satu hari
     ("relatif", r"besok|(?:hari\s+)?esok(?:\s+hari)?|bsk|besuk|tomorrow|tmrw|lusa|hari\s+ini|today"),
     ("hari", rf"(?:hari\s+)?({'|'.join(HARI)})(?:\s+depan)?"),
     ("periode", rf"(?:(?:nanti|ntar|entar|tar|abis|habis)\s+)?({_P})(?:\s+ini)?"),
@@ -49,6 +50,26 @@ def find(text: str) -> list[tuple[int, int, str, re.Match]]:
 def days(text: str, now: datetime) -> dict[date, str]:
     """Tanggal yang disebut, beserta kata yang menyebutnya."""
     return {t.date(): text[a:b] for a, b, jenis, _ in find(text) if jenis in ("relatif", "hari", "tgl", "bulan") and (t := parse(text[a:b], now))}
+
+
+NAMED_NOT = re.compile(r"\b(?:bukan(?:nya)?|jangan|jgn)\b[^,.;\n]*", re.I)
+
+
+def clash(text: str, now: datetime) -> tuple[date, date, bool] | None:
+    """(tanggal menurut nama harinya, tanggal menurut angkanya, user bersikeras soal nama harinya) bila "Jumat tanggal 2" padahal tanggal 2 itu Sabtu."""
+    said = NAMED_NOT.sub(lambda m: " " * len(m[0]), text)
+    for start, end in groups(said):
+        pieces = [p for p in find(said) if start <= p[0] < end]
+        day = next((m for _, _, k, m in pieces if k == "hari"), None)
+        number = next((said[a:b] for a, b, k, _ in pieces if k in ("tgl", "bulan")), "")
+        if day and number and (exact := parse(number, now)) and exact.weekday() != HARI[day[1].lower()]:
+            dated, week = exact.date(), HARI[day[1].lower()]
+            break
+    else:
+        return None
+    named = min((dated + timedelta(days=n) for n in range(-3, 4)), key=lambda d: (d.weekday() != week))
+    refused = {HARI[h[0].lower()] for no in NAMED_NOT.findall(text) for h in re.finditer(rf"\b(?:{'|'.join(HARI)})\b", no, re.I)}
+    return named, dated, dated.weekday() in refused
 
 
 _SAMBUNGAN = re.compile(r"[\s,(]*(?:(?:di|pada|pas|sekitar|sebelum|paling lambat|maksimal|mulai|dari|sampai|sampe|smp|hingga|s/d|-|–|itu|nanti|hari)[\s,]*)*", re.I)

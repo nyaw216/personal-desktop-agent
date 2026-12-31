@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from levian.contracts import ACTIONS, LESSON, Catalog, Command, Guess, Item, Plan, Question
-from levian.planner import begins
+from levian.planner import WORKING, begins, is_event, kind
 from levian.routines import OPENS, addresses, packed
 from levian.sources import study
 
@@ -83,7 +83,8 @@ _SHUTTING = re.compile(rf"\b(?:{_CLOSING}|udahan|sudahi|kelar|selesai|beres|kelu
 _PRESS = re.compile(rf"(?:(?:iya+|ya+|oke?|udah|udh|sudah|langsung|tolong|tlg|cepet(?:an)?|buruan)\s+)*(?:{_CLOSING}|klik|pencet|tekan|jalan(?:in|kan)|lakukan|lakuin)\b", re.I)
 _HURRY = PENGISI | SAMBUNG | set("buruan cepetan cepet cepat sekarang semua semuanya aja saja iya ya oke ok udah udh sudah langsung klik pencet tekan tombol tombolnya appnya aplikasinya app apps aplikasi tolong tlg itu yang".split())
 _ONE_SOUND = re.compile(r"\b(?:hanya|cuma|cuman|khusus)\b.*\b(?:musik|lagu|app|aplikasi|game|spotify|discord)\w*|\b(?:musik|lagu|app|aplikasi|game|spotify|discord)(?:nya)?\s+(?:aja|saja|doang)\b|\byang\s+lain(?:nya)?\s+(?:jangan|biarin|tetap|tetep)", re.I)
-_DICTATED = re.compile(r"(?:.*\b)?(?:tulis|ketik|isi)(?:kan|in|nya)?\s*:\s*(?:[\"'“‘](?=.+[\"'”’]))?(.{3,}?)(?:[\"'”’]\s*(?:di\s+(?:situ|sana)\b.*)?)?$", re.I | re.S)
+_DICTATED = re.compile(r"(?:.*\b)?(?:tulis|ketik|isi)(?:kan|in|nya)?(?:\s+(?:langsung\s+)?(?:di|ke)\s+(?:dalam\s+)?[\w ]{2,25}?)?\s*:\s*(?:[\"'“‘](?=.+[\"'”’]))?(.{3,}?)(?:[\"'”’]\s*(?:di\s+(?:situ|sana)\b.*)?)?$", re.I | re.S)
+_EDITOR = re.compile(r"\b(?:excel|word|notepad\+*|onenote|docs|sheets?|sticky notes|notion|spreadsheet)", re.I)
 _NEW_NOTE = re.compile(r"\b(?:buat|bikin)(?:in|kan)?\s+(?:(?:aku|saya|gue|gw|satu|sebuah)\s+)*catatan\b.*?\b(?:(?:ber)?judul(?:nya)?|(?:ber)?isi(?:nya)?|tentang|soal|bahwa)\b\W*(.{3,})", re.I)
 _BARE_FILE = PENGISI | SAMBUNG | set("file berkas dokumen slide ppt pptx powerpoint pdf doc docx xls xlsx nya filenya di".split())
 _EMPTY = (PENGISI | SAMBUNG | set("oke ok eh yaudah yaudahlah ah wes udah jadinya".split())) - set("buka bukain open tutup close app aplikasi tadi itu lagi".split())
@@ -409,7 +410,31 @@ def own_times(wanted: list[Guess], text: str, now: datetime) -> list[Guess]:
 _MAKE = re.compile(r"\b(?:bikin|buat|tulis|susun)(?:in|kan|ken)\b", re.I)
 
 
-_POLITE = re.compile(r"^\W*(?:(?:tolong|mohon|tlg|untuk|please|pls)\s+)+", re.I)
+_POLITE = re.compile(r"^\W*(?:(?:tolong|mohon|tlg|untuk|please|pls|plis|maaf|permisi|bantuan(?:nya)?(?:\s+(?:levian|kamu|anda))?|bantu\s+(?:saya|aku|gue|gw)|minta tolong)\b\W*)+", re.I)
+_ENTRY = re.compile(r"\b(?:tugas|kuis|tenggat|deadline|dobel|duplikat|daftar|catatan|acara|agenda|sesi|kegiatan|jadwal)\w*\b", re.I)
+_AS_EVENT = re.compile(r"\b(?:acara|agenda|(?:di|men)?jadwal\w*)\b", re.I)
+_LATEST = re.compile(r"\b(?:tadi|barusan|terakhir|tersebut|keliru|salah|itu)\b", re.I)
+_OPEN_WHAT = re.compile(rf"^\W*(?:(?:tolong|coba|eh|oke?|sekarang|terus|bisa|mohon|dong)\W+)*{_OPENING}\s+(.+)", re.I)
+
+
+def _as_event(name: str, text: str, alone: bool) -> bool:
+    """Diminta sebagai acara atau jadwal pada satu jam: "buatkan acara baru untuk menyusun khotbah pukul 8"."""
+    parts = [text] if alone else [p for p in re.split(r"[,.;]\s|\b(?:lalu|terus|dan|kemudian)\b", text) if set(study.words(name)) & set(study.words(p))]
+    return any(_AS_EVENT.search(p) and timeparse.has_clock(p) and not _DUE.search(p) for p in parts)
+
+
+def _agreed(found: Command, text: str, now: datetime) -> Command | Question:
+    """"Jumat tanggal 2" padahal tanggal 2 itu Sabtu: ditanyakan, kecuali user sudah menolak salah satunya."""
+    if not found.when or not (odd := timeparse.clash(text, now)):
+        return found
+    named, dated, insists = odd
+    by_name, by_date = (replace(found, when=datetime.combine(d, found.when.time())) for d in (named, dated))
+    if insists:
+        return replace(by_name, where=f"{found.where} nama {(dated - named).days}".strip())
+    if by_name.when <= now:  # type: ignore[operator]
+        return by_date
+    day = "Senin Selasa Rabu Kamis Jumat Sabtu Minggu".split()
+    return Question(f"Tanggal {dated.day} itu hari {day[dated.weekday()]}, bukan {day[named.weekday()]}. Yang benar yang mana?", (by_name, by_date))
 
 
 def _as_written(target: str, text: str) -> str:
@@ -427,8 +452,10 @@ def settle(step: Guess, text: str, scene: Scene, catalog: Catalog, now: datetime
         return Question("Menghapus atau mencopot sesuatu belum bisa kulakukan, dan tidak kuserahkan ke siapa pun. Untuk app, buka Setelan Windows lalu Apps. Untuk file, bukakan foldernya bisa kubantu.", refused=True)
     if step.action == "serahkan_ke_claude" and not re.search(r"\bclaude\b", text, re.I) and (ai := _names(text, catalog, "situs")):
         return Command("buka_situs", tuple(ai.values()), source=step.source)  # "bantu kerjain pake chatgpt"
-    if step.action == "tandai_selesai" and _HAPUS.search(text) and _LISTED.search(text):
-        return Command("tandai_selesai", text=re.sub(r"(?i)\b(?:tugas|catatan|daftar)\b", " ", step.target).strip() or step.target, source=step.source, where="coret")
+    if step.action == "tandai_selesai" and _HAPUS.search(text) and _ENTRY.search(text):
+        name = " ".join(w for w in re.sub(r"(?i)\b(?:tugas|catatan|daftar|acara|agenda|sesi|jadwal|yang|semua|seluruh|ada|saja|aja)(?:nya)?\b", " ", step.target).split() if not _LATEST.fullmatch(w))
+        named = name or ("semua" if re.search(r"\b(?:semua|seluruh)(?:nya)?\b", text, re.I) else "terakhir" if _LATEST.search(f"{step.target} {text}") else step.target)
+        return Command("tandai_selesai", text=named, source=step.source, where="coret")
     if step.action == "tandai_selesai" and step.source != "lokal" and not _DONE.search(text):
         return Question("Mengumpulkan tugas harus kamu sendiri. Kalau sudah, bilang saja, nanti kutandai selesai.", refused=True)
     if step.action in ("buka_situs", "buka_app", "cari_web") and (site := _site(step, text)):
@@ -442,6 +469,8 @@ def settle(step: Guess, text: str, scene: Scene, catalog: Catalog, now: datetime
     if step.action == "tambah_tugas" and not timeparse.find(text) and _ASKS_TASKS.search(text) and not _REMIND.search(text):
         step = replace(step, action="cek_tugas", target="", time="")
     if step.source != "lokal" and step.action in ("tambah_tugas", "ingatkan") and not timeparse.find(text) and not timeparse.repeats(text) and not _REMIND.search(text):
+        if alone and (what := _OPEN_WHAT.match(text)) and (name := " ".join(w for w, _, _ in tokens(what[1]) if w not in PENGISI)):
+            return settle(Guess("buka_file", name, source=step.source), text, scene, catalog, now, alone)  # "buka draf bab baru" sesudah minta diingatkan soal draf itu
         return Question("Belum ada yang kucatat, karena tidak ada waktunya di pesanmu. Kalau mau dicatat atau diingatkan, sebut kapan.")  # waktu karangan otak tidak pernah dipakai
     if step.action == "cek_app" and alone:
         return Command(step.action, tuple(_names(text, catalog, "app").values()), source=step.source)  # "Word jalan nggak?" dijawab untuk Word dulu
@@ -456,6 +485,10 @@ def settle(step: Guess, text: str, scene: Scene, catalog: Catalog, now: datetime
     found = resolve(step, own or text, catalog, now)
     if isinstance(found, Command) and found.action in ("tambah_tugas", "ingatkan") and not found.every and not timeparse.has_clock(f"{step.time} {own or text}"):
         found = replace(found, where="hari")  # hanya harinya yang disebut
+    if isinstance(found, Command) and found.action in ("tambah_tugas", "ingatkan") and not found.every and isinstance(found := _agreed(found, text if alone else own or text, now), Question):
+        return found
+    if isinstance(found, Command) and found.action == "tambah_tugas" and _as_event(found.text, text, alone) and not kind(found.text) and not is_event(found.text, found.lasts):
+        found = replace(found, text=f"{'acara' if re.search(r'\bacara\b', text, re.I) else 'sesi' if WORKING.match(found.text) else 'jadwal'} {found.text}")  # diminta sebagai acara, jadi terjadi pada jamnya
     if isinstance(found, Command) and found.action == "catat" and (into := re.search(r"\b(?:di|ke|dalam|pakai|pake)\s+(?:app\s+|aplikasi\s+)?(.{3,30})", text, re.I)):
         app = next((i for s, _, same in match(into[1], [("app", e) for e in catalog.app]) if s == 0 for i in [Item("app", same[0][1].id, same[0][1].label)]), None)
         found = replace(found, using=app)
@@ -521,6 +554,8 @@ def completed(plan: Plan, text: str, catalog: Catalog) -> Plan:
         return replace(plan, steps=(Guess("catat", _DICTATED.match(text)[1].strip(" .\"'"), where="ketik", source="otak"),), say="")  # type: ignore[index]
     if any(s.action == "buka_app" for s in plan.steps) and not any(s.action in ("catat", "tambah_tugas", "ingatkan") for s in plan.steps) and (note := _DICTATED.search(text)):
         plan = replace(plan, steps=(Guess("catat", note[1].strip(" .\"'"), source="otak"), *plan.steps), say="")  # menulis di dalam app lain tidak bisa, jadi isinya disimpan di catatan Levian
+    if any(s.action == "buka_app" and _EDITOR.search(s.target) for s in plan.steps) and not re.search(r"\bcatatan\b", text, re.I):  # "buka excel, catat stok masuk"
+        plan = replace(plan, steps=tuple(replace(s, where="ketik") if s.action == "catat" else s for s in plan.steps))
     covered = {i for s in plan.steps for field in (s.target, s.exclude, s.using) for _, i in _names(field, catalog, "app")}
     live, source = orders(text), plan.steps[0].source if plan.steps else "otak"
     # bagian yang memang meminta foldernya sendiri dibuka, bukan sekadar menyebut letak file
@@ -531,6 +566,8 @@ def completed(plan: Plan, text: str, catalog: Catalog) -> Plan:
         plan = replace(plan, steps=(*plan.steps, Guess("cari_file", _file_name(lost), source=source)), say="")
     if not plan.steps and (note := next((m for part in re.split(r"(?<=[.!?])\s+", surviving(text)) if (m := _NEW_NOTE.search(part)) and not _ASKS_HOW.search(part) and not _PAST.search(part[:m.start()])), None)):
         plan = replace(plan, steps=(Guess("catat", note[1].strip(" .!'\""), source=source),), say="")  # catatan yang hanya ditulis di obrolan belum tersimpan di mana pun
+    if _HAPUS.search(text) and _ENTRY.search(text):  # "hapus seluruh catatan, lalu buat acara baru": mencoret daftar, bukan menulis catatan kosong
+        plan = replace(plan, steps=tuple(replace(s, action="tandai_selesai") if s.action == "catat" and (not _content(s.target) or _HAPUS.search(s.target) or _ENTRY.sub("", s.target).strip().lower() in ("", "semua", "seluruh")) else s for s in plan.steps))
     if _TIDY.search(text) and re.search(r"\bdownloads?\b|\bunduhan\b", text, re.I):
         plan = replace(plan, steps=tuple(replace(s, action="rapikan_downloads", target="", where="") if s.action == "buka_folder" and re.search(r"download|unduhan", s.target, re.I) else s for s in plan.steps))
     if not plan.steps and any(_SHUT.search(p) and _CLOSE_FOLDER.search(p) and not _KEEP.search(p) for p in live):
@@ -602,6 +639,10 @@ def rough(text: str, router: Any, catalog: Catalog, now: datetime) -> tuple[Plan
             elif words and not whole and not re.match(r"(?:(?:aku|gw|gue|saya|soalnya|karena|biar|buat)\b\s*)+(?:lagi\s+)?(?:mau|mo|pengen|pgn|ingin|lagi|butuh|\w+)", part, re.I):
                 left.append(part)
     return Plan(steps=tuple(result)), left
+
+
+def named_apps(text: str, catalog: Catalog) -> tuple[Item, ...]:
+    return tuple(_names(text, catalog, "app").values())
 
 
 def nicknamed(text: str, catalog: Catalog) -> list[str]:
