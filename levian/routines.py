@@ -37,7 +37,7 @@ _NO_NEED_WHEN = re.compile(rf"^(.+?)(?:nya)?\s+{_SKIP}(?:\s+(?:di)?(?:buka(?:in|
 _CLOSE = {"tutup", "tutupin", "close"}
 _FILE = re.compile(rf"\.(?:{study.NAMED}|js|ts|app)$", re.I)
 _URL = re.compile(r"(?<!@)\b(?:https?://)?((?:[a-z0-9-]+\.)+[a-z]{2,})(/[\w./-]*)?(?![\w@])", re.I)
-_EMPTY = frozenset("aku gw gue saya kamu mau mo pengen pgn pingin ingin lagi dong donk ya yak nih ni deh yuk ayo sekarang tolong lakuin ngelakuin bentar dulu ah aja waktunya saatnya bisa ada buat untuk".split())
+_EMPTY = frozenset("aku gw gue saya kamu mau mo pengen pgn pingin ingin lagi dong donk ya yak nih ni deh yuk ayo sekarang tolong lakuin ngelakuin bentar dulu ah aja waktunya saatnya bisa ada buat untuk lev levian makasih makasi thanks thx sip oke ok".split())
 _GLUE = PENGISI - {"tutup", "close"} | SAMBUNG | UMUM | frozenset("juga terus trus lalu habis abis itu langsung sekalian plus kamu tolong maka situs web website halaman".split())
 
 

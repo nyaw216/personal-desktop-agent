@@ -28,7 +28,7 @@ from levian.router.classifier import Router, isian
 from levian.router.resolve import THRESHOLD, resolve
 from levian.scheduling import Scheduling
 from levian.sources import study
-from levian.social import ABILITIES, asks_abilities, called, greeting, plainly, spelled
+from levian.social import ABILITIES, asks_abilities, called, greeting, parting, plainly, spelled
 from levian.talk import NO, Talk
 
 log = logging.getLogger("levian")
@@ -243,6 +243,8 @@ class Engine(Learning, Scheduling, Reminding):
             return self._chat(social or "bantuan")
         if _WRONG.fullmatch(bare):
             return self._correct(self._last)
+        if parting(bare) and not steps.asked(bare) and not self._familiar(bare):
+            return self._reply("ngobrol", "Sama-sama. Semangat, ya! Panggil saja kalau butuh apa-apa.")
         self._turn.text, self._turn.skip = bare, None if skip is None else tuple(skip)
         return self._recover(bare) or self._explain(bare) or self._notes(bare) or self._reminding(bare) or self._teach(bare) or self._arrange(bare) or self._understand(bare)
 
@@ -657,7 +659,7 @@ class Engine(Learning, Scheduling, Reminding):
                 continue
             label, mode = command.items[0].label, command
             if not steps.names_mode(job.text, self.ctx.catalog) and (own := routines.words(routines.wanted(job.text) or job.text)) and len(own) <= 4:  # "mau mulai ngedit" bukan "ngoding", walaupun otak mengira begitu
-                label, mode = routines.wanted(job.text) or " ".join(own), None
+                label, mode = routines.wanted(job.text) or " ".join(sorted(own, key=job.text.lower().find)), None
             if len(job.commands) == 1 and not job.asks and not job.rows:
                 return self._ask_habit(label, mode)
             named = tuple(i for c in job.commands if c.action in ("buka_app", "buka_situs", "buka_folder") for i in c.items if i.kind in routines.OPENS)

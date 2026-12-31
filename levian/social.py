@@ -13,6 +13,7 @@ _ACK = re.compile(r"(?:oke?|okay|sip+|mantap+|nice|good|bagus|keren|siap)(?:\s+(
 _HELP = re.compile(r"(?:(?:kamu|lu|lo|elu|levian)\s+)?(?:tuh\s+|itu\s+)?(?:bisa|bs)\s+(?:ngapain|apa)(?:\s+(?:aja|saja|sih|emang))*[\s!.?]*|help|bantuan|cara (?:pakai|pake)(?:nya)?(?:\s+gimana)?[\s!.?]*|(?:gimana )cara (?:pakai|pake)(?:nya)?[\s!.?]*", re.I)
 _CLOSE_CARD = re.compile(r"(?:tolong\s+)?(?:tutup|matiin|hilangkan|ilangin)\s+(?:kartu|pengingat|notif(?:ikasi)?)(?:nya)?(?:\s+(?:itu|dong|ya))*[\s!.]*", re.I)
 _THANKS = re.compile(r"(?:(?:oke?|sip|wah|mantap)[\s,]+)?(?:makasih|makasi|terima ?kasih|thanks|thank you|thx|tq|suwun|nuhun)(?:\s+(?:ya+|yak|banyak|banget|bgt|bro))*[\s!.?]*", re.I)
+_PARTING = re.compile(r"\b(?:makasih|makasi|terima ?kasih|thanks|thank you|thx|tq|suwun|nuhun|sip+|mantap)\b.*\b(?:mau|lanjut|balik|cabut|pamit|off)\b(?:(?!\b(?:buka|tutup|tolong|bisa)).)*\b(?:dulu|dlu)\b(?:\s+(?:ya+|yak|deh|nih|lev|levian))*[\s.!]*$", re.I | re.S)
 _ABLE = re.compile(r"\b(?:bisa|bs)\s+(?:bantu(?:in|an)?|ngapain|ngelakuin|lakuin|apa(?:an)?)(?:\s+(?:gue|gw|gua|aku|saya|apa|apaan|ngapain))*\s+(?:aja|saja)\b", re.I)
 _FORMAL = [(re.compile(rf"\b{a}(?=(?:kan)?\b)", re.I), b) for a, b in {
     "membuka": "buka", "menutup": "tutup", "mencari": "cari", "mengingat": "ingat", "mencatat": "catat", "menjadwal": "jadwal", "menjalan": "jalan", "menyala": "nyala", "memutar": "putar", "memati": "mati",
@@ -41,6 +42,11 @@ def plainly(text: str) -> str:
     for formal, plain in _FORMAL:
         text = formal.sub(lambda m: plain if _ASKING.search(text[:m.start()]) else m[0], text)  # noqa: B023
     return text
+
+
+def parting(text: str) -> bool:
+    """"Makasih lev, mau lanjut ngerjain laporan dulu ya": pamit, bukan minta dibukakan."""
+    return bool(_PARTING.search(text))
 
 
 def asks_abilities(text: str) -> bool:

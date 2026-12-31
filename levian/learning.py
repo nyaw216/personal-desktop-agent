@@ -127,6 +127,11 @@ class Learning:
         self._learning = (name, time.monotonic() + TOKEN_LIFE, self._built_in(name))
         return self._reply("pilih", f"Boleh. Yang dibuka untuk \"{name[:60]}\" apa saja? Sebut app, situs, atau foldernya, nanti kuingat.")
 
+    def _familiar(self, text: str) -> bool:
+        """Menyebut kegiatan yang sudah punya isi, jadi "makasih, mau main dulu" bisa berarti minta disiapkan."""
+        said = set(routines.words(text))
+        return any(set(routines.words(r["label"])) <= said for r in self.ctx.memory.routines()) or any(self._knows(Command("jalankan_mode", (i,))) for i in steps._names(text, self.ctx.catalog, "mode").values())
+
     def _taught(self, step: Guess, text: str) -> list[Command]:
         """Kegiatan yang pernah diajarkan, disebut di tengah kalimat biasa: "bisakah Anda menjalankan Laporan Bulanan itu?" Kosong bila bukan."""
         wanted, said = set(routines.words(step.target)), set(routines.words(text))

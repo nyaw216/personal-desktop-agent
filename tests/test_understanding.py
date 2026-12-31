@@ -263,3 +263,20 @@ def test_asking_what_the_schedule_holds(office):  # noqa: F811
 @pytest.mark.parametrize("say, broken", [("Teks 'rekap' sudah kubuat di Sticky Notes. Kamu tinggal ketik di sana.", True), ("Sudah kutulis di Word.", True), ("Pantunnya sudah kubuat di bawah ini: beli bakwan di depan kos.", False)])
 def test_writing_into_an_app_is_never_claimed(say, broken):
     assert _honest(say, False)[1] is broken
+
+
+@pytest.mark.parametrize("text", ["oke, makasih bgt lev. mau lanjut ngerjain laporan dlu ya.", "thanks lev! skrg mau fokus ngedesain dlu ya.", "sip makasih, aku mau main dulu ya"])
+def test_saying_goodbye_is_not_an_order(office, text):  # noqa: F811
+    reply = levian(office, ("buka_proyek", "laporan")).command(text)
+    assert reply["status"] == "ngobrol" and "Semangat" in reply["message"]
+
+
+@pytest.mark.parametrize("text", ["makasih ya, sekarang tolong buka word dulu", "makasih, bisa buka word dulu"])
+def test_thanks_before_an_order_is_still_an_order(office, nothing_real, text):  # noqa: F811
+    assert "Word" in levian(office, ("buka_app", "word")).command(text)["message"]
+
+
+def test_goodbye_to_a_known_activity_still_prepares_it(ctx, nothing_real):
+    ctx.settings.update(modes={"main": {"apps": ["Spotify"]}})
+    levian(ctx, ("jalankan_mode", "main")).command("makasih lev, aku mau main dulu ya")
+    assert nothing_real
