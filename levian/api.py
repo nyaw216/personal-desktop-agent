@@ -25,6 +25,7 @@ from levian.actions import work
 from levian.privacy.gateway import Blocked, Label, Piece, Unavailable
 from levian.privacy.providers import ALL as PROVIDERS
 from levian.runtime import _SERVICES, _USER, Runtime, read_key
+from levian.shell import lively
 
 log = logging.getLogger("levian")
 mimetypes.add_type("text/javascript", ".js")  # registry Windows kadang mengisinya text/plain, lalu modulnya ditolak
@@ -34,6 +35,10 @@ _HEADERS = {
     "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store", "Cross-Origin-Resource-Policy": "same-origin",
 }
 _MAX_BODY = 16_384
+_WALLPAPER = re.compile(r"https://[0-9a-f]{8,64}\.localhost")
+"""Asal halaman yang ditampilkan Lively dari folder paketnya."""
+_DOOR = frozenset({("GET", "/api/home"), ("POST", "/api/command"), ("POST", "/api/choose"), ("POST", "/api/cancel"), ("POST", "/api/correct"), ("POST", "/api/stop"), ("POST", "/api/paste")})
+"""Yang boleh dipakai wallpaper: ngobrol dan keadaan maskot. Setelan, kunci, dan obrolan lama tidak."""
 
 
 class _Body(BaseModel):
@@ -73,6 +78,7 @@ class Changes(_Body):
     name: Annotated[str, StringConstraints(strip_whitespace=True, max_length=30)] | None = None
     lms_url: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] | None = None
     learn: bool | None = None
+    wallpaper: bool | None = None
 
 
 def _error(status: int, code: str, reason: str, action: str) -> JSONResponse:
@@ -83,7 +89,8 @@ def _bad_key() -> JSONResponse:
     return _error(422, "KUNCI", "Kuncinya tidak sesuai bentuknya.", "Salin lagi utuh dari halaman kuncinya.")
 
 
-def create_app(token: str, port: int, runtime: Runtime) -> FastAPI:
+def create_app(token: str, port: int, runtime: Runtime, door: str = "") -> FastAPI:
+    """`door`: token khusus wallpaper. Kosong berarti pintunya tertutup."""
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
     origins = {f"http://{h}" for h in hosts}
@@ -93,11 +100,20 @@ def create_app(token: str, port: int, runtime: Runtime) -> FastAPI:
         """Situs lain di browser bisa mencoba port ini, jadi asal, alamat, dan token diperiksa sebelum apa pun."""
         if request.headers.get("host", "").lower() not in hosts:
             return _error(403, "HOST", "Permintaan ini bukan dari Levian.", "Pakai jendela Levian.")
-        origin = request.headers.get("origin")
-        if (origin is not None and origin not in origins) or request.headers.get("sec-fetch-site", "same-origin") not in ("same-origin", "none"):
+        origin, mine, extra = request.headers.get("origin"), token, {}
+        if door and origin and _WALLPAPER.fullmatch(origin):
+            asking = request.method == "OPTIONS"
+            if (request.headers.get("access-control-request-method", "") if asking else request.method, request.url.path) not in _DOOR:
+                return _error(403, "PINTU", "Itu tidak bisa dibuka dari wallpaper.", "Pakai jendela Levian.")
+            extra = {"Access-Control-Allow-Origin": origin, "Vary": "Origin"}
+            if asking:
+                return Response(status_code=204, headers={**_HEADERS, **extra, "Access-Control-Allow-Methods": "GET, POST", "Access-Control-Allow-Headers": f"content-type, {TOKEN_HEADER}",
+                                                          "Access-Control-Allow-Private-Network": "true", "Access-Control-Max-Age": "600"})
+            mine = door
+        elif (origin is not None and origin not in origins) or request.headers.get("sec-fetch-site", "same-origin") not in ("same-origin", "none"):
             return _error(403, "ASAL", "Permintaan dari situs lain ditolak.", "Pakai jendela Levian.")
         if request.url.path.startswith("/api/"):
-            if not hmac.compare_digest(request.headers.get(TOKEN_HEADER, "").encode(), token.encode()):
+            if not hmac.compare_digest(request.headers.get(TOKEN_HEADER, "").encode(), mine.encode()):
                 return _error(403, "TOKEN", "Sesi ini tidak dikenal.", "Tutup lalu buka lagi Levian.")
             if request.method not in ("GET", "HEAD"):
                 size = request.headers.get("content-length", "0")
@@ -112,7 +128,7 @@ def create_app(token: str, port: int, runtime: Runtime) -> FastAPI:
         except Exception as error:
             log.error("galat API %s: %s", request.url.path, type(error).__name__)
             return _error(500, "GALAT", "Ada yang salah di sisiku.", "Coba sekali lagi.")
-        reply.headers.update(_HEADERS)
+        reply.headers.update({**_HEADERS, **extra})
         return reply
 
     @app.exception_handler(RequestValidationError)
@@ -166,6 +182,10 @@ def create_app(token: str, port: int, runtime: Runtime) -> FastAPI:
     def stop() -> dict[str, Any]:
         runtime.engine.stop()
         return {"ok": True}
+
+    @app.post("/api/paste")
+    def paste() -> dict[str, str]:
+        return {"text": lively.clipboard()[:5000]}
 
     @app.get("/api/chats")
     def chats() -> dict[str, Any]:
@@ -233,7 +253,7 @@ def create_app(token: str, port: int, runtime: Runtime) -> FastAPI:
         s, b = runtime.settings, runtime.brain
         return {"brain_mode": s["brain_mode"], "cloud": {"chosen": runtime.gateway.provider.id, "has_key": bool(read_key(runtime.gateway.provider.id)), "month_usd": round(runtime.gateway.month_usd(), 4), "limit_usd": s["limit_usd"]},
                 "model": {"id": b.model.id, "label": b.model.label, "size_mb": b.model.size_mb, "state": b.state, "percent": b.percent, "error": b.error},
-                "autostart": autostart.enabled(), "panel": s["panel"], "hotkey": runtime.hotkey, "hotkey_ok": runtime.hotkey_ok, "name": s["name"], "learn": s["learn"],
+                "autostart": autostart.enabled(), "panel": s["panel"], "wallpaper": {"on": s["wallpaper"], "found": runtime.wall.found, "typing": runtime.wall.typing}, "hotkey": runtime.hotkey, "hotkey_ok": runtime.hotkey_ok, "name": s["name"], "learn": s["learn"],
                 "retention_days": config.RETENTION_DAYS, "lms_url": s["sites"].get("lms", "")}
 
     from levian.shell import autostart
@@ -253,6 +273,14 @@ def create_app(token: str, port: int, runtime: Runtime) -> FastAPI:
             changes["sites"] = {**runtime.settings["sites"], "lms": url}
         if (on := changes.pop("autostart", None)) is not None:
             autostart.enable(on)
+        if changes.get("wallpaper"):
+            try:
+                runtime.wall.show()
+            except lively.NotReady as error:
+                return _error(409, "LIVELY", "Wallpapernya belum bisa dipasang.", str(error))
+            changes["panel"] = False  # tempat ngobrolnya pindah ke wallpaper
+        elif changes.get("wallpaper") is False:
+            runtime.wall.remove()
         if changes.get("learn") is False:
             runtime.memory.clear_opens()
         if "limit_usd" in changes:

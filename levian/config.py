@@ -17,7 +17,7 @@ ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1]))
 HOME = Path.home()
 
 DEFAULTS: dict[str, Any] = {
-    "name": "", "brain_mode": "privat", "cloud": "haiku", "limit_usd": 3.0, "autostart": False, "panel": True, "first_run": True,
+    "name": "", "brain_mode": "privat", "cloud": "haiku", "limit_usd": 3.0, "autostart": False, "panel": True, "wallpaper": False, "first_run": True,
     "courses_root": "", "browser": "", "editor": "", "tuner": "",
     # Yang dipelajari dari pemiliknya. Levian mulai kosong.
     "learn": True, "nicknames": {}, "habits_skipped": [], "effort": {}, "study_hours": [],

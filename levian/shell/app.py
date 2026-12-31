@@ -21,6 +21,7 @@ from levian.api import create_app
 from levian.privacy.red import scrub
 from levian.runtime import Runtime
 from levian.shell import native
+from levian.shell.lively import NotReady
 
 SIZES = {"panel": (460, 470), "bar": (640, 64), "card": (360, 112), "settings": (720, 640), "chat": (1000, 720)}
 _TITLES = {"settings": "Setelan Levian", "chat": "Levian"}
@@ -224,7 +225,9 @@ def _serve(runtime: Runtime, token: str) -> tuple[uvicorn.Server, threading.Thre
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     sock.bind(("127.0.0.1", 0))
     port = sock.getsockname()[1]
-    server = uvicorn.Server(uvicorn.Config(create_app(token, port, runtime), log_config=None, access_log=False, server_header=False))
+    door = secrets.token_urlsafe(32)
+    runtime.wall.session = (port, door)
+    server = uvicorn.Server(uvicorn.Config(create_app(token, port, runtime, door), log_config=None, access_log=False, server_header=False))
     thread = threading.Thread(target=server.run, kwargs={"sockets": [sock]}, name="levian-api", daemon=True)
     thread.start()
     deadline = time.monotonic() + 10
@@ -280,6 +283,11 @@ def main() -> int:
 
         runtime.on_change, runtime.on_card = changed, shell.show_card
         runtime.start()
+        if runtime.settings["wallpaper"]:
+            try:
+                runtime.wall.open()
+            except (NotReady, OSError) as error:  # Lively dicopot atau berkasnya terkunci: jendela dan bar tetap jalan
+                log.warning("wallpaper tidak tersambung: %s", type(error).__name__)
         if "--autostart" not in sys.argv:  # dibuka sendiri oleh user, jadi tampilkan tempat ngobrolnya
             shell.open_chat()
 
@@ -292,6 +300,7 @@ def main() -> int:
         instance.wake_first()
         for key in keys:
             key.close()
+        runtime.wall.close()
         runtime.close()
         server.should_exit = True
         api.join(5)

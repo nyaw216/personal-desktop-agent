@@ -13,6 +13,13 @@ export class Galat extends Error {
 }
 
 let janjiToken;
+let alamat = '';
+/** Wallpaper: halamannya tidak dilayani Levian, jadi alamat dan tokennya diberikan lewat berkas sesi. */
+export function sambungkan(port, token) {
+  alamat = `http://127.0.0.1:${port}`;
+  janjiToken = Promise.resolve(token);
+}
+
 function ambilToken() {
   const meta = document.querySelector('meta[name="levian-qa-token"]');
   if (meta) return Promise.resolve(meta.content);
@@ -33,7 +40,7 @@ export async function api(method, path, body) {
   if (method !== 'GET') headers['Content-Type'] = 'application/json';
   let res;
   try {
-    res = await fetch(path, {
+    res = await fetch(alamat + path, {
       method,
       headers,
       body: method === 'GET' ? undefined : JSON.stringify(body ?? {}),
@@ -53,7 +60,7 @@ export async function api(method, path, body) {
 export async function alir(path, body, saatIni) {
   let res;
   try {
-    res = await fetch(path, {
+    res = await fetch(alamat + path, {
       method: 'POST',
       headers: { 'X-Levian-Token': await ambilToken(), 'Content-Type': 'application/json' },
       body: JSON.stringify(body),

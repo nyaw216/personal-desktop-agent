@@ -140,6 +140,8 @@ export function settings(akar) {
   const otomatis = h('input', { type: 'checkbox', role: 'switch', onchange: () => simpan(otomatis, { autostart: otomatis.checked }) });
   const belajar = h('input', { type: 'checkbox', role: 'switch', onchange: () => simpan(belajar, { learn: belajar.checked }) });
   const desktop = h('input', { type: 'checkbox', role: 'switch', onchange: () => simpan(desktop, { panel: desktop.checked }) });
+  const dinding = h('input', { type: 'checkbox', role: 'switch', onchange: () => simpan(dinding, { wallpaper: dinding.checked }) });
+  const dindingKet = h('small', {});
   const sakelar = (el, judul, ket) => h('label', { class: 'pilihan' }, el, h('span', {}, h('strong', { text: judul }), h('small', { text: ket })));
   const pintasan = h('div', {});
   const simpanan = h('p', { class: 'redup' });
@@ -203,6 +205,7 @@ export function settings(akar) {
       sakelar(otomatis, 'Nyala otomatis', 'Levian ikut jalan saat kamu masuk Windows.'),
       sakelar(belajar, 'Belajar dari kebiasaan', 'Mencatat app apa yang kamu buka dan jamnya, hanya di laptop ini, untuk menawarkan yang sering kamu buka bareng. Dimatikan berarti catatannya dihapus.'),
       sakelar(desktop, 'Panel di desktop', 'Panel kecil menempel di atas wallpaper.'),
+      h('label', { class: 'pilihan' }, dinding, h('span', {}, h('strong', { text: 'Tinggal di wallpaper' }), dindingKet)),
       pintasan, simpanan,
       h('div', { class: 'aksi' }, tombolHapus('Matikan Levian', 'Pengingat tidak akan muncul sampai Levian dibuka lagi.', 'Ya, matikan', () => panggil('quit')))),
     bagian('rutinitas', 'Rutinitas', rutinitas),
@@ -250,6 +253,10 @@ export function settings(akar) {
     otomatis.checked = data.autostart;
     belajar.checked = data.learn;
     desktop.checked = data.panel;
+    dinding.checked = data.wallpaper.on;
+    dinding.disabled = !data.wallpaper.found && !data.wallpaper.on;
+    dindingKet.textContent = !data.wallpaper.found ? 'Butuh app Lively Wallpaper. Pasang dan buka sekali, lalu kembali ke sini.'
+      : !data.wallpaper.typing ? 'Di Lively, buka Settings, Wallpaper, lalu pilih Keyboard + Mouse supaya ketikanmu sampai.' : 'Levian tinggal di desktop lewat Lively. Klik lalu ketik. Ikon desktop disembunyikan selama ini menyala.';
     pintasan.replaceChildren(
       h('p', {}, 'Pintasan bar cepat: ', h('kbd', { text: data.hotkey })),
       data.hotkey_ok ? '' : h('p', { class: 'hasil-tes buruk' }, ikon('awas'), h('span', { text: 'Pintasan ini tidak bisa dipasang, mungkin dipakai app lain. Tutup app itu lalu buka ulang Levian.' })));

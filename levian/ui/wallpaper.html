@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' http://127.0.0.1:*; form-action 'none'; base-uri 'none'">
+<title>Levian</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="maskot.css">
+<link rel="stylesheet" href="wallpaper.css">
+<script type="module" src="wallpaper.js"></script>
+</head>
+<body data-view="wallpaper">
+<canvas id="laut" aria-hidden="true"></canvas>
+<svg class="dasar-laut" viewBox="0 0 1920 300" preserveAspectRatio="none" aria-hidden="true">
+<path class="jauh" d="M0 150C120 128 190 60 300 84s150 92 280 82 190-70 330-52 170 78 300 70 200-96 330-88 210 60 380 34v170H0z"/>
+<path class="dekat" d="M0 232c90-10 150-66 250-58s130 62 260 66 210-44 340-40 220 52 360 46 190-78 300-70 240 62 410 40v84H0z"/>
+</svg>
+<div id="app"></div>
+</body>
+</html>

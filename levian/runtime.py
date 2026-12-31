@@ -24,6 +24,7 @@ from levian.habits import clock
 from levian.memory.db import Memory
 from levian.privacy.gateway import Gateway
 from levian.router.classifier import Router
+from levian.shell.lively import Lively
 from levian.social import greeting
 from levian.sources import apps, laptop, study, win
 
@@ -56,6 +57,7 @@ class Runtime:
         self.on_card: Callable[[bool], None] = lambda visible: None
         self.on_change: Callable[[], None] = lambda: None
         self.hotkey, self.hotkey_ok = "Alt+Spasi", False
+        self.wall = Lively()
         self._loose: list[tuple[str, int, int]] = []
         self._game, self._day = False, None
         self._used, self._warming = time.monotonic(), threading.Lock()

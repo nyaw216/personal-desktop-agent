@@ -1,0 +1,109 @@
+"""Levian sebagai wallpaper: paket halaman untuk app Lively Wallpaper. Levian tidak menyalin kode Lively, hanya menaruh halamannya sendiri dan menyuruh Lively menampilkannya."""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+from pathlib import Path
+from typing import Any
+
+from levian import config
+
+_FOLDER = "levian"
+_SESSION = "sesi.json"
+_PARTS = ("wallpaper.html", "wallpaper.css", "wallpaper.js", "laut.js", "tombol.js", "wallpaper.jpg", "LivelyInfo.json", "app.css", "maskot.css", "core.js", "maskot.js", "pesan.js")
+_KEYBOARD = 2
+"""Nilai `InputForward` di Lively untuk mouse dan keyboard."""
+
+
+class NotReady(Exception):
+    """Lively belum bisa dipakai. Pesannya untuk user."""
+
+
+def clipboard() -> str:
+    """Teks di papan klip. Hanya dipanggil saat user menekan Ctrl+V di wallpaper."""
+    import win32clipboard
+
+    try:
+        win32clipboard.OpenClipboard()
+        try:
+            return str(win32clipboard.GetClipboardData(win32clipboard.CF_UNICODETEXT))
+        finally:
+            win32clipboard.CloseClipboard()
+    except (win32clipboard.error, TypeError):  # kosong, berisi gambar, atau sedang dipakai app lain
+        return ""
+
+
+class Lively:
+    def __init__(self) -> None:
+        local = Path(os.environ["LOCALAPPDATA"])
+        self.data, self.exe = local / "Lively Wallpaper", local / "Programs/Lively Wallpaper/Lively.exe"
+        self.session: tuple[int, str] | None = None
+        """(port, token) pintu wallpaper selama Levian menyala."""
+
+    def _settings(self) -> dict[str, Any]:
+        try:
+            values = json.loads((self.data / "Settings.json").read_text(encoding="utf-8-sig"))
+            return values if isinstance(values, dict) else {}
+        except (OSError, ValueError):
+            return {}
+
+    @property
+    def folder(self) -> Path | None:
+        library = self._settings().get("WallpaperDir")
+        return Path(library) / "wallpapers" / _FOLDER if library and Path(library).is_dir() else None
+
+    @property
+    def found(self) -> bool:
+        return self.exe.is_file() and self.folder is not None
+
+    @property
+    def typing(self) -> bool:
+        """Lively diatur meneruskan ketikan, bukan hanya mouse."""
+        return self._settings().get("InputForward") == _KEYBOARD
+
+    @property
+    def shown(self) -> bool:
+        try:
+            rows = json.loads((self.data / "WallpaperLayout.json").read_text(encoding="utf-8-sig"))
+            return any(Path(str(r.get("LivelyInfoPath", ""))) == self.folder for r in rows)
+        except (OSError, ValueError, AttributeError, TypeError):
+            return False
+
+    def install(self) -> Path:
+        """Menyalin halaman versi ini. Aman diulang tiap Levian menyala."""
+        folder = self.folder
+        if not self.exe.is_file() or folder is None:
+            raise NotReady("Lively Wallpaper belum terpasang. Pasang dulu dari rocksdanister.github.io/lively, buka sekali, lalu nyalakan lagi pilihan ini.")
+        folder.mkdir(parents=True, exist_ok=True)
+        for name in _PARTS:
+            shutil.copyfile(config.ROOT / "levian/ui" / name, folder / name)
+        return folder
+
+    def open(self) -> None:
+        """Menyegarkan halamannya dan memberi tahu alamat serta token sesi ini."""
+        folder = self.install()
+        if self.session:
+            fresh = folder / f"{_SESSION}.baru"
+            fresh.write_text(json.dumps(dict(zip(("port", "token"), self.session, strict=True))), encoding="utf-8")
+            fresh.replace(folder / _SESSION)
+
+    def close(self) -> None:
+        if folder := self.folder:
+            (folder / _SESSION).unlink(missing_ok=True)
+
+    def _tell(self, *order: str) -> None:
+        subprocess.Popen([self.exe, *order], cwd=self.exe.parent, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def show(self) -> None:
+        self.open()
+        self._tell("setwp", "--file", str(self.folder))
+        self._tell("app", "--showIcons", "false")  # ketikan juga sampai ke desktop: ikon yang tampil bisa terpilih lalu terbuka oleh Enter
+
+    def remove(self) -> None:
+        if self.found and self.shown:
+            self._tell("closewp", "--monitor", "-1")
+            self._tell("app", "--showIcons", "true")
+        self.close()

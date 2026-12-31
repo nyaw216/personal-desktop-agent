@@ -1,0 +1,13 @@
+{
+  "AppVersion": "2.0.0.0",
+  "Title": "Levian",
+  "Thumbnail": "wallpaper.jpg",
+  "Preview": "wallpaper.jpg",
+  "Desc": "Asisten laptop yang tinggal di desktop. Klik lalu ketik.",
+  "Author": "nyaw216",
+  "License": "",
+  "Contact": "https://github.com/nyaw216/personal-desktop-agent",
+  "Type": 1,
+  "Arguments": "",
+  "FileName": "wallpaper.html"
+}
