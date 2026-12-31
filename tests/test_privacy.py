@@ -240,7 +240,8 @@ def test_balance_refusal_is_told_apart_from_a_bad_request(monkeypatch):
     """Anthropic menjawab saldo kosong dengan 400, sama seperti permintaan yang salah bentuk."""
     client = httpx.Client
     for message, status in (("Your credit balance is too low to access the Anthropic API.", 402), ("messages: field required", 400)):
-        monkeypatch.setattr(egress.httpx, "Client", lambda **k: client(transport=httpx.MockTransport(lambda r, said=message: httpx.Response(400, json={"error": {"message": said}}))))
+        answer = httpx.MockTransport(lambda r, said=message: httpx.Response(400, json={"error": {"message": said}}))
+        monkeypatch.setattr(egress.httpx, "Client", lambda answer=answer, **k: client(transport=answer))
         with pytest.raises(egress.Refused) as error:
             egress.post_ai(b"{}", "kunci", providers.ALL["haiku"])
         assert error.value.status == status
