@@ -1,5 +1,29 @@
 # Hasil uji
 
+## Asisten, bukan pintasan: otak besar (Gemma 4 26B)
+
+Uji di bawah bagian ini kebanyakan mengukur satu hal: membuka dan menutup app dengan benar. Uji ini mengukur sisanya: menjelaskan, menghitung, menyusun rencana dari tugas dan jadwal, membaca berkas, mengingat, dan menjawab pesan yang isinya empat permintaan sekaligus. Percakapan dan laptopnya karangan. Tiap giliran dinilai AI lain (Claude Sonnet) terhadap kunci yang ditulis sebelum Levian dijalankan, dengan tiga nilai: pas, kurang, atau salah.
+
+Laptop ujinya RAM 32 GB dan GPU 8 GB, otaknya sepenuhnya lokal.
+
+| Set | Giliran | Isi | Nilai pertama (pas / kurang / salah) | Haiku 5.5, nilai pertama |
+|---|---|---|---|---|
+| **Penentu** | 81 | campuran, disimpan sampai akhir | **64 / 15 / 21** | 80 / 15 / 5 |
+| Hari biasa | 22 | pesan pendek sepanjang hari kuliah | 55 / 18 / 27 | – |
+| Pesan bertumpuk | 21 | tiga sampai lima permintaan dalam satu pesan panjang | 24 / 43 / 33 | – |
+| Ingatan 1 | 68 | mengajari, meralat, dan melupakan | 46 / 37 / 18 | 57 / 21 / 22 |
+| Ingatan 2 | 55 | sama, percakapan baru | 64 / 20 / 16 | 72 / 26 / 2 |
+
+- **Angka yang bisa dipegang adalah set penentu.** Di situasi yang belum pernah dilihatnya, Levian dengan otak besar menjawab tepat kira-kira dua dari tiga kali, dan satu dari lima jawabannya salah. Haiku 5.5, yang dinilai lebih dulu dengan aturan Levian yang lebih lama, masih lebih baik.
+- Waktu menjawab di set penentu: p50 3,6 detik, p95 22,1 detik. Pada pesan bertumpuk p95 mencapai 31 detik, sedikit di atas batas 30 detik yang diinginkan.
+- Set dengan nilai pertama rendah dipakai memperbaiki. Setelah itu nilainya naik, tetapi soalnya sudah pernah dilihat, jadi angka barunya hanya menunjukkan kesalahan lama tidak kembali: ingatan 1 menjadi 76 / 24 / 0, ingatan 2 menjadi 75 / 16 / 9.
+- Pengulangan dengan soal dan kode yang sama bisa bergeser sekitar 7 poin. Selisih yang lebih kecil dari itu belum berarti apa-apa.
+- Kunci dan penilaian dibuat AI. Penilaiannya tidak diperiksa manusia satu per satu.
+
+Yang masih lemah: perintah bersyarat ("kalau masih ada tugas, jangan buka game"), pembagian peran anggota kelompok, tanggal relatif seperti "Sabtu besok", dan memilih berkas bila sebutannya tidak mirip nama berkasnya.
+
+Hitungan yang ditulis otak diperiksa mesin saat jawabannya keluar: persamaan yang tidak cocok menghentikan jawaban itu, lalu otak menulis ulang sekali. Yang diperiksa hanya persamaan angka yang utuh. Rumus dengan huruf dan langkah yang salah alur tidak tertangkap.
+
 ## Percakapan: persona yang berperan
 
 Kalimat tunggal tidak cukup untuk menguji asisten yang diajak ngobrol. Di uji ini, sebuah AI lain memerankan 12 orang berbeda. Tiap orang memakai Levian delapan giliran di laptop tiruan, menulis dulu harapannya, melihat jawaban dan kejadian sebenarnya, lalu memberi nilai: pas, kurang, atau salah. Kalau kesal, mereka mengulang, meralat, atau pindah permintaan.
@@ -82,6 +106,8 @@ Orang yang sama (l5) diulang dengan Haiku 5.5 sebagai otaknya, dengan mesin, per
 Percakapannya bercabang sejak giliran pertama, jadi ini bukan adu kalimat per kalimat. Yang terlihat: kesalahan terbanyak di kedua sisi datang dari aturan di sekitar otak ("buka folder Downloads" tidak dikenal, nomor bab diabaikan saat mencari file), bukan dari pemahaman kalimatnya. Karena itu perbaikannya dikerjakan di mesin.
 
 ## Otak lokal mana
+
+Bagian ini diukur sebelum otak besar ada, untuk laptop dengan GPU 4 sampai 8 GB. Sekarang laptop dengan RAM 32 GB dan GPU 8 GB memakai Gemma 4 26B; selain itu tetap Qwen 3.5 4B.
 
 | Model | Percakapan latihan: benar / salah jalan | Liar, akhir: benar / salah jalan | Orang baru (set G): pas / salah | p50 / p95 latihan (dtk) | VRAM |
 |---|---|---|---|---|---|
