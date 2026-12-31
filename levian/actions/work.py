@@ -15,6 +15,7 @@ from levian import planner
 from levian.actions import launch
 from levian.actions.base import ActionError, Context, Outcome, Preview, names, place, register, with_message
 from levian.contracts import Command, Item
+from levian.router.resolve import PENGISI
 from levian.privacy import red
 from levian.sources import laptop, study, win
 
@@ -86,8 +87,8 @@ def check_titles(ctx: Context, cmd: Command, outcome: Outcome) -> Outcome | None
 
 
 def _files(ctx: Context) -> list[study.File]:
-    roots = [*ctx.courses.values(), Path.home() / "Downloads", Path.home() / "Desktop"]
-    return [f for root in roots for f in study.scan(root) if f.suffix in study.OPENABLE]
+    roots = [*ctx.courses.values(), *(study.spot(n) for n in ("Downloads", "Desktop", "Documents"))]
+    return list({f.path: f for root in roots for f in study.scan(root) if f.suffix in study.OPENABLE}.values())
 
 
 _KINDS = ((r"pdf", (".pdf",)), (r"pptx?|slides?|powerpoint", (".ppt", ".pptx")), (r"docx?|word", (".doc", ".docx")), (r"xlsx?|excel|spreadsheet", (".xls", ".xlsx")))
@@ -127,11 +128,11 @@ def find_file(ctx: Context, cmd: Command) -> Outcome:
     found, rest, root, inside = _look(ctx, cmd.text)
     if not found and root:
         return _instead(ctx, root, inside, rest)
-    if not found and (places := study.find_folders(cmd.text, "", study.folders([(r, 3) for r in {*(p.parent for p in ctx.courses.values()), Path.home() / "Desktop", Path.home() / "Downloads"}]), {}, 5)):
+    if not found and (places := study.find_folders(cmd.text, "", study.folders([(r, 3) for r in {*(p.parent for p in ctx.courses.values()), *(study.spot(n) for n in ("Desktop", "Downloads", "Documents"))}]), {}, 5)):
         options = tuple((f"Buka {p.name} ({p.parent.name})", Command("buka_folder", (Item("folder", str(p), p.name),), text=p.name, source="klik")) for p in places[:3])
         return Outcome(f"Tidak ada file bernama \"{cmd.text}\", tapi ada foldernya. Mau kubuka?", tuple(f"{p.name}, di {p.parent.name}" for p in places), options, proof=None)
     if not found:
-        return Outcome(f"Tidak ada file yang cocok dengan \"{cmd.text}\" di folder kuliah, Downloads, atau Desktop.", proof=[])
+        return Outcome(f"Tidak ada file yang cocok dengan \"{cmd.text}\" di Documents, Desktop, atau Downloads.", proof=[])
     rows = tuple(f"{f.path.name}, di {f.path.parent.name}" for f in found)
     options = tuple((f.path.name, Command("buka_file", text=str(f.path), source="klik")) for f in found[:3])
     return Outcome(f"Ketemu {len(found)} yang paling cocok." if len(found) > 1 else "Ini yang paling cocok.", rows, options, proof=found)
@@ -210,13 +211,16 @@ def check_task(ctx: Context, cmd: Command, outcome: Outcome) -> Outcome | None:
     return outcome if any(t["id"] == outcome.proof and t["due"] == cmd.when.isoformat(timespec="minutes") for t in ctx.memory.tasks()) else None
 
 
+_DONE_WORDS = set("yang udah sudah dah kelar beres selesai done rampung dikumpul kukumpul kumpul dikumpulin ngumpulin tuntas finish barusan kok tugas".split()) | {""}
+
+
 def finish(ctx: Context, cmd: Command) -> Outcome:
     rows, drop = ctx.memory.tasks(), cmd.where == "coret"
     ask = "Yang mana yang mau dicoret?" if drop else "Yang mana yang sudah selesai?"
     pick = lambda some: tuple((f"{t['title']}, {when(datetime.fromisoformat(t['due']), ctx.now())}", Command("tandai_selesai", text=str(t["id"]), source="klik", where=cmd.where)) for t in some[:4])  # noqa: E731
     exact = [t for t in rows if cmd.source == "klik" and str(t["id"]) == cmd.text]
     wanted = set(study.words(cmd.text)) or set(cmd.text.lower().split())
-    wanted = {w.removesuffix("nya") for w in wanted} - {"", "itu", "ini", "yg", "tadi", "udah", "sudah"} or wanted
+    wanted = {w.removesuffix("nya") for w in wanted} - PENGISI - _DONE_WORDS or wanted
     scored = [(len(wanted & set((t["title"] + " " + t["course"]).lower().split())), t) for t in rows]
     best = max((s for s, _ in scored), default=0)
     found = exact or [t for s, t in scored if s == best and s > 0]
@@ -252,7 +256,7 @@ def check_remind(ctx: Context, cmd: Command, outcome: Outcome) -> Outcome | None
 def _notes_file(ctx: Context, course: Item | None) -> Path:
     if course and course.id in ctx.courses:
         return ctx.courses[course.id] / "Catatan Levian.md"
-    return study.documents() / "Catatan Levian.md"
+    return study.spot("Documents") / "Catatan Levian.md"
 
 
 def note(ctx: Context, cmd: Command) -> Outcome:
@@ -278,6 +282,9 @@ def check_note(ctx: Context, cmd: Command, outcome: Outcome) -> Outcome | None:
 
 # Laptop dan pekerjaan yang menggantung
 
+_TUNERS = re.compile(r"framecraft|armou?ry crate|g-?helper|msi (?:center|afterburner)|lenovo vantage|legion (?:space|zone)|nitrosense|predatorsense|omen gaming hub|dell power manager|myasus|hwinfo", re.IGNORECASE)
+
+
 def check_laptop(ctx: Context, cmd: Command) -> Outcome:
     state = laptop.read()
     message, details, hog = laptop.diagnose(state)
@@ -287,8 +294,8 @@ def check_laptop(ctx: Context, cmd: Command) -> Outcome:
     app = next((a for a in ctx.apps.values() if hog and hog.lower() in a.name.lower()), None)
     if app:
         options.append((f"Tutup {app.name}", Command("tutup_app", (Item("app", app.id, app.name),))))
-    if craft := launch._app_named(ctx, "FrameCraft"):
-        options.append(("Buka FrameCraft", Command("buka_app", (Item("app", craft.id, craft.name),))))
+    if tuner := next((a for a in ctx.apps.values() if _TUNERS.search(a.name)), None):
+        options.append((f"Buka {tuner.name}", Command("buka_app", (Item("app", tuner.id, tuner.name),))))
     return Outcome(message, tuple(details), tuple(options), proof=state)
 
 
@@ -336,7 +343,7 @@ def before_shutdown(ctx: Context, cmd: Command) -> Outcome:
 def plan_downloads(ctx: Context, cmd: Command) -> Outcome:
     if cmd.source == "klik" and cmd.text:
         return _undo(ctx, cmd.text)
-    found = study.sort_downloads(Path.home() / "Downloads", ctx.courses, ctx.catalog.matkul)[:20]
+    found = study.sort_downloads(study.spot("Downloads"), ctx.courses, ctx.catalog.matkul)[:20]
     if not found:
         return Outcome("Tidak ada file baru di Downloads yang jelas mata kuliahnya.", proof=("lihat",))
     rows = tuple(f"{f.path.name} ke {course}" for f, course in found)
@@ -376,7 +383,7 @@ def sort_downloads(ctx: Context, cmd: Command) -> Outcome:
     batch, moved, failed = uuid.uuid4().hex, [], 0
     for source, course in cmd.moves:
         try:
-            if source.parent != Path.home() / "Downloads" or not source.is_file():
+            if source.parent != study.spot("Downloads") or not source.is_file():
                 raise OSError
             folder = ctx.courses[course] / "Dari Downloads"
             folder.mkdir(exist_ok=True)

@@ -7,7 +7,7 @@ Halaman: `/?view=panel|bar|card|settings|chat`. Shell memanggil `window.levian.r
 
 | Route | Isi |
 |---|---|
-| `GET /api/home` | `{greeting, date_text, items:[{id, level:"mendesak"\|"info", text, command?:{label,text}}], empty_text, chips:[{label,text}], private, brain:{state:"siap"\|"memuat"\|"mati"\|"belum_ada"\|"mengunduh", label}, first_run}` |
+| `GET /api/home` | `{greeting, date_text, items:[{id, level:"mendesak"\|"info", text, command?:{label,text}}], empty_text, chips:[{label,text}], examples:[str], private, brain:{state:"siap"\|"memuat"\|"mati"\|"belum_ada"\|"mengunduh", label}, first_run}` |
 | `POST /api/command` `{text, skip?:[id]}` | Aliran NDJSON, lihat bawah |
 | `POST /api/choose` `{token, skip?:[id]}` | Aliran NDJSON. `skip`: benda yang centangnya dilepas. Token dari `options` atau `confirm`, sekali pakai |
 | `POST /api/cancel` `{token}` | `Reply` |
@@ -21,8 +21,8 @@ Halaman: `/?view=panel|bar|card|settings|chat`. Shell memanggil `window.levian.r
 | `POST /api/tasks/{id}/done` | `{ok}` |
 | `GET /api/card` | `{card: null \| {id,title,body,urgent}}` |
 | `POST /api/card/{id}/dismiss` | `{ok}` |
-| `GET /api/settings` | `{brain_mode:"privat"\|"otomatis"\|"luar", cloud:{chosen:"haiku"\|"gemini", has_key, month_usd, limit_usd}, model:{id,label,size_mb,state,percent,error}, autostart, panel, hotkey, hotkey_ok, name, retention_days, lms_url}` |
-| `PUT /api/settings` | sebagian dari: `brain_mode, cloud, limit_usd, autostart, panel, name, lms_url` |
+| `GET /api/settings` | `{brain_mode:"privat"\|"otomatis"\|"luar", cloud:{chosen:"haiku"\|"gemini", has_key, month_usd, limit_usd}, model:{id,label,size_mb,state,percent,error}, autostart, panel, hotkey, hotkey_ok, name, retention_days, lms_url, learn}` |
+| `PUT /api/settings` | sebagian dari: `brain_mode, cloud, limit_usd, autostart, panel, name, lms_url, learn`. `learn: false` menghapus catatan kebiasaan |
 | `PUT /api/settings/keys/{haiku\|gemini}` `{key}` · `DELETE` | `{has_key}` |
 | `POST /api/settings/cloud-test` | `{ok, message}` |
 | `POST /api/model/download` · `POST /api/model/cancel` · `DELETE /api/model` | `{state}` |
@@ -33,4 +33,4 @@ Halaman: `/?view=panel|bar|card|settings|chat`. Shell memanggil `window.levian.r
 
 Aliran NDJSON, satu kejadian per baris: `{type:"pikir"}` · `{type:"paham", meaning}` · `{type:"jawab", text}` · `{type:"langkah", steps}` · `{type:"akhir", reply: Reply}`. Baris terakhir selalu `akhir`, kecuali Levian ditutup di tengah jalan.
 
-`Reply`: `{id, status:"selesai"|"gagal"|"konfirmasi"|"pilih"|"ditolak"|"ngobrol", message, details:[str], options:[{label,token}], confirm:null|{label,token}, choices:[{id,label,note,checked}], steps:[{label, state:"menunggu"|"jalan"|"selesai"|"gagal"|"lewat"|"tanya", note}], how:{meaning, source, ms}, source:"lokal"|"otak"|"haiku"|"gemini"|"klik", ms, can_correct, chat}`
+`Reply`: `{id, status:"selesai"|"gagal"|"konfirmasi"|"pilih"|"ditolak"|"ngobrol", message, details:[str], options:[{label,token}], confirm:null|{label,token}, choices:[{id,label,note,checked}], steps:[{label, state:"menunggu"|"jalan"|"selesai"|"gagal"|"lewat"|"tanya", note}], plan:[{day, items:[{time, title, note, kind}]}], how:{meaning, source, ms}, source:"lokal"|"otak"|"haiku"|"gemini"|"klik", ms, can_correct, chat}`

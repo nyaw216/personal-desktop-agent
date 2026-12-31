@@ -9,7 +9,7 @@ from levian.actions.base import place
 from levian.contracts import Command, Entry, Guess, Item, Question
 from levian.engine import _honest, _promises
 from levian.router.steps import Scene, settle
-from levian.sources import apps
+from levian.sources import apps, study
 from levian.sources.win import Window
 from tests.test_engine import SURE, UNSURE, Brain, FixedRouter, engine
 
@@ -198,3 +198,43 @@ def test_a_file_in_a_browser_tab_does_not_take_the_browser_down(ctx, monkeypatch
 @pytest.mark.parametrize("text,wanted", [("kecilkan ke volume 20, berisik", "20"), ("volumenya 35 aja", "35"), ("kecilin dikit", "turun")])
 def test_spoken_number_beats_a_vague_direction(ctx, text, wanted):
     assert settle(Guess("atur_suara", "turun", source="otak"), text, Scene(), ctx.catalog, ctx.now()).text == wanted
+
+
+def test_work_files_live_in_documents_too(ctx, tmp_path):
+    """Laptop tanpa folder kuliah: dokumen kerja biasanya langsung di Documents."""
+    (tmp_path / "home/Documents/Keuangan/2026").mkdir(parents=True)
+    (tmp_path / "home/Documents/Keuangan/2026/rekap pajak november.xlsx").write_text("x")
+    ctx.courses, ctx.catalog.matkul = {}, []
+    assert [f.path.name for f in work.find_file(ctx, Command("cari_file", text="rekap pajak")).proof] == ["rekap pajak november.xlsx"]
+
+
+def test_a_file_seen_from_two_places_is_listed_once(campus):
+    found = [f.path for f in work._files(campus)]
+    assert len(found) == len(set(found)) == 2
+
+
+@pytest.mark.parametrize("folders, expected", [
+    (["Documents/Semester 4", "Documents/Semester 5"], "Documents/Semester 5"),
+    (["Desktop/Kuliah/Smt 3", "Desktop/Kuliah/smt 2"], "Desktop/Kuliah/Smt 3"),
+    (["Documents/semester_6_TI/Kalkulus"], "Documents/semester_6_TI"),
+    (["Documents/Tugas Sekolah/Matematika", "Documents/Foto"], "Documents/Tugas Sekolah"),
+    (["Documents/Kuliah", "Documents/Seminar 2024"], None),  # folder kosong bukan tempat kuliah, dan "Sem" di "Seminar" bukan semester
+    (["Documents/Keuangan"], None),
+])
+def test_where_the_course_folders_are(tmp_path, folders, expected):
+    for f in folders:
+        (tmp_path / "home" / f).mkdir(parents=True)
+    found = study.courses_root("")
+    assert found == (tmp_path / "home" / expected if expected else None)
+
+
+def test_folders_moved_by_onedrive_are_found(monkeypatch, tmp_path):
+    import winreg
+    from contextlib import nullcontext
+
+    (tmp_path / "OneDrive/Desktop").mkdir(parents=True)
+    monkeypatch.undo()
+    monkeypatch.setattr(winreg, "OpenKey", lambda *a: nullcontext())
+    monkeypatch.setattr(winreg, "QueryValueEx", lambda key, name: (str(tmp_path / "OneDrive/Desktop") if name == "Desktop" else str(tmp_path / "hilang"), 2))
+    assert study.spot("Desktop") == tmp_path / "OneDrive/Desktop"
+    assert study.spot("Documents") == study.Path.home() / "Documents"  # letak yang sudah tidak ada tidak dipakai

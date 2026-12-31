@@ -140,3 +140,9 @@ def test_conditions_sorted_out_by_the_brain_become_exact_hours(parts, day, expec
 def test_stored_conditions_come_back_the_same():
     rules = planner.build([part("besok", "10.00", "12.00"), part("tiap rabu"), part("sabtu", "08.00", "10.00", can=True)], 2, NOW)
     assert planner.load(planner.dump(rules)) == rules
+
+
+@pytest.mark.parametrize("minutes", [150, 165, 180, 195, 255, 345])
+def test_no_crumbs_of_a_quarter_hour(minutes):
+    got = schedule([Task(1, "Laporan", at(6, 23, 59), minutes)], Rules(), NOW)
+    assert not got.short and min(b.minutes for b in got.blocks) >= 30

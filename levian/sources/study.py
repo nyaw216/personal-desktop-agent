@@ -6,7 +6,7 @@ import json
 import os
 import re
 import sqlite3
-from collections import Counter
+from collections import Counter, deque
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime
@@ -35,10 +35,10 @@ class File:
 
 
 def scan(root: Path, depth: int = 5, limit: int = 20_000) -> Iterator[File]:
-    """Terbaru tidak dijamin urut. Tautan dan folder dataset dilewati."""
-    stack, seen = [(root, 0)], 0
+    """Yang dangkal lebih dulu, jadi batas jumlahnya tidak habis di satu folder yang dalam. Tautan dan folder dataset dilewati."""
+    stack, seen = deque([(root, 0)]), 0
     while stack:
-        folder, level = stack.pop()
+        folder, level = stack.popleft()
         try:
             children = list(os.scandir(folder))
         except OSError:
@@ -107,21 +107,41 @@ def find_folders(target: str, where: str, known: list[Path], nicknames: dict[str
     return [p for s, p in sorted(scored, key=lambda x: (-x[0], len(x[1].parts))) if s >= best - 0.05][:limit]
 
 
-def documents() -> Path:
+_SHELL = {"Documents": "Personal", "Desktop": "Desktop", "Downloads": "{374DE290-123F-4565-9164-39C4925E467B}"}
+
+
+def spot(name: str) -> Path:
+    """Letak Documents, Desktop, atau Downloads menurut Windows. Di banyak laptop isinya dipindahkan ke OneDrive atau drive lain."""
     import winreg
 
-    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders") as key:
-        return Path(os.path.expandvars(winreg.QueryValueEx(key, "Personal")[0]))
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders") as key:
+            found = Path(os.path.expandvars(winreg.QueryValueEx(key, _SHELL[name])[0]))
+    except OSError:
+        found = Path()
+    return found if found.is_absolute() and found.is_dir() else Path.home() / name
 
 
-def courses_root(configured: str) -> Path | None:
+_TERM = re.compile(r"(?:semester|smt|sem)[\s._-]*(\d{1,2})(?!\d)", re.IGNORECASE)
+_SCHOOL = re.compile(r"(?:\w+ )?(?:kuliah|kuliahan|matkul|kampus|sekolah|pelajaran|mapel)", re.IGNORECASE)
+
+
+def courses_root(configured: str, places: list[Path] | None = None) -> Path | None:
+    """Folder yang isinya satu folder per mata kuliah: semester terbesar, atau folder "Kuliah"/"Sekolah" bila tidak ada folder semester."""
     if configured:
         return Path(configured) if Path(configured).is_dir() else None
-    try:
-        terms = [(int(m.group(1)), Path(e.path)) for e in os.scandir(documents()) if e.is_dir() and (m := re.fullmatch(r"semester\s*(\d+)", e.name, re.IGNORECASE))]
-    except OSError:
-        return None
-    return max(terms)[1] if terms else None
+
+    def inside(folder: Path) -> list[Path]:
+        try:
+            return [Path(e.path) for e in os.scandir(folder) if e.is_dir()]
+        except OSError:
+            return []
+    near = [f for place in (places or [spot("Documents"), spot("Desktop")]) for f in inside(place)]
+    schools = [f for f in near if _SCHOOL.fullmatch(f.name)]
+    terms = [(int(m[1]), f) for f in [*near, *(c for s in schools for c in inside(s))] if (m := _TERM.match(f.name))]
+    if terms:
+        return max(terms, key=lambda t: t[0])[1]
+    return next((s for s in schools if inside(s)), None)
 
 
 def courses(root: Path | None, extra: dict[str, list[str]]) -> tuple[list[Entry], dict[str, Path]]:

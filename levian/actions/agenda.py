@@ -39,7 +39,7 @@ def _spent(ctx: Context) -> dict[int, int]:
 
 def _mentioned(ctx: Context, clause: str, rows: list[dict[str, Any]]) -> dict[str, Any] | None:
     """Tugas yang dimaksud satu potongan kalimat: kata yang hanya dimiliki satu tugas sudah cukup."""
-    said = set(re.findall(r"\w+", clause.lower()))
+    said = {w.removesuffix("nya") for w in re.findall(r"\w+", clause.lower())}
     scores = []
     for row in rows:
         entry = next((e for e in ctx.catalog.matkul if e.id == row["course"]), None)
@@ -200,10 +200,11 @@ def _told_back(rules: Rules, now: datetime) -> list[str]:
             whole.append(f"{day} {_clock(start, end)}")
     if whole:
         parts.append(f"{names(whole)} kukosongkan")
-    for d in sorted({d for d, _, _ in rules.weekly}):
-        spans = [(a, b) for x, a, b in rules.weekly if x == d]
-        if (0, 24 * 60) in spans:
-            parts.append(f"tiap {_DAYS[d]} libur")
+    if free := [_DAYS[d] for d in sorted({d for d, a, b in rules.weekly if (a, b) == (0, 24 * 60)})]:
+        parts.append(f"tiap {names(free)} libur")
+    for d, a, b in sorted(set(rules.weekly)):
+        if (a, b) != (0, 24 * 60) and (d, 0, 24 * 60) not in rules.weekly:
+            parts.append(f"tiap {_DAYS[d]} {a // 60:02d}.{a % 60:02d}–{b // 60 % 24:02d}.{b % 60:02d} kukosongkan")
     for start, end in sorted(set(rules.only)):
         if end > now and (end - start) != timedelta(hours=4):
             parts.append(f"{ {0: 'hari ini', 1: 'besok'}.get((start.date() - now.date()).days, _DAYS[start.weekday()])} hanya {_clock(start, end)}")
@@ -268,7 +269,12 @@ def preview(ctx: Context, cmd: Command) -> Preview:
     result = planner.schedule(tasks, rules, now, first)
     work = sorted((t for t in tasks if t.minutes), key=lambda t: t.due)
     opening = f"Ini usulku untuk {names([t.title for t in work]) if len(work) < 3 else f'{len(work)} tugas'}."
-    if back := _told_back(rules, now):
+    back = _told_back(rules, now)
+    if wishes:  # yang barusan dikoreksi disebut lagi, supaya terlihat dituruti
+        last = wishes[-1]
+        back += [f"{by_id[i].title} kudahulukan" for i in last.first if i in by_id]
+        back += [f"{by_id[i].title} kuhitung {length(by_id[i].minutes)}" for i in (*last.minutes, *last.share) if i in by_id]
+    if back:
         said_back = "; ".join(back)
         opening += f" {said_back[:1].upper()}{said_back[1:]}."
     parts = [opening]
@@ -276,14 +282,14 @@ def preview(ctx: Context, cmd: Command) -> Preview:
         heavy = max(work, key=lambda t: t.minutes)
         parts.append(f"Paling mendesak {work[0].title} ({when(work[0].due, now)})" + (f", paling berat {heavy.title}." if heavy.minutes > work[0].minutes else "."))
     for task, missing in sorted(result.short.items(), key=lambda s: by_id[s[0]].due):
-        parts.append(f"{by_id[task].title} masih kurang {length(missing)} sebelum tenggatnya. Pilihannya: pakai sebagian waktu yang kamu kosongkan, atau kerjakan bagian intinya saja.")
+        parts.append(f"{by_id[task].title} masih kurang {length(missing)} sebelum tenggatnya. Pilihannya: {'pakai sebagian waktu yang kamu kosongkan' if rules else 'minta tenggatnya mundur'}, atau kerjakan bagian intinya saja.")
     if not rules.hours and not rules.only:
         parts.append("Jam belajarmu belum kutahu, jadi kupakai 19.00–22.00 di hari biasa dan 09.00–21.00 di akhir pekan. Kalau beda, bilang saja.")
     if any(b.odd for b in result.blocks):
         parts.append("Yang di luar jam biasa kutandai; itu terpaksa supaya kekejar.")
     reasons = (*(f"{t.title}: ±{length(t.minutes)}{', ' + why[t.id] if why.get(t.id) else ''}. Tenggat {when(t.due, now)}." for t in work),
                f"Sesi panjang kuberi jeda {planner.BREAK} menit. Kalau perkiraannya meleset, bilang saja, misalnya \"{work[0].title} cuma butuh 2 jam\".")
-    ready = {"said": said, "fresh": _fresh(cmd), "blocks": [[b.start.isoformat(), b.end.isoformat(), b.task, b.odd] for b in result.blocks], "told": told, "rules": [planner.dump(w.rules) for w in wishes if w.rules]}
+    ready = {"why": {t.id: line for t, line in zip(work, reasons)}, "said": said, "fresh": _fresh(cmd), "blocks": [[b.start.isoformat(), b.end.isoformat(), b.task, b.odd] for b in result.blocks], "told": told, "rules": [planner.dump(w.rules) for w in wishes if w.rules]}
     return Preview("Pakai jadwal ini", reasons, "\n".join(parts), Command("susun_jadwal", text=json.dumps(ready, ensure_ascii=False), source=cmd.source), plan=rows_of(ctx, result.blocks, by_id))
 
 
@@ -325,7 +331,7 @@ def show(ctx: Context, cmd: Command) -> Outcome:
     invite = f" Ada {len(waiting)} tugas yang belum dibagi waktunya. Mau kususun?" if make else ""
     if cmd.text.isdigit():
         mine = [b for b in ahead if b.task == int(cmd.text)]
-        return Outcome(f"{tasks[mine[0].task].title} kujadwalkan di {len({b.start.date() for b in mine})} hari ini." if mine else "Tugas itu belum punya jadwal.", plan=rows_of(ctx, mine, {t: tasks[t] for t in [int(cmd.text)] if mine}))
+        return Outcome(f"{tasks[mine[0].task].title} kujadwalkan {len({b.start.date() for b in mine})} hari." if mine else "Tugas itu belum punya jadwal.", plan=rows_of(ctx, mine, {t: tasks[t] for t in [int(cmd.text)] if mine}))
     if cmd.when:
         day = cmd.when.date()
         if plan := rows_of(ctx, ahead, tasks, {day}, day):

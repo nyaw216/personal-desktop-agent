@@ -14,10 +14,11 @@ from typing import Any
 from levian.actions import REGISTRY, desktop, launch, work
 from levian.actions.base import Action, ActionError, Context, Outcome, Preview
 from levian.config import Settings
-from levian.contracts import Command, Entry
+from levian.contracts import Catalog, Command, Entry
 from levian.memory import db
 from levian.router.train import muat_katalog
-from levian.sources.apps import App, entries, windows_pages
+from levian.sources import study
+from levian.sources.apps import App, entries, game_entries, windows_pages
 from levian.sources.win import Window
 
 NOW = datetime(2026, 12, 31, 19, 0)  # Kamis; semua label waktu dihitung dari sini
@@ -35,21 +36,40 @@ class _Clock(datetime):
         return NOW
 
 
+TAUGHT = {"main": {"apps": ["Steam", "Discord", "Spotify"]}, "ngoding": {"apps": ["Claude"], "project": True, "sites": ["lms"]}, "nugas": {"apps": ["Claude"], "sites": ["lms"]},
+          "bersih": {"disk": True}, "presentasi": {"slides": True, "awake": True}, "kuis": {"split": ["lms", "gemini"]}}
+"""Kebiasaan yang sudah diajarkan pemilik laptop contoh ini. Levian yang baru dipasang belum tahu apa pun."""
+
+
+def _theirs(own: dict[str, Any]) -> Catalog:
+    found = {k: App(k, name) for name in own["app"] if (k := re.sub(r"\W", "", name.lower()))}
+    games = {k: App(k, name) for name in own.get("game", ()) if (k := re.sub(r"\W", "", name.lower()))}
+    return Catalog(app=entries(found, {}), game=game_entries(games))
+
+
 class Laptop:
-    def __init__(self, folder: Path, visible: list[str], hidden: list[str], stuck: list[str] = (), tasks: list[tuple[str, str, str]] = ()) -> None:  # type: ignore[assignment]
+    def __init__(self, folder: Path, visible: list[str], hidden: list[str], stuck: list[str] = (), tasks: list[tuple[str, str, str]] = (), taught: bool = True, own: dict[str, Any] | None = None) -> None:  # type: ignore[assignment]
+        """`own`: laptop milik orang lain, {"nama", "app": [...], "game": [...], "folder": ["Documents/Keuangan"], "file": ["Documents/Keuangan/rekap.xlsx"]}."""
         self.home, self.stuck, self.done, self.ids = folder / "home", set(stuck), [], count(400, 4)
         self.windows: list[Window] = []
         self.processes: dict[int, str] = {4: r"c:\windows\system32\svchost.exe", 8: r"c:\windows\explorer.exe"}
         self.level, self.muted, self.small = 50, False, set()
-        catalog = muat_katalog()
-        catalog.app += [Entry("agide", "Antigravity IDE", ("antigravity ide",)), Entry("taskmgr", "Task Manager"), Entry("cmd", "Command Prompt", ("cmd",))]
+        catalog = _theirs(own) if own else muat_katalog()
+        catalog.app += [Entry("agide", "Antigravity IDE", ("antigravity ide",)), Entry("taskmgr", "Task Manager"), Entry("cmd", "Command Prompt", ("cmd",))][1 if own else 0:]
         apps = {e.id: App(e.id, e.label, rf"c:\apps\{e.id}\{e.id}.exe", rf"c:\apps\{e.id}") for e in catalog.app}
         pages = windows_pages()
         catalog.app += entries(pages, {})
         apps |= pages
         semester = self.home / "Documents/Semester 5"
         courses, projects = {}, {}
-        for entry in catalog.matkul:
+        for name in (own or {}).get("folder", ()):
+            (self.home / name).mkdir(parents=True, exist_ok=True)
+        for name in (own or {}).get("file", ()):
+            (self.home / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.home / name).write_text("isi", encoding="utf-8")
+        if own:
+            catalog.matkul, courses = study.courses(study.courses_root("", [self.home / "Documents", self.home / "Desktop"]), {})
+        for entry in catalog.matkul if not own else ():
             root = courses[entry.id] = semester / entry.label
             for name in _COURSE_FOLDERS[entry.id]:
                 (root / name).mkdir(parents=True)
@@ -57,11 +77,17 @@ class Laptop:
                 (root / name).write_text("isi", encoding="utf-8")
         for entry in catalog.proyek:
             (projects.setdefault(entry.id, self.home / "Documents/proyek" / entry.label)).mkdir(parents=True)
-        (self.home / "Desktop/foto kegiatan").mkdir(parents=True)
-        (self.home / "Downloads").mkdir()
+        for name in ("Desktop" if own else "Desktop/foto kegiatan", "Documents", "Downloads"):
+            (self.home / name).mkdir(parents=True, exist_ok=True)
         (folder / "data").mkdir()
         settings = Settings(folder / "data")
-        settings.update(name="Hanif", sites={**{e.id: f"https://{e.id}.contoh.com/" for e in catalog.situs}, "lms": "https://lms.contoh.ac.id/"})
+        if own:
+            settings.update(name=own["nama"])
+            catalog.situs = [Entry(k, k.upper() if len(k) < 4 else k.capitalize()) for k in settings["sites"]]
+        else:
+            settings.update(name="Raka", sites={**{e.id: f"https://{e.id}.contoh.com/" for e in catalog.situs}, "lms": "https://lms.contoh.ac.id/"})
+        if taught:
+            settings.update(modes=TAUGHT)
         self._patch()
         self.memory = db.Memory(folder / "data/levian.db")
         for title, course, due in tasks:
@@ -132,7 +158,7 @@ class Laptop:
         win.u32 = _Keys(self)  # type: ignore[assignment]
         desktop.volume.read = lambda: (self.level, self.muted)
         desktop.volume.write = self._volume
-        desktop.study.documents = lambda: self.home / "Documents"
+        desktop.study.spot = lambda name: self.home / name
         Path.home = classmethod(lambda cls: self.home)  # type: ignore[method-assign,assignment]
         work._wait_title = lambda words, seconds=1: [w for w in words if any(w.lower() in x.title.lower() for x in self.windows)]
         db.datetime = _Clock

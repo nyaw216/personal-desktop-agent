@@ -16,8 +16,9 @@ _THANKS = re.compile(r"(?:(?:oke?|sip|wah|mantap)[\s,]+)?(?:makasih|makasi|terim
 ABILITIES = (
     "Beberapa hal sekaligus: \"tutup yang lain, sisain chrome, terus buka folder skripsi di vscode\"",
     "App dan jendela: \"buka spotify sama discord\", \"app apa aja yang jalan?\", \"kecilin semua\"",
-    "Main dan mode: \"mau main wilds\", \"mode ngoding\", \"seperti kemarin\"",
-    "Kuliah: \"lanjut tugas manpro\", \"ada tugas mepet?\", \"tubes dikumpul Jumat jam 23.59\"",
+    "Main dan mode: \"mau main\", \"mode ngoding\", \"seperti kemarin\"",
+    "Tugas: \"laporan dikumpul Jumat jam 23.59\", \"tugasku apa aja?\", \"lanjut tugas manpro\"",
+    "Jadwal: \"jadwalin semua tugasku, malam ini aku libur\", \"besok aku ngapain aja?\"",
     "File dan folder: \"cari file laporan\", \"buka ppt kelompok kemarin\", \"rapikan downloads\"",
     "Laptop: \"kok ngelag?\", \"sisa disk berapa\", \"volume 30\", \"kunci layar\"",
     "Tanya-tanya: \"WBS itu apa?\", \"kenapa tadi gagal?\"",

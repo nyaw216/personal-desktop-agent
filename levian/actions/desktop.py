@@ -25,14 +25,14 @@ _EDITORS = re.compile(r"antigravity|visual studio code|cursor|windsurf|vscodium|
 
 def locate(ctx: Context, cmd: Command) -> Command | Question:
     """Nama folder dari user menjadi folder yang benar-benar ada. Lokasinya selalu dari pemindaian ini, tidak pernah dari teks."""
-    home = Path.home()
+    desk, downloads, documents = (study.spot(n) for n in ("Desktop", "Downloads", "Documents"))
     root, rest = place(ctx, f"{cmd.text} {cmd.where}")
     if root:
         inside = study.folders([(root, 4)])
-        elsewhere = [p for p in study.folders([(home / "Desktop", 2), (home / "Downloads", 1)]) if place(ctx, p.name)[0] == root]
+        elsewhere = [p for p in study.folders([(desk, 2), (downloads, 1)]) if place(ctx, p.name)[0] == root]
         found = (study.find_folders(rest, "", [*inside, *elsewhere], {}) if rest else []) or [root]
         return _one(cmd, found)
-    known = [*ctx.projects.values(), *ctx.courses.values(), *study.folders([(home / "Desktop", 2), (home / "Downloads", 1), (_documents(home), 4)])]
+    known = [*ctx.projects.values(), *ctx.courses.values(), *study.folders([(desk, 2), (downloads, 1), (documents, 4)])]
     nicknames = {e.label: list(e.aliases) for e in (*ctx.catalog.matkul, *ctx.catalog.proyek)}
     found = study.find_folders(cmd.text, cmd.where, list(dict.fromkeys(known)), nicknames)
     if not found:
@@ -46,13 +46,6 @@ def _one(cmd: Command, found: list[Path]) -> Command | Question:
     if len(ready) > 1:
         return Question(f"Ada {len(ready)} folder yang cocok. Yang mana?", tuple(ready))
     return ready[0]
-
-
-def _documents(home: Path) -> Path:
-    try:
-        return study.documents()
-    except OSError:
-        return home / "Documents"
 
 
 def _opener(ctx: Context, cmd: Command) -> tuple[launch.App | None, str]:

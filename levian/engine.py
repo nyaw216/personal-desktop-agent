@@ -602,11 +602,12 @@ class Engine(Learning, Scheduling):
 
     def _then_arrange(self, job: _Job) -> dict[str, Any]:
         """Jadwal disusun paling akhir, supaya tugas yang baru dicatat di pesan yang sama ikut terhitung."""
+        said = self._sorted(self._turn.text)[1]  # dibaca sebelum tugasnya tercatat; tenggat tugas baru bukan syarat jadwal
         first = self._begin(replace(job, commands=tuple(c for c in job.commands if c.action != "susun_jadwal"), asks=(), rows=()))
         if first["confirm"]:
             return {**first, "message": f"{first['message']} Setelah itu minta lagi jadwalnya, ya."}
         try:
-            then = self._begin(_Job((Command("susun_jadwal", text=self._turn.text),), job.text, asks=job.asks, rows=job.rows))
+            then = self._begin(_Job((Command("susun_jadwal", text=said),), job.text, asks=job.asks, rows=job.rows))
         except ActionError as error:
             return {**first, "message": f"{first['message']} {error}"}
         return {**then, "message": f"{first['message']} {then['message']}", "steps": [*first["steps"], *then["steps"]]}

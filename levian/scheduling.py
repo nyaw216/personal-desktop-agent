@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import time
 from collections.abc import Callable
@@ -27,6 +28,7 @@ _ACCEPT = re.compile(r"(?:(?:oke?|ya+|sip+|nah|gas|udah)[\s,]+)*(?:pak[ae]i?|sim
 _ADDS = re.compile(r"\b(?:di)?(?:tambah|catat|catet|masuk|tulis|ingat|inget|input)(?:in|kan)?\b|\b(?:buka|tutup)(?:in|kan)?\b", re.I)
 _DUE = re.compile(r"\b(?:deadline|dl|tenggat|due|(?:di|ke)?kumpul\w*|ngumpul\w*)\b", re.I)
 _EXAM = re.compile(r"\b(?:ujian|uts|uas|kuis|quiz|rapat|meeting|sidang)\b", re.I)
+_WHY_SO = re.compile(r"\b(?:kenapa|knp|knapa|napa|kok|why|dari mana)\b.*\b(?:lama|berat|banyak|cepe?t|dikit|segitu|sebentar|jam|duluan|didahulukan)\b", re.I)
 _ALL = re.compile(r"\b(?:semua(?:nya)?|tugas(?:ku|nya)?|agenda(?:ku|nya)?|belajar(?:ku)?|kerjaan(?:ku)?|deadline|itu|tadi|ulang)\b", re.I)
 _FRESH = re.compile(r"\b(?:dari (?:nol|awal)|ulang semua(?:nya)?|reset)\b", re.I)
 _NOT_DONE = re.compile(r"\b(?:belum|belom|blm|gak?|nggak|tidak)\s+(?:sempat |sempet |jadi |ke|ku|aku |di)*(?:kerja(?:in|kan)?|sentuh|mulai|garap|belajar)\w*\b|\b(?:skip|kelewat|terlewat|bolong)\b", re.I)
@@ -41,27 +43,35 @@ class Scheduling:
     _turn: Any
     _start: Callable[[Command, str], dict[str, Any]]
     _take: Callable[..., dict[str, Any]]
+    _reply: Callable[..., dict[str, Any]]
 
-    def _draft(self) -> Command | None:
-        """Usul jadwal yang masih menunggu persetujuan."""
-        asked = self.talk.asking()
-        if not asked or not asked["confirm"]:
-            return None
+    def _draft(self) -> tuple[str, Command] | None:
+        """(token, usul) jadwal yang belum disetujui. Tetap hidup walaupun user bertanya hal lain dulu."""
         with self._lock:
-            entry = self._pending.get(asked["confirm"]["token"])
-        found = next((c for c in entry.job.commands if c.action == "susun_jadwal"), None) if entry and entry.expires > time.monotonic() else None
-        return found
+            waiting = [(t, c) for t, e in self._pending.items() if e.expires > time.monotonic() for c in e.job.commands if c.action == "susun_jadwal" and '"blocks"' in c.text]
+        return waiting[-1] if waiting else None
+
+    def _why_so(self, draft: Command, text: str) -> dict[str, Any] | None:
+        """"Kok skripsi lama banget?": alasan perkiraannya, dari hitungan yang benar-benar dipakai."""
+        if not _WHY_SO.search(text):
+            return None
+        reasons = json.loads(draft.text)["why"]
+        row = agenda._mentioned(self.ctx, text, self.ctx.memory.tasks())
+        lines = [reasons[str(row["id"])]] if row and str(row["id"]) in reasons else list(reasons.values())
+        return self._reply("ngobrol", "Itu perkiraanku dari jenis tugasnya, bukan hitungan pasti.\n" + "\n".join(lines) + "\nKalau meleset, sebut lamanya, misalnya \"cukup 2 jam\". Jadwalnya langsung kusesuaikan.")
 
     def _arrange(self, text: str) -> dict[str, Any] | None:
         """Menyusun, mengubah, atau menunjukkan jadwal. None bila pesannya bukan soal itu."""
         now, memory = self.ctx.now(), self.ctx.memory
         draft = self._draft()
         if draft and _ACCEPT.fullmatch(text):
-            return self._take(self.talk.waiting["confirm"]["token"])  # type: ignore[index]
+            return self._take(draft[0])
+        if draft and (told := self._why_so(draft[1], text)):
+            return told
         if _PAPER.search(text):
             return None
         if draft and not _OTHER.search(text) and self._wish(text):
-            return self._start(Command("susun_jadwal", text=agenda.said_after(draft, text)), text)
+            return self._start(Command("susun_jadwal", text=agenda.said_after(draft[1], text)), text)
         if one := self._asked_when(text):
             return self._start(one, text)
         if self._asks_schedule(text) and not _ADDS.search(text) and not self._one_event(text) and not self._new_work(text):
@@ -80,17 +90,20 @@ class Scheduling:
 
     def _new_work(self, text: str) -> str:
         """Bagian pesan yang menyebut tugas baru beserta tenggatnya, tanpa permintaan jadwal dan syaratnya. Kosong bila tidak ada."""
-        now, kept, found = self.ctx.now(), [], False
+        return self._sorted(text)[0]
+
+    def _sorted(self, text: str) -> tuple[str, str]:
+        """(tugas baru, permintaan dan syarat jadwal) dari satu pesan."""
+        now, kept, rest, found = self.ctx.now(), [], [], False
         for part in filter(None, map(str.strip, _PARTS.split(text))):
             days, asks = timeparse.days(part, now), bool(_ARRANGE.search(part))
-            if not asks and planner.read(part, now):
-                continue
             known = agenda._mentioned(self.ctx, part, self.ctx.memory.tasks())
             new = bool(timeparse.find(part)) and bool(_DUE.search(part) or not asks and (planner.kind(part) or _EXAM.search(part))) and not (known and any(d.isoformat() == known["due"][:10] for d in days))
+            if not asks and planner.read(part, now):
+                new = False
             found |= new
-            if new or not asks:
-                kept.append(part)
-        return ", ".join(kept) if found else ""
+            (kept if new or not asks and not planner.read(part, now) else rest).append(part)
+        return (", ".join(kept), ", ".join(rest)) if found else ("", text)
 
     def _without_request(self, text: str) -> str:
         """Tugas baru dan permintaan menjadwalkan di satu pesan: otak cukup membaca tugasnya, jadwalnya diurus di sini."""

@@ -1,6 +1,6 @@
 # Levian: spesifikasi satu halaman
 
-**Untuk siapa:** satu orang di laptop Windows-nya sendiri, yang ingin mulai main, kuliah, atau ngoding dengan ngobrol biasa.
+**Untuk siapa:** satu orang di laptop Windows-nya sendiri, yang ingin mulai main, belajar, atau bekerja dengan ngobrol biasa. Levian datang kosong dan belajar dari pemiliknya.
 
 **Alur utama:** login → sapaan dan maksimal tiga hal penting → ngobrol → Levian menyusun langkah, meminta satu persetujuan bila ada yang ditutup atau dipindah → tiap langkah jalan, hasilnya dicek, baru dilaporkan beserta sebab yang gagal.
 
@@ -15,6 +15,8 @@
 8. App yang disuruh disisakan tidak pernah masuk daftar tutup.
 9. Permintaan yang jelas dijawab dengan tindakan atau alasan, tidak pernah dengan "oke" saja.
 10. Obrolan bisa dibuka lagi, dilanjutkan, dan dihapus tanpa meninggalkan salinan.
+11. Levian yang baru dipasang tidak menyebut app, situs, atau kegiatan yang tidak ada di laptop itu. Kegiatan yang isinya belum diketahui ditanyakan sekali, lalu diingat.
+12. Jadwal tidak pernah melanggar syarat yang disebut user, bertabrakan, atau melewati tenggat. Yang tidak muat disebutkan, bukan disembunyikan.
 
 **Tidak termasuk:** menghapus file, mengirim pesan, membaca email, LMS, perintah shell bebas.
 

@@ -167,7 +167,7 @@ def schedule(tasks: Iterable[Task], rules: Rules, now: datetime, first: Iterable
         rest = _lightest([t for t in work if t.id not in tight], _around(usual, urgent.blocks), rules.cap, front, now, urgent.blocks)
         if not rest.short:
             return Result(tuple(sorted((*urgent.blocks, *rest.blocks), key=lambda b: b.start)), urgent.short, max(urgent.cap, rest.cap))
-        tight |= set(rest.short)  # hanya yang tidak kekejar yang boleh memakai jam di luar kebiasaan
+        tight |= set(rest.short) | front & {t.id for t in work}  # hanya yang tidak kekejar, atau yang didahulukan user, yang boleh memakai jam di luar kebiasaan
         wide: Windows = {d: [(a, b, not any(x <= a and b <= y for x, y, _ in usual[d])) for a, b in _pieces(free(d, rules, busy, now, True), usual[d])] for d in days}
         urgent = _lightest([t for t in work if t.id in tight], wide, rules.cap, front, now)
 
@@ -213,7 +213,7 @@ def _place(work: list[Task], windows: Windows, cap: int, margin: int, front: set
     blocks: list[Block] = []
     for day, spans in windows.items():
         load, today = sum(b.minutes for b in given if b.start.date() == day), len(blocks)
-        for start, end, odd in sorted(spans, key=lambda s: (s[2], s[0])):  # jam biasa dipakai lebih dulu
+        for start, end, odd in sorted(spans, key=lambda s: (s[2] and not front, s[0])):  # jam biasa dipakai lebih dulu, kecuali ada yang harus paling awal
             for b in blocks[today:]:  # jeda dengan sesi yang sudah ada di sebelahnya
                 start = max(start, b.end + timedelta(minutes=BREAK)) if b.end <= start else start
                 end = min(end, b.start - timedelta(minutes=BREAK)) if b.start >= end else end
@@ -224,6 +224,9 @@ def _place(work: list[Task], windows: Windows, cap: int, margin: int, front: set
                     break
                 room = int(min(end - at, until[task.id] - at).total_seconds() // 60)
                 length = min(SESSION if left[task.id] > SESSION + LEAST else left[task.id], room, max(cap - load, LEAST)) // STEP * STEP
+                over = left[task.id] - length
+                if 0 < over < LEAST:  # jangan menyisakan sesi belasan menit
+                    length = left[task.id] if left[task.id] <= room else max(LEAST, length - LEAST + over) // STEP * STEP
                 if length < STEP:
                     break
                 blocks.append(Block(at, at + timedelta(minutes=length), task.id, odd))

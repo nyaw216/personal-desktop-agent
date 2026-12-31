@@ -19,7 +19,7 @@ def nothing_real(monkeypatch, tmp_path):
     monkeypatch.setattr(work.win, "windows", lambda: [])
     monkeypatch.setattr(work.win, "processes", lambda: {})
     monkeypatch.setattr(work.win, "ask_to_end", lambda pids: started.append(("keluar", *pids)))
-    monkeypatch.setattr(desktop.study, "documents", lambda: tmp_path / "home/Documents")
+    monkeypatch.setattr(desktop.study, "spot", lambda name: tmp_path / "home" / name)
     monkeypatch.setattr(desktop.volume, "read", lambda: (50, False))
     monkeypatch.setattr(desktop.volume, "write", lambda level, muted: started.append(("suara", level, muted)))
     monkeypatch.setattr(desktop, "lock", lambda ctx, cmd: pytest.fail("layar sungguhan dikunci"))

@@ -39,7 +39,7 @@ def test_a_new_levian_has_no_owner_specific_apps():
 
 
 def test_what_the_owner_already_had_survives_the_new_defaults(tmp_path):
-    (tmp_path / "config.json").write_text(json.dumps({"name": "Hanif", "browser": "Google Chrome", "modes": OWNER}), encoding="utf-8")
+    (tmp_path / "config.json").write_text(json.dumps({"name": "Raka", "browser": "Google Chrome", "modes": OWNER}), encoding="utf-8")
     kept = Settings(tmp_path)
     assert kept["modes"] == OWNER and kept["browser"] == "Google Chrome" and kept["learn"] is True
 

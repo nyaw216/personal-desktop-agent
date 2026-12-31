@@ -256,3 +256,17 @@ def test_when_do_i_work_on_one_task(week):
 def test_a_nickname_with_nya_finishes_the_task(week):
     reply = engine(week, Guess("tanya"), {"aksi": "tandai_selesai", "target": "jarkom nya"}).command("jarkom nya udah kelar nih")
     assert reply["status"] == "selesai" and len(week.memory.tasks()) == 2
+
+
+def test_the_draft_survives_a_question_in_between(week):
+    e, (asked, why, saved) = talk(week, "jadwalin semua tugasku", "kok laporan jarkom lama banget?", "ya udah simpen aja")
+    assert "Laporan praktikum jarkom: ±3 jam" in why["message"] and "Resume" not in why["message"]
+    assert saved["status"] == "selesai" and week.memory.blocks()
+
+
+def test_what_the_owner_wants_first_goes_first(ctx):
+    ctx.now = lambda: THURSDAY
+    ctx.memory.add_task("ujian kalkulus", "", datetime(2027, 1, 1, 8, 0))
+    ctx.memory.add_task("essay inggris", "", datetime(2027, 1, 1, 17, 0))
+    _, (_, asked) = talk(ctx, "jadwalin semua tugasku", "essaynya duluan aja")
+    assert sessions(asked)[0][2] == "essay inggris" and "essay inggris kudahulukan" in asked["message"].lower()

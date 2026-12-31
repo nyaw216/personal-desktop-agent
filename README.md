@@ -1,6 +1,8 @@
 # Levian
 
-Asisten laptop Windows. Ngobrol biasa saja: Levian membuka dan menutup app, membuka folder dan file, menyiapkan game atau tugas kuliah, mengingatkan tenggat, dan menjelaskan apa yang ia kerjakan atau kenapa gagal. Bawaannya, tidak ada yang keluar dari laptop.
+Asisten laptop Windows. Ngobrol biasa saja: Levian membuka dan menutup app, membuka folder dan file, menyusun jadwal mengerjakan tugas, mengingatkan tenggat, dan menjelaskan apa yang ia kerjakan atau kenapa gagal. Bawaannya, tidak ada yang keluar dari laptop.
+
+Levian yang baru dipasang belum tahu apa pun tentang pemiliknya. Isi "mulai kerja" atau "mau main" berbeda di tiap orang, jadi ia bertanya sekali, lalu mengingatnya.
 
 ## Memakai
 
@@ -15,10 +17,10 @@ Asisten laptop Windows. Ngobrol biasa saja: Levian membuka dan menutup app, memb
 | `tutup semua kecuali chrome` | Daftarnya ditampilkan dulu, dan centangnya bisa dilepas satu per satu |
 | `kenapa tadi gagal?` | Dijawab dari catatan: bagian mana yang gagal dan sebabnya |
 | `buka discord sama spotify` | Dua app dibuka, dan Levian memastikan jendelanya benar-benar muncul |
-| `mau main monhun` | Game Steam dijalankan bersama Discord |
-| `lanjut tugas nlp` | Folder dan file terakhir mata kuliah itu dibuka |
-| `siapin workspace kuis` | LMS di kiri, Gemini di kanan |
-| `tubes nlp dikumpul jumat jam 23.59` | Tenggat dicatat dan diingatkan |
+| `mau mulai ngedit` | Pertama kali: ditanya app apa saja yang dipakai. Berikutnya langsung dibuka |
+| `mau main valheim` | Game Steam itu dijalankan |
+| `cari file rekap pajak` | Dicari di Documents, Desktop, dan Downloads |
+| `laporan akhir dikumpul jumat jam 23.59` | Tenggat dicatat dan diingatkan |
 | `ada yang belum disave ga?` | Commit yang belum di-push dan jendela yang belum disimpan |
 | `kok laptopku ngelag` | Suhu, RAM, dan app yang paling membebani |
 | `kecilin suaranya` · `puterin lagu galau` · `buka detik.com` | Volume, pencarian lagu di Spotify, dan situs yang alamatnya kamu tulis |
@@ -27,6 +29,18 @@ Asisten laptop Windows. Ngobrol biasa saja: Levian membuka dan menutup app, memb
 
 Menutup app dan memindahkan file selalu menunggu satu klik. Levian tidak bisa menghapus file, mengirim pesan, membaca email, melihat isi layar, atau membaca isi dokumen. Kalau diminta, ia bilang terus terang dan memberi jalan lain.
 
+## Menjadwalkan tugas
+
+| Tulis | Yang terjadi |
+|---|---|
+| `list tugasku apa aja` | Semua tugas dan acara, urut dari yang terdekat |
+| `tambahin tubes sisop dikumpul 9 januari, sama rapat himpunan sabtu jam 1 siang` | Keduanya dicatat dengan waktunya masing-masing |
+| `jadwalin semuanya, tapi malam ini aku mau libur` | Tugas dibagi jadi beberapa sesi sebelum tenggatnya, dan malam ini kosong |
+| `essay-nya duluan` · `maksimal 2 jam sehari` · `sabtu aku pergi` | Jadwalnya disusun ulang dengan syarat itu |
+| `kenapa tubes ditaruh hari minggu?` | Dijawab dari hitungannya |
+
+Yang tenggatnya mepet dan yang berat didahulukan. Perkiraan jam tiap tugas ditampilkan dan bisa dibetulkan, misalnya `tubes sisop paling 5 jam`. Kalau waktunya tidak cukup, Levian menyebutkan tugas mana yang kekurangan berapa jam. Jadwal baru tersimpan setelah satu klik, dan setiap sesi diingatkan saat mulai.
+
 ## Mengajari Levian
 
 Kegiatan yang belum dikenal bisa diajarkan lewat kalimat biasa:
@@ -34,11 +48,13 @@ Kegiatan yang belum dikenal bisa diajarkan lewat kalimat biasa:
 | Tulis | Yang terjadi |
 |---|---|
 | `kalau aku mau nonton anime, buka discord sama spotify` | Rutinitas baru |
-| `sekarang kalau aku minta lanjut tugas nlp, buka whatsapp juga ya` | Langkah tambahan untuk perintah yang sudah ada |
+| `sekarang kalau aku mulai kerja, buka whatsapp juga ya` | Langkah tambahan untuk rutinitas yang sudah ada |
 | `aku mau rekaman podcast` | Belum dikenal, jadi Levian bertanya apa saja yang dibuka |
 | `kamu sudah diajari apa aja` · `lupain nonton anime` | Melihat dan melupakan |
 
 Levian menunjukkan dulu apa yang ditangkapnya dan baru mengingat setelah satu klik. Yang bisa diajarkan hanya **membuka** app, game, situs, dan folder; menutup, menghapus, dan mengirim tidak bisa. Kalimat ajaran dibaca dengan aturan pasti di laptop, tidak pernah dikirim ke AI.
+
+Levian juga belajar dari pemakaian: app yang berkali-kali dibuka bersamaan ditawarkan sebagai satu rutinitas, dan tidak pernah dijalankan tanpa persetujuan. Ini bisa dimatikan di Setelan.
 
 ## Laptop tanpa GPU kuat
 
@@ -55,7 +71,9 @@ Levian menunjukkan dulu apa yang ditangkapnya dan baru mengingat setelah satu kl
 3. **Kode memastikan setiap langkah** sebelum jalan: yang disuruh disisakan tidak pernah ditutup, folder dicari di dalam mata kuliah yang disebut, dan benda yang tidak disebut user ditanyakan dulu.
 4. Setiap langkah **diperiksa hasilnya**, lalu dilaporkan satu per satu. Janji atau keterangan karangan model dibuang; yang tampil hanya hasil pemeriksaan.
 
-Model hanya memilih dari daftar 24 aksi. Kodenya yang mencocokkan nama dengan benda yang benar-benar ada di laptop dan menjalankannya.
+Untuk jadwal, otak lokal hanya memilah syarat dari kalimat dan menimbang berat tiap tugas. Pembagian jamnya dihitung kode, jadi tidak ada sesi yang bertabrakan atau lewat tenggat.
+
+Model hanya memilih dari daftar 26 aksi. Kodenya yang mencocokkan nama dengan benda yang benar-benar ada di laptop dan menjalankannya.
 
 Hasil pengukuran dan cara mengulanginya ada di [docs/HASIL_UJI.md](docs/HASIL_UJI.md).
 
@@ -65,6 +83,8 @@ Hasil pengukuran dan cara mengulanginya ada di [docs/HASIL_UJI.md](docs/HASIL_UJ
 - Mode Otomatis dan AI luar (Haiku atau Gemini, dengan kuncimu sendiri) mengirim kalimat yang sudah disamarkan: nama orang, mata kuliah, proyek, dan file diganti kode. Email, NIM, nomor HP, kunci API, dan tautan bertoken membuat kiriman dibatalkan.
 - Di paket gratis Gemini, Google boleh memakai kirimanmu untuk mengembangkan produknya. Isi file tidak pernah dikirim ke sana.
 - Isi persis setiap kiriman bisa dibaca di **Setelan → Yang dikirim hari ini**.
+- Untuk belajar kebiasaan, Levian mencatat app apa yang dibuka dan jamnya, hanya di laptop. Dimatikan di Setelan berarti catatannya dihapus.
+- Daftar tugas dan jadwalmu tidak pernah dikirim ke AI luar; jadwal selalu disusun di laptop. Syaratnya disimpan sebagai hari dan jam saja, bukan kalimatnya.
 - Obrolan disimpan hanya di laptop, dibersihkan dari data pribadi seperti email dan nomor HP, dan dihapus otomatis setelah 90 hari. Menghapus obrolan juga menghapus salinannya di riwayat perintah. Obrolan sebelumnya tidak pernah ikut dikirim ke AI luar.
 - `cari di internet`, `puterin lagu`, dan situs dibuka lewat browser atau Spotify milikmu, jadi kata yang dicari terlihat oleh layanan itu.
 - Kunci API disimpan di Windows Credential Manager.
