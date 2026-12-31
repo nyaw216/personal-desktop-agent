@@ -372,7 +372,7 @@ def check_note(ctx: Context, cmd: Command, outcome: Outcome) -> Outcome | None:
 
 # Laptop dan pekerjaan yang menggantung
 
-_TUNERS = re.compile(r"framecraft|armou?ry crate|g-?helper|msi (?:center|afterburner)|lenovo vantage|legion (?:space|zone)|nitrosense|predatorsense|omen gaming hub|dell power manager|myasus|hwinfo", re.IGNORECASE)
+_TUNERS = re.compile(r"armou?ry crate|g-?helper|msi (?:center|afterburner)|lenovo vantage|legion (?:space|zone)|nitrosense|predatorsense|omen gaming hub|dell power manager|myasus|hwinfo", re.IGNORECASE)
 
 
 def check_laptop(ctx: Context, cmd: Command) -> Outcome:
@@ -384,7 +384,8 @@ def check_laptop(ctx: Context, cmd: Command) -> Outcome:
     app = next((a for a in ctx.apps.values() if hog and hog.lower() in a.name.lower()), None)
     if app:
         options.append((f"Tutup {app.name}", Command("tutup_app", (Item("app", app.id, app.name),))))
-    if tuner := next((a for a in ctx.apps.values() if _TUNERS.search(a.name)), None):
+    own = launch._app_named(ctx, ctx.settings["tuner"]) if ctx.settings["tuner"] else None
+    if tuner := own or next((a for a in ctx.apps.values() if _TUNERS.search(a.name)), None):
         options.append((f"Buka {tuner.name}", Command("buka_app", (Item("app", tuner.id, tuner.name),))))
     return Outcome(message, tuple(details), tuple(options), proof=state)
 

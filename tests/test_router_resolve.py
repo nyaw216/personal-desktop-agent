@@ -99,8 +99,8 @@ def test_open_followed_by_a_known_name_is_certain_unless_more_words_follow():
     from levian.contracts import Catalog, Entry
     from levian.router.classifier import buka_pasti
 
-    catalog = Catalog(app=[Entry("d", "DiskPulse"), Entry("x", "Excel"), Entry("s", "Spotify")])
-    assert buka_pasti("buka diskpulse dong aku mau bersihin storage", catalog).target == "diskpulse"
+    catalog = Catalog(app=[Entry("d", "TreeSize"), Entry("x", "Excel"), Entry("s", "Spotify")])
+    assert buka_pasti("buka treesize dong aku mau bersihin storage", catalog).target == "treesize"
     assert buka_pasti("buka spotify sama excel", catalog).target == "spotify, excel"
     assert buka_pasti("buka excel anggaran himpunan", catalog) is None
     assert buka_pasti("excel mahal ya", catalog) is None

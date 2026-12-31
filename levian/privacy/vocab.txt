@@ -175,7 +175,6 @@ disetor
 disimpan
 disk
 diskon
-diskpulse
 diunduh
 dl
 dm

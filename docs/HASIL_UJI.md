@@ -45,12 +45,12 @@ Yang dipakai tetap **Qwen 3.5 4B**. Di atas kertas model 9B hampir setara, tetap
 
 ## Kalimat tunggal
 
-Set lama dijalankan lagi untuk memastikan tidak ada yang mundur. Tujuh label diubah karena kemampuannya bertambah: soal cuaca dan kos sekarang dicarikan di internet, volume bisa diatur, RAM per app bisa ditampilkan, dan "tutup semuanya" menampilkan daftar untuk disetujui. Dengan label lama dan kode set F, hasilnya 95,3% / 3,3%, 94,0% / 4,5%, dan 87,5% / 5,8%.
+Set lama dijalankan lagi untuk memastikan tidak ada yang mundur. Tujuh label diubah karena kemampuannya bertambah: soal cuaca dan kos sekarang dicarikan di internet, volume bisa diatur, RAM per app bisa ditampilkan, dan "tutup semuanya" menampilkan daftar untuk disetujui. Dengan label lama dan kode set F, hasilnya 95,3% / 3,3%, 94,0% / 4,5%, dan 87,5% / 5,8%. Angka di bawah diukur lagi setelah penjadwal dan perbaikan "orang lain" masuk.
 
 | Set | Kalimat | Benar | Salah jalan | Sebelumnya (benar / salah jalan) |
 |---|---|---|---|---|
 | 150 kalimat pertama (`uji`) | 150 | 97,3% | 2,0% | 99,3% / 0,7% |
-| 67 kalimat baru (`baru`) | 67 | 97,0% | 1,5% | 98,5% / 0,0% |
+| 67 kalimat baru (`baru`) | 67 | 97,0% | 3,0% | 98,5% / 0,0% |
 | Liar, akhir (`liar_akhir`) | 120 | 90,0% | 4,2% | 90,8% / 0,8% |
 
 ## Memilih model (diukur dengan versi satu perintah)

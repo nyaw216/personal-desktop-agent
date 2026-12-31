@@ -7,7 +7,7 @@ import pytest
 from levian import habits
 from levian.actions import launch
 from levian.config import DEFAULTS, Settings
-from levian.contracts import Entry, Guess
+from levian.contracts import Command, Entry, Guess
 from levian.sources.apps import App, entries
 from tests.test_engine import SURE, UNSURE, engine
 from tests.test_runtime import rt  # noqa: F401
@@ -35,7 +35,7 @@ def days(*apps, count, hour=9, minute=0, start=DAY):
 
 def test_a_new_levian_has_no_owner_specific_apps():
     text = json.dumps({k: DEFAULTS[k] for k in ("modes", "nicknames", "habits_skipped", "browser", "editor", "app_aliases", "course_aliases")}).lower()
-    assert not [w for w in ("steam", "discord", "spotify", "claude", "diskpulse", "lms", "gemini", "antigravity") if w in text]
+    assert not [w for w in ("steam", "discord", "spotify", "claude", "lms", "gemini", "antigravity") if w in text]
 
 
 def test_what_the_owner_already_had_survives_the_new_defaults(tmp_path):
@@ -266,7 +266,7 @@ def test_home_of_an_empty_levian_shows_nothing_it_does_not_know(rt):  # noqa: F8
 
 
 @pytest.mark.parametrize("name, said", [("Adobe Photoshop 2025", "photoshop"), ("Microsoft Excel", "excel"), ("CorelDRAW 2024 (64-Bit)", "coreldraw"), ("Mozilla Firefox", "firefox"),
-                                        ("PyCharm Community Edition 2024.3", "pycharm"), ("DiskPulse", "disk pulse"), ("Blackmagic Design DaVinci Resolve", "davinci resolve")])
+                                        ("PyCharm Community Edition 2024.3", "pycharm"), ("PowerToys", "power toys"), ("Blackmagic Design DaVinci Resolve", "davinci resolve")])
 def test_everyday_name_is_derived_from_the_official_one(name, said):
     entry = entries({"x": App("x", name)}, {})[0]
     assert said in entry.aliases
@@ -285,3 +285,16 @@ def test_browser_follows_windows_when_not_set(ctx, monkeypatch):
     assert launch.browser(ctx).name == "Firefox"
     ctx.settings.update(browser="Google Chrome")
     assert launch.browser(ctx).name == "Google Chrome"
+
+
+def test_the_apps_offered_for_a_slow_laptop_are_the_owners_own(ctx, monkeypatch):
+    from levian.actions import work
+    from levian.sources import laptop
+
+    monkeypatch.setattr(laptop, "diagnose", lambda state: ("Laptopmu baik-baik saja.", [], None))
+    monkeypatch.setattr(laptop, "answer", lambda state, text: None)
+    ctx.apps = {"a": App("a", "MyASUS", "", r"c:\a\myasus.exe"), "k": App("k", "Kipas Kencang", "", r"c:\a\kipas.exe")}
+    offered = lambda: [label for label, _ in work.check_laptop(ctx, Command("cek_laptop", text="laptopku lemot")).options]  # noqa: E731
+    assert offered() == ["Buka MyASUS"]
+    ctx.settings.update(tuner="Kipas Kencang")
+    assert offered() == ["Buka Kipas Kencang"]

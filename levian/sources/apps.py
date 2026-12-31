@@ -94,7 +94,7 @@ def entries(apps: dict[str, App], extra: dict[str, list[str]]) -> list[Entry]:
 
 
 def _shorter(name: str) -> list[str]:
-    """Sebutan sehari-hari: tanpa nama pembuat dan versinya ("Adobe Photoshop 2025" → "photoshop"), dan nama yang tersambung dipisah ("DiskPulse" → "disk pulse")."""
+    """Sebutan sehari-hari: tanpa nama pembuat dan versinya ("Adobe Photoshop 2025" → "photoshop"), dan nama yang tersambung dipisah ("PowerToys" → "power toys")."""
     plain = _EDITION.sub(" ", name)
     bare = " ".join(_MAKER.sub("", " ".join(plain.split())).split()).strip(" -.")
     split = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", name)
