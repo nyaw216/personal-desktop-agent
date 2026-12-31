@@ -321,6 +321,31 @@ def _folder_words(text: str) -> list[str]:
     return [t for t, _, _ in tokens(text) if t not in _FOLDER_NOISE]
 
 
+def own_times(wanted: list[Guess], text: str, now: datetime) -> list[Guess]:
+    """Waktu tugas diambil dari pesannya, bukan dari salinan otak: otak kecil kadang mencampur tanggal tugas lain di obrolan."""
+    spans, low = timeparse.groups(text), text.lower()
+    noted = [n for n, s in enumerate(wanted) if s.action == "tambah_tugas" and s.source != "lokal"]
+    where: dict[int, tuple[int, int]] = {}
+    for n in noted:
+        found = [(m.start(), m.end()) for w in dict.fromkeys(_content(wanted[n].target.lower())) for m in re.finditer(rf"(?<!\w){re.escape(w)}", low)]
+        if found:
+            where[n] = (min(found)[0], max(found)[1])
+    if where and len(where) < len(noted):  # tugas yang tidak disebut di pesan ini adalah sisa obrolan sebelumnya
+        lost = set(noted) - set(where)
+        wanted, where = [s for n, s in enumerate(wanted) if n not in lost], {n - sum(x < n for x in lost): at for n, at in where.items()}
+    if not spans or not where:
+        return wanted
+    ordered, result = sorted(where, key=lambda n: where[n]), list(wanted)
+    for place, n in enumerate(ordered):
+        if len(spans) == len(ordered):
+            span = spans[place]
+        else:
+            after = [s for s in spans if s[0] >= where[n][0]]
+            span = after[0] if after else spans[-1]
+        result[n] = replace(result[n], time=text[span[0]:span[1]])
+    return result
+
+
 def settle(step: Guess, text: str, scene: Scene, catalog: Catalog, now: datetime, alone: bool = True) -> Command | Question:
     """Satu langkah rencana menjadi perintah pasti, atau pertanyaan. `alone`: satu-satunya langkah, jadi seluruh pesan miliknya."""
     if step.action in ("tutup_app", "kecilkan"):

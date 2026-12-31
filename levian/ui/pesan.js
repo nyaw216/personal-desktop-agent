@@ -22,6 +22,15 @@ export function langkah(daftar, pesan = '') {
   }));
 }
 
+/** Jadwal pengerjaan, dikelompokkan per hari. */
+function jadwal(hari) {
+  return h('div', { class: 'jadwal' }, hari.map((d) => h('section', {},
+    h('h3', { text: d.day }),
+    h('ul', {}, d.items.map((i) => h('li', { 'data-jenis': i.kind },
+      h('span', { class: 'jadwal-jam', text: i.time }),
+      h('p', {}, i.title, i.note && h('small', { text: i.note }))))))));
+}
+
 /** Yang tampak selama Levian bekerja. `kejadian()` dipanggil untuk tiap kabar dari server. */
 export function proses() {
   const kabar = h('p', { class: 'proses-kabar', text: 'Sebentar, kubaca dulu.' });
@@ -76,11 +85,14 @@ export function jawaban(b, lakukan) {
   const rincian = (b.details ?? []).filter((d) => !b.message.includes(d));
   const el = h('div', { class: 'jawaban', 'data-status': b.status },
     h('p', { class: 'ucap', text: b.message }),
-    rincian.length ? h('ul', { class: 'rincian' }, rincian.map((d) => h('li', { text: d, title: d }))) : null,
+    b.plan?.length ? jadwal(b.plan) : null,
+    rincian.length ? (b.plan?.length
+      ? h('details', { class: 'alasan' }, h('summary', { text: 'Perkiraan berat tiap tugas' }), h('ul', { class: 'rincian' }, rincian.map((d) => h('li', { text: d }))))
+      : h('ul', { class: 'rincian' }, rincian.map((d) => h('li', { text: d, title: d })))) : null,
     pilihan,
-    b.steps?.length ? langkah(b.steps, b.message) : null,
+    b.steps?.length > (b.plan?.length ? 1 : 0) ? langkah(b.steps, b.message) : null,
     lakukan && b.options?.length ? h('ol', { class: 'opsi' }, b.options.map((o, i) => h('li', {},
-      h('button', { type: 'button', class: 'tombol opsi-tombol', onclick: () => lakukan('/api/choose', { token: o.token, skip: [] }) },
+      h('button', { type: 'button', class: 'tombol opsi-tombol', onclick: () => lakukan('/api/choose', { token: o.token, skip: lepas() }) },
         h('kbd', { text: String(i + 1) }), h('span', { text: o.label }))))) : null,
     setuju && h('div', { class: 'aksi' }, setuju,
       h('button', { type: 'button', class: 'tombol', text: 'Batal', onclick: () => lakukan('/api/cancel', { token: b.confirm.token }) })),

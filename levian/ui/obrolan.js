@@ -5,7 +5,6 @@ import { jawaban, proses, RUPA } from './pesan.js';
 
 const JAM = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit' });
 const TANGGAL = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long' });
-const CONTOH = ['tutup semua app kecuali chrome', 'buka folder tugas terakhirku', 'ada tugas apa minggu ini?', 'kenapa laptopku lemot?'];
 
 function kelompok(iso) {
   const hari = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(iso).setHours(0, 0, 0, 0)) / 86400000);
@@ -85,7 +84,7 @@ export function obrolan(akar) {
       h('h2', { text: nama }),
       h('p', { class: 'redup', text: penting.length ? 'Ini yang perlu kamu tahu dulu.' : 'Mau ngapain hari ini? Cerita saja, nanti kubantu kerjakan.' }),
       hal,
-      h('div', { class: 'contoh', role: 'group', 'aria-label': 'Contoh yang bisa dicoba' }, CONTOH.map((c) => h('button', { type: 'button', class: 'chip', text: c, onclick: () => kirim(c) }))));
+      h('div', { class: 'contoh', role: 'group', 'aria-label': 'Contoh yang bisa dicoba' }, (beranda?.examples ?? ['kamu bisa apa aja?']).map((c) => h('button', { type: 'button', class: 'chip', text: c, onclick: () => kirim(c) }))));
     isi.replaceChildren(awal);
     judul.textContent = 'Obrolan baru';
     sosok.rupa('diam');

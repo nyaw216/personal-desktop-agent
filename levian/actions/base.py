@@ -30,6 +30,10 @@ class Context:
     boot: str = ""
     now: Callable[[], datetime] = datetime.now
     private: Callable[[], bool] = lambda: False
+    judge: Callable[[list[str]], dict[str, tuple[float, str]]] = lambda titles: {}
+    """Otak lokal menimbang berat tugas: judul → (jam, alasan). Kosong bila otaknya tidak ada."""
+    wish: Callable[[str, list[str], datetime, list[str]], dict[str, Any] | None] = lambda text, titles, now, ahead: None
+    """Otak lokal memilah syarat jadwal dari satu pesan. None bila otaknya tidak ada."""
     sent: Callable[[str], None] = lambda text: None
     """Mencatat kalimat yang diserahkan ke program di luar gerbang privasi."""
 
@@ -46,6 +50,8 @@ class Outcome:
     """Bahan untuk fungsi verifikasi."""
     partial: bool = False
     """Sebagian berhasil. Tidak boleh dilaporkan sebagai selesai."""
+    plan: tuple[dict[str, Any], ...] = ()
+    """Jadwal per hari, bila jawabannya sebuah jadwal."""
 
 
 @dataclass(frozen=True)
@@ -65,6 +71,7 @@ class Preview:
     """Yang dijalankan bila disetujui: persis yang ditampilkan, bukan dihitung ulang."""
     choices: tuple[Choice, ...] = ()
     """Bila lebih dari satu benda: user boleh melepas centangnya."""
+    plan: tuple[dict[str, Any], ...] = ()
 
 
 class ActionError(Exception):

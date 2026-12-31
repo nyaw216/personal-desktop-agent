@@ -20,7 +20,7 @@ DEFAULTS: dict[str, Any] = {
     "name": "", "brain_mode": "privat", "cloud": "haiku", "limit_usd": 3.0, "autostart": False, "panel": True, "first_run": True,
     "courses_root": "", "browser": "", "editor": "",
     # Yang dipelajari dari pemiliknya. Levian mulai kosong.
-    "learn": True, "nicknames": {}, "habits_skipped": [],
+    "learn": True, "nicknames": {}, "habits_skipped": [], "effort": {}, "study_hours": [],
     # Alias pribadi, misalnya {"Kecerdasan Artifisial": ["ka", "kecerdasan buatan"]}.
     "course_aliases": {}, "app_aliases": {},
     "sites": {"lms": "", "gemini": "https://gemini.google.com/app", "claude": "https://claude.ai/new", "youtube": "https://www.youtube.com/",

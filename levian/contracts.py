@@ -36,8 +36,10 @@ ACTIONS: dict[str, ActionSpec] = {
     "buka_file": ActionSpec("Membuka satu file yang disebut. Target: kata-kata pada nama file."),
     "buka_situs": ActionSpec("Membuka situs di browser. Target: nama situs.", ("situs",)),
     "cek_tugas": ActionSpec("Menyebutkan tugas, kuis, atau tenggat yang sudah dicatat. Target: mata kuliah bila disebut.", ("matkul",), "opsional", "opsional"),
-    "tambah_tugas": ActionSpec("Mencatat tugas atau kuis baru yang punya tenggat. Target: nama tugasnya. Waktu: tenggatnya.", time="wajib"),
+    "tambah_tugas": ActionSpec("Mencatat tugas, kuis, atau acara baru (rapat, kelas, janji) pada waktu tertentu. Target: namanya. Waktu: tenggat atau jam mulainya.", time="wajib"),
     "tandai_selesai": ActionSpec("Menandai satu tugas sudah selesai atau dikumpulkan. Target: nama tugasnya."),
+    "susun_jadwal": ActionSpec("Menjadwalkan: membagi waktu pengerjaan semua tugas yang tercatat, atau mengubah jadwal itu. Bukan untuk mencatat satu acara.", target="tidak", permission="kuning"),
+    "lihat_jadwal": ActionSpec("Menunjukkan jadwal pengerjaan yang sudah disusun. Waktu: harinya bila disebut.", target="tidak", time="opsional"),
     "cek_laptop": ActionSpec("Memeriksa kenapa laptop atau game lemot, panas, atau berat, termasuk suhu, RAM, dan sisa disk. Diukur langsung saat itu juga.", target="tidak"),
     "ingatkan": ActionSpec("Memasang pengingat pada waktu tertentu. Target: hal yang diingatkan. Waktu: kapan.", time="wajib"),
     "catat": ActionSpec("Menyimpan catatan atau ide tanpa tenggat. Target: isi catatannya."),
@@ -112,6 +114,8 @@ class Command:
     source: str = "lokal"
     where: str = ""
     using: Item | None = None
+    lasts: int = 0
+    """Lama acara dalam menit, bila disebut."""
 
 
 @dataclass(frozen=True)

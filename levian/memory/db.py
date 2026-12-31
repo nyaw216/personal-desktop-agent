@@ -24,6 +24,8 @@ CREATE TABLE IF NOT EXISTS choices(text TEXT PRIMARY KEY, at TEXT NOT NULL, acti
 CREATE TABLE IF NOT EXISTS chats(id INTEGER PRIMARY KEY, at TEXT NOT NULL, title TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY, chat INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE, at TEXT NOT NULL, role TEXT NOT NULL, text TEXT NOT NULL, data TEXT NOT NULL DEFAULT '{}');
 CREATE INDEX IF NOT EXISTS messages_chat ON messages(chat, id);
+CREATE TABLE IF NOT EXISTS blocks(id INTEGER PRIMARY KEY, start TEXT NOT NULL, end TEXT NOT NULL, task INTEGER NOT NULL, odd INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS conditions(id INTEGER PRIMARY KEY, at TEXT NOT NULL, rules TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS moves(id INTEGER PRIMARY KEY, batch TEXT NOT NULL, source TEXT NOT NULL, target TEXT NOT NULL);
 """
 
@@ -45,6 +47,10 @@ class Memory:
         self._db.execute("PRAGMA foreign_keys=ON")
         self._db.execute("PRAGMA secure_delete=ON")  # obrolan yang dihapus user tidak boleh tersisa di berkas
         self._db.executescript(_SCHEMA)
+        have = {r["name"] for r in self._db.execute("PRAGMA table_info(tasks)")}
+        for column in ("minutes", "lasts"):  # kolom yang belum ada di data dari versi lama
+            if column not in have:
+                self._db.execute(f"ALTER TABLE tasks ADD COLUMN {column} INTEGER NOT NULL DEFAULT 0")
         self.prune()
 
     def _run(self, sql: str, *values: Any) -> list[dict[str, Any]]:
@@ -57,12 +63,15 @@ class Memory:
 
     def prune(self, now: datetime | None = None) -> None:
         limit = ((now or datetime.now()) - timedelta(days=RETENTION_DAYS)).isoformat()
-        for table, column in (("history", "at"), ("corrections", "at"), ("choices", "at"), ("sessions", "at"), ("opens", "at"), ("cards", "at"), ("messages", "at"), ("chats", "at"), ("tasks", "done_at")):
+        for table, column in (("history", "at"), ("corrections", "at"), ("choices", "at"), ("sessions", "at"), ("opens", "at"), ("blocks", "end"), ("conditions", "at"), ("cards", "at"), ("messages", "at"), ("chats", "at"), ("tasks", "done_at")):
             self._run(f"DELETE FROM {table} WHERE {column} IS NOT NULL AND {column}<?", limit)
 
     # Tugas
-    def add_task(self, title: str, course: str, due: datetime) -> int:
-        return self._insert("INSERT INTO tasks(title,course,due,created) VALUES(?,?,?,?)", scrub(title), course, due.isoformat(timespec="minutes"), datetime.now().isoformat())
+    def add_task(self, title: str, course: str, due: datetime, lasts: int = 0) -> int:
+        return self._insert("INSERT INTO tasks(title,course,due,created,lasts) VALUES(?,?,?,?,?)", scrub(title), course, due.isoformat(timespec="minutes"), datetime.now().isoformat(), lasts)
+
+    def set_effort(self, task_id: int, minutes: int) -> None:
+        self._run("UPDATE tasks SET minutes=? WHERE id=?", minutes, task_id)
 
     def tasks(self) -> list[dict[str, Any]]:
         return self._run("SELECT * FROM tasks WHERE done_at IS NULL ORDER BY due")
@@ -75,8 +84,37 @@ class Memory:
 
     def finish_task(self, task_id: int) -> bool:
         with self._lock:
-            self._db.execute("UPDATE cards SET state='selesai' WHERE source LIKE ?", (f"tenggat-{int(task_id)}-%",))
+            self._db.execute("UPDATE cards SET state='selesai' WHERE source LIKE ? OR source LIKE ?", (f"tenggat-{int(task_id)}-%", f"jadwal-{int(task_id)}-%"))
+            self._db.execute("DELETE FROM blocks WHERE task=? AND start>?", (task_id, datetime.now().isoformat()))
             return self._db.execute("UPDATE tasks SET done_at=? WHERE id=? AND done_at IS NULL", (datetime.now().isoformat(), task_id)).rowcount == 1
+
+    # Jadwal pengerjaan
+    def blocks(self) -> list[dict[str, Any]]:
+        return self._run("SELECT * FROM blocks ORDER BY start")
+
+    def save_blocks(self, now: datetime, rows: list[tuple[datetime, datetime, int, bool, str]]) -> None:
+        """Mengganti jadwal ke depan beserta pengingatnya. Sesi yang sudah lewat tetap tercatat."""
+        with self._lock:
+            self._db.execute("DELETE FROM blocks WHERE end>?", (now.isoformat(),))
+            self._db.execute("DELETE FROM cards WHERE source LIKE 'jadwal-%' AND state='menunggu'")
+            for start, end, task, odd, title in rows:
+                self._db.execute("INSERT INTO blocks(start,end,task,odd) VALUES(?,?,?,?)", (start.isoformat(), end.isoformat(), task, int(odd)))
+                self.add_card(start, f"Waktunya {title}", f"Sampai {end:%H.%M}.", urgent=False, source=f"jadwal-{task}-{start:%Y%m%d%H%M}")
+
+    def drop_past_blocks(self, now: datetime, since: datetime) -> int:
+        with self._lock:
+            return self._db.execute("DELETE FROM blocks WHERE end<=? AND end>?", (now.isoformat(), since.isoformat())).rowcount
+
+    def conditions(self) -> list[dict[str, Any]]:
+        return self._run("SELECT at,rules FROM conditions ORDER BY id")
+
+    def add_conditions(self, at: datetime, rules: list[str]) -> None:
+        """Hanya tanggal dan jam hasil hitungan yang disimpan, bukan kalimat user."""
+        for one in rules:
+            self._insert("INSERT INTO conditions(at,rules) VALUES(?,?)", at.isoformat(timespec="seconds"), one)
+
+    def clear_conditions(self) -> None:
+        self._run("DELETE FROM conditions")
 
     # Kartu dan pengingat
     def add_card(self, at: datetime, title: str, body: str = "", urgent: bool = True, source: str | None = None) -> int:

@@ -11,6 +11,7 @@ import uuid
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from levian import planner
 from levian.actions import launch
 from levian.actions.base import ActionError, Context, Outcome, Preview, names, place, register, with_message
 from levian.contracts import Command, Item
@@ -176,7 +177,9 @@ def list_tasks(ctx: Context, cmd: Command) -> Outcome:
     head = head if cmd.when else f"{count}, {len(late)} sudah lewat tenggat." if late else f"{count}, {len(soon)} di antaranya dalam 3 hari ini." if len(soon) < len(rows) and soon else f"{len(soon)} tugas{scope} dalam 3 hari ini." if soon else f"Tidak ada yang mendesak, {len(rows)} tugas{scope} masih jauh."
     quiz = any(re.search(r"\b(kuis|quiz|ujian|uts|uas)\b", t["title"], re.IGNORECASE) for t in soon)
     layout = (("Siapkan layar kuis", Command("jalankan_mode", (Item("mode", "kuis", "kuis"),), source="klik")),) if quiz else ()
-    return Outcome(head, tuple(f"{t['title']}: {when(datetime.fromisoformat(t['due']), now)}" for t in rows[:8]), layout)
+    todo = [t for t in every if datetime.fromisoformat(t["due"]) > now and not planner.is_event(t["title"])]
+    arrange = (("Susun jadwalnya", Command("susun_jadwal", source="klik")),) if len(todo) > 1 and not any(b["end"] > now.isoformat() for b in ctx.memory.blocks()) else ()
+    return Outcome(head, tuple(f"{t['title']}: {when(datetime.fromisoformat(t['due']), now)}" for t in rows[:12]), (*layout, *arrange))
 
 
 def _course_in(ctx: Context, text: str) -> Item | None:
@@ -197,8 +200,10 @@ def add_task(ctx: Context, cmd: Command) -> Outcome:
     if same:
         ctx.memory.move_task(same["id"], cmd.when)
         return Outcome(f"{same['title']} sudah tercatat, jadi tenggatnya kuganti ke {when(cmd.when, ctx.now())}.", proof=same["id"])
-    task = ctx.memory.add_task(cmd.text.strip(), course.id if course else "", cmd.when)
-    return Outcome(f"Dicatat: {cmd.text.strip()}, tenggat {when(cmd.when, ctx.now())}.", proof=task)
+    event = planner.is_event(cmd.text)
+    task = ctx.memory.add_task(cmd.text.strip(), course.id if course else "", cmd.when, cmd.lasts)
+    fit = (("Masukkan ke jadwal", Command("susun_jadwal", source="klik")),) if any(b["end"] > ctx.now().isoformat() for b in ctx.memory.blocks()) else ()
+    return Outcome(f"Dicatat: {cmd.text.strip()}, {'mulai' if event else 'tenggat'} {when(cmd.when, ctx.now())}.", proof=task, options=fit)
 
 
 def check_task(ctx: Context, cmd: Command, outcome: Outcome) -> Outcome | None:
@@ -211,6 +216,7 @@ def finish(ctx: Context, cmd: Command) -> Outcome:
     pick = lambda some: tuple((f"{t['title']}, {when(datetime.fromisoformat(t['due']), ctx.now())}", Command("tandai_selesai", text=str(t["id"]), source="klik", where=cmd.where)) for t in some[:4])  # noqa: E731
     exact = [t for t in rows if cmd.source == "klik" and str(t["id"]) == cmd.text]
     wanted = set(study.words(cmd.text)) or set(cmd.text.lower().split())
+    wanted = {w.removesuffix("nya") for w in wanted} - {"", "itu", "ini", "yg", "tadi", "udah", "sudah"} or wanted
     scored = [(len(wanted & set((t["title"] + " " + t["course"]).lower().split())), t) for t in rows]
     best = max((s for s, _ in scored), default=0)
     found = exact or [t for s, t in scored if s == best and s > 0]

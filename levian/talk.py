@@ -15,7 +15,7 @@ from levian.router.steps import Scene, names
 _QUIET_HOURS = 3
 _FRESH_SECONDS = 600
 """Setelah jam segini tidak ada kabar, pesan berikutnya memulai obrolan baru."""
-_KEEP = ("id", "status", "steps", "details", "how", "source", "ms", "opened")
+_KEEP = ("id", "status", "steps", "details", "plan", "how", "source", "ms", "opened")
 YES = re.compile(r"(?:ya+|iya+|iyo+|y|yes|yoi|yup|yep|oke?|okay|sip+|gas+|gaskeun|boleh|lanjut(?:in|kan)?|setuju|betul|bener|silakan|jalanin|kerjakan|kerjain|do it|sure)(?:[\s,]+(?:ya|dong|deh|aja|lah|ingat|lanjut(?:in|kan)?|gas|boleh|betul|bener|sekarang|semua(?:nya)?|tutup))*[\s.!]*", re.I)
 NO = re.compile(r"(?:g|ga+|gak|ngga+k?|engga+k?|nggak|tidak|jangan|batal(?:in|kan)?|no|nope|cancel)(?:[\s,]+(?:jadi|usah|dulu|deh|dong|ah|aja))*[\s.!]*", re.I)
 _ORDER = {w: n for n, group in enumerate((("pertama", "satu", "atas"), ("kedua", "dua"), ("ketiga", "tiga"))) for w in group}
@@ -106,12 +106,17 @@ class Talk:
             lines.append(f"Sedang diputar di Spotify: {scene.playing}")
         if scene.recent:
             lines.append(f"Tadi Levian membuka: {', '.join(i.label for i in scene.recent)}")
+        titles = {t["id"]: t["title"] for t in self._memory.tasks()}
+        planned = [f"{b['start'][8:10]}/{b['start'][5:7]} {b['start'][11:16].replace(':', '.')} {titles[b['task']]}" for b in self._memory.blocks() if b["end"] > now.isoformat() and b["task"] in titles]
+        if planned:
+            lines.append(f"Jadwal mengerjakan tugas: {'; '.join(planned[:6])}")
         rows = (self._memory.messages(self.chat, 9) if self.chat else [])[:-1]
         if rows:
             lines.append("[Obrolan]")
             for row in rows:
                 notes = [f"{s['label']} {'gagal: ' + s['note'] if s['state'] == 'gagal' else s['state']}" for s in row["data"].get("steps", []) if s["state"] in ("gagal", "selesai")]
-                shown = "; ".join((*row["data"].get("details", [])[:5], *notes))
+                planned = [f"{d['day']} {i['time']} {i['title']}" for d in row["data"].get("plan", []) for i in d["items"]][:6]
+                shown = "; ".join((*planned, *row["data"].get("details", [])[:5], *notes))
                 lines.append(f"{'Levian' if row['role'] == 'levian' else 'User'}: {row['text'][:260]}" + (f" ({shown[:300]})" if shown else ""))
         if self.waiting:
             lines.append(f"(Levian masih menunggu jawaban: {', '.join(o['label'] for o in self.waiting['options']) or names([Item('app', '', s['label']) for s in self.waiting['steps']]) or self.waiting['message'][:120]})")

@@ -13,7 +13,7 @@ from typing import Any
 import keyring
 import psutil
 
-from levian import config
+from levian import config, planner
 from levian.actions import launch, work
 from levian.actions.base import Context, names
 from levian.brain import models, prompt
@@ -51,6 +51,7 @@ class Runtime:
                                chosen=lambda: self.settings["cloud"] if self.settings["cloud"] in _SERVICES else "haiku")
         self.brain.names = lambda: prompt.names(self.ctx.catalog)
         self.ctx.sent = self.gateway.handed_over
+        self.ctx.judge, self.ctx.wish = self.brain.weigh, self.brain.wish
         self.engine = Engine(self.ctx, Router(config.ROOT / "levian/router/model/e5" if (config.ROOT / "levian/router/model/e5").is_dir() else folder / "models"), self.brain, self.gateway)
         self.on_card: Callable[[bool], None] = lambda visible: None
         self.on_change: Callable[[], None] = lambda: None
@@ -165,10 +166,13 @@ class Runtime:
     def _watch_deadlines(self) -> None:
         now = datetime.now()
         for task in self.memory.tasks():
-            left = datetime.fromisoformat(task["due"]) - now
+            left, event = datetime.fromisoformat(task["due"]) - now, planner.is_event(task["title"])
+            if event and left < -timedelta(minutes=task["lasts"] or 60):
+                self.memory.finish_task(task["id"])  # acara yang sudah lewat tidak perlu ditandai selesai oleh user
+                continue
             for hours, urgent in ((2, True), (24, True), (72, False)):
                 if timedelta(0) < left <= timedelta(hours=hours):
-                    self.memory.add_card(now, task["title"], f"Tenggat {work.when(datetime.fromisoformat(task['due']), now)}. {self._neglect(task) or ''}".strip(), urgent, f"tenggat-{task['id']}-{hours}")
+                    self.memory.add_card(now, task["title"], f"{'Mulai' if event else 'Tenggat'} {work.when(datetime.fromisoformat(task['due']), now)}. {self._neglect(task) or ''}".strip(), urgent, f"tenggat-{task['id']}-{hours}")
                     break
 
     def _watch_heat(self) -> None:
@@ -238,12 +242,18 @@ class Runtime:
             if due - now > timedelta(days=3):
                 break
             days = (due.date() - now.date()).days
-            left = "sudah lewat tenggat" if due < now else f"tenggatnya {work.when(due, now)}" if days < 2 else f"tinggal {days} hari"
+            event = planner.is_event(task["title"])
+            left = "sedang berlangsung" if due < now and event else "sudah lewat tenggat" if due < now else f"mulai {work.when(due, now)}" if event else f"tenggatnya {work.when(due, now)}" if days < 2 else f"tinggal {days} hari"
             text = f"{task['title']} {left}. {self._neglect(task) or ''}".strip()
             items.append({"id": f"tugas-{task['id']}", "level": "mendesak" if days < 2 else "info", "text": text,
                           "command": {"label": "Lanjutkan", "text": f"lanjut {task['course']}"} if task["course"] in self.ctx.courses else None})
         for name, _, ahead in self._loose:
             items.append({"id": f"git-{name}", "level": "info", "text": f"{ahead} commit di {name} belum di-push.", "command": {"label": "Buka", "text": f"lanjut {name}"}})
+        titles = {t["id"]: t["title"] for t in self.memory.tasks()}
+        if session := next((b for b in self.memory.blocks() if b["end"] > now.isoformat() and b["start"][:10] == now.date().isoformat() and b["task"] in titles), None):
+            start, end = datetime.fromisoformat(session["start"]), datetime.fromisoformat(session["end"])
+            items.insert(0, {"id": f"jadwal-{session['id']}", "level": "info", "text": f"{'Sekarang' if start <= now else 'Nanti'} {start:%H.%M}–{end:%H.%M} waktunya {titles[session['task']]}.",
+                             "command": {"label": "Jadwal hari ini", "text": "jadwalku hari ini apa aja"}})
         items.sort(key=lambda i: i["level"] != "mendesak")
         if not items and not self.settings["first_run"] and (groups := self.engine.groups()):
             group, together = groups[0]
@@ -269,7 +279,8 @@ class Runtime:
         here = [n for n in _KNOWN_APPS if any(a.name.lower() == n.lower() for a in self.ctx.apps.values())][:2]
         first = [f"buka {here[0].lower()}"] if here else []
         teach = [f"kalau aku mau kerja, buka {' sama '.join(n.lower() for n in here)}"] if len(here) > 1 else []
-        return [*first, *teach, "kok laptopku ngelag?", "kamu bisa apa aja?"][:4]
+        plan = ["jadwalin semua tugasku"] if len(self.memory.tasks()) > 1 else []
+        return [*first, *plan, *teach, "kok laptopku ngelag?", "kamu bisa apa aja?"][:4]
 
     def _short(self, course: str) -> str:
         """Sebutan pendek mata kuliah, supaya tombolnya tidak terpotong."""

@@ -138,6 +138,7 @@ export function settings(akar) {
   const nama = h('input', { type: 'text', id: 'nama', name: 'nama', maxlength: '40', autocomplete: 'off', onchange: () => simpan(null, { name: nama.value.trim() }) });
   const lms = h('input', { type: 'url', id: 'lms', name: 'lms', maxlength: '300', autocomplete: 'off', spellcheck: 'false', placeholder: 'https://…', onchange: () => simpan(null, { lms_url: lms.value.trim() }) });
   const otomatis = h('input', { type: 'checkbox', role: 'switch', onchange: () => simpan(otomatis, { autostart: otomatis.checked }) });
+  const belajar = h('input', { type: 'checkbox', role: 'switch', onchange: () => simpan(belajar, { learn: belajar.checked }) });
   const desktop = h('input', { type: 'checkbox', role: 'switch', onchange: () => simpan(desktop, { panel: desktop.checked }) });
   const sakelar = (el, judul, ket) => h('label', { class: 'pilihan' }, el, h('span', {}, h('strong', { text: judul }), h('small', { text: ket })));
   const pintasan = h('div', {});
@@ -167,7 +168,7 @@ export function settings(akar) {
     try {
       const { routines } = await api('GET', '/api/routines');
       rutinitas.replaceChildren(
-        h('p', { class: 'redup', text: 'Ajari lewat bar: "kalau aku mau nonton anime, buka Discord sama Spotify". Hanya untuk membuka sesuatu, dan selalu ditanya dulu sebelum diingat.' }),
+        h('p', { class: 'redup', text: 'Ajari sambil ngobrol: "kalau aku mau kerja, buka Word sama Spotify". Selalu ditanya dulu sebelum diingat. Untuk melihat semuanya, tanya "apa yang kamu tahu tentang aku?".' }),
         routines.length ? h('ul', { class: 'kiriman' }, routines.map((r) => h('li', {},
           h('div', { class: 'kiriman-kepala' }, h('strong', { text: r.label }), h('span', { class: 'redup', text: r.opens })),
           tombolHapus('Lupakan', `Lupakan "${r.label}"?`, 'Ya, lupakan', async (b) => { await jalankan(b, () => api('DELETE', `/api/routines/${r.id}`), 'Dilupakan.'); await muatRutinitas(); })))) : '');
@@ -198,8 +199,9 @@ export function settings(akar) {
       h('div', { class: 'baris' }, nama),
       h('label', { for: 'lms', text: 'Alamat LMS' }),
       h('div', { class: 'baris' }, lms),
-      h('p', { class: 'redup', text: 'Dibuka di browser saat mode nugas, ngoding, dan kuis. Levian tidak membaca isinya.' }),
+      h('p', { class: 'redup', text: 'Kosongkan bila tidak punya. Dibuka di browser saat kamu memintanya. Levian tidak membaca isinya.' }),
       sakelar(otomatis, 'Nyala otomatis', 'Levian ikut jalan saat kamu masuk Windows.'),
+      sakelar(belajar, 'Belajar dari kebiasaan', 'Mencatat app apa yang kamu buka dan jamnya, hanya di laptop ini, untuk menawarkan yang sering kamu buka bareng. Dimatikan berarti catatannya dihapus.'),
       sakelar(desktop, 'Panel di desktop', 'Panel kecil menempel di atas wallpaper.'),
       pintasan, simpanan,
       h('div', { class: 'aksi' }, tombolHapus('Matikan Levian', 'Pengingat tidak akan muncul sampai Levian dibuka lagi.', 'Ya, matikan', () => panggil('quit')))),
@@ -246,6 +248,7 @@ export function settings(akar) {
     isiNilai(nama, data.name);
     isiNilai(lms, data.lms_url);
     otomatis.checked = data.autostart;
+    belajar.checked = data.learn;
     desktop.checked = data.panel;
     pintasan.replaceChildren(
       h('p', {}, 'Pintasan bar cepat: ', h('kbd', { text: data.hotkey })),

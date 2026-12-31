@@ -1601,3 +1601,53 @@
 {"text": "search lagu mahalini", "action": "putar_lagu", "target": "", "time": ""}
 {"text": "puterin musik buat ngoding", "action": "putar_lagu", "target": "", "time": ""}
 {"text": "play playlist mood", "action": "putar_lagu", "target": "", "time": ""}
+{"text": "jadwalin semua tugasku dong", "action": "susun_jadwal", "target": "", "time": ""}
+{"text": "tolong jadwalkan tugas tugas itu", "action": "susun_jadwal", "target": "", "time": ""}
+{"text": "susunin jadwal ngerjain tugas minggu ini", "action": "susun_jadwal", "target": "", "time": ""}
+{"text": "bikinin jadwal belajar buat uas", "action": "susun_jadwal", "target": "", "time": ""}
+{"text": "atur jadwalku ya, malam ini aku libur", "action": "susun_jadwal", "target": "", "time": ""}
+{"text": "bagi waktu buat semua deadline aku dong", "action": "susun_jadwal", "target": "", "time": ""}
+{"text": "jadwalin ulang, kemarin ga sempet", "action": "susun_jadwal", "target": "", "time": ""}
+{"text": "reschedule semua tugas ke weekend", "action": "susun_jadwal", "target": "", "time": ""}
+{"text": "bantu atur waktu biar semua tugas kelar", "action": "susun_jadwal", "target": "", "time": ""}
+{"text": "buatin timeline ngerjain tubes sama laporan", "action": "susun_jadwal", "target": "", "time": ""}
+{"text": "rapiin jadwalku, sabtu aku ga bisa", "action": "susun_jadwal", "target": "", "time": ""}
+{"text": "tolong bikin rencana belajar sampai ujian", "action": "susun_jadwal", "target": "", "time": ""}
+{"text": "kapan aja aku harus ngerjain tugas tugas ini, jadwalin", "action": "susun_jadwal", "target": "", "time": ""}
+{"text": "susun jadwal tapi jangan lebih dari dua jam sehari", "action": "susun_jadwal", "target": "", "time": ""}
+{"text": "jadwalkan semua agenda dan tugasku", "action": "susun_jadwal", "target": "", "time": ""}
+{"text": "aku bingung bagi waktunya, atur dong", "action": "susun_jadwal", "target": "", "time": ""}
+{"text": "geser jadwal malam ini ke besok", "action": "susun_jadwal", "target": "", "time": ""}
+{"text": "ubah jadwalku, besok sore ada acara keluarga", "action": "susun_jadwal", "target": "", "time": ""}
+{"text": "planning in tugasku dong seminggu ke depan", "action": "susun_jadwal", "target": "", "time": ""}
+{"text": "plis atur jadwal ngerjain tugas, aku cuma bisa malem", "action": "susun_jadwal", "target": "", "time": ""}
+{"text": "tugas numpuk nih, bagiin waktunya dong", "action": "susun_jadwal", "target": "", "time": ""}
+{"text": "jadwalin prioritas tugas yang paling mepet dulu", "action": "susun_jadwal", "target": "", "time": ""}
+{"text": "bikin jadwal pengerjaan tugas biar ga keteteran", "action": "susun_jadwal", "target": "", "time": ""}
+{"text": "masukin semua tugas ke jadwal", "action": "susun_jadwal", "target": "", "time": ""}
+{"text": "arrange my schedule for all tasks", "action": "susun_jadwal", "target": "", "time": ""}
+{"text": "make a study plan for this week", "action": "susun_jadwal", "target": "", "time": ""}
+{"text": "gawein jadwal garap tugas yo", "action": "susun_jadwal", "target": "", "time": ""}
+{"text": "aturin jadwal, minggu full istirahat", "action": "susun_jadwal", "target": "", "time": ""}
+{"text": "tugas segini banyak enaknya dikerjain kapan aja", "action": "susun_jadwal", "target": "", "time": ""}
+{"text": "bagi rata tugasnya sampai jumat dong", "action": "susun_jadwal", "target": "", "time": ""}
+{"text": "jadwalku hari ini apa", "action": "lihat_jadwal", "target": "", "time": ""}
+{"text": "hari ini aku harus ngerjain apa", "action": "lihat_jadwal", "target": "", "time": ""}
+{"text": "liat jadwal ngerjain tugas dong", "action": "lihat_jadwal", "target": "", "time": ""}
+{"text": "besok jadwalku ngapain aja", "action": "lihat_jadwal", "target": "", "time": ""}
+{"text": "malam ini garap tugas yang mana", "action": "lihat_jadwal", "target": "", "time": ""}
+{"text": "jadwal minggu ini gimana", "action": "lihat_jadwal", "target": "", "time": ""}
+{"text": "tampilin jadwal yang udah disusun", "action": "lihat_jadwal", "target": "", "time": ""}
+{"text": "sesi berikutnya jam berapa", "action": "lihat_jadwal", "target": "", "time": ""}
+{"text": "abis ini ngerjain apa ya", "action": "lihat_jadwal", "target": "", "time": ""}
+{"text": "what's my schedule today", "action": "lihat_jadwal", "target": "", "time": ""}
+{"text": "jadwal belajarku mana", "action": "lihat_jadwal", "target": "", "time": ""}
+{"text": "hari sabtu aku dijadwalin ngapain", "action": "lihat_jadwal", "target": "", "time": ""}
+{"text": "cek jadwalku dong", "action": "lihat_jadwal", "target": "", "time": ""}
+{"text": "sekarang waktunya ngerjain apa", "action": "lihat_jadwal", "target": "", "time": ""}
+{"text": "jadwalku besok kosong ga", "action": "lihat_jadwal", "target": "", "time": ""}
+{"text": "kapan jadwal ngerjain laporan", "action": "lihat_jadwal", "target": "", "time": ""}
+{"text": "dino iki aku kudu garap opo", "action": "lihat_jadwal", "target": "", "time": ""}
+{"text": "show my plan for tomorrow", "action": "lihat_jadwal", "target": "", "time": ""}
+{"text": "agenda pengerjaan hari ini apa aja", "action": "lihat_jadwal", "target": "", "time": ""}
+{"text": "jadwal yang tadi disusun mana", "action": "lihat_jadwal", "target": "", "time": ""}

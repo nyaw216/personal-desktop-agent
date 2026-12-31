@@ -1,0 +1,118 @@
+"""Bagian mesin yang mengenali obrolan soal jadwal: minta dijadwalkan, mengubah usulnya, atau bertanya hari ini mengerjakan apa."""
+
+from __future__ import annotations
+
+import re
+import time
+from collections.abc import Callable
+from datetime import datetime, timedelta
+from typing import Any
+
+from levian import planner
+from levian.actions import agenda
+from levian.actions.base import Context
+from levian.contracts import Command
+from levian.router import timeparse
+from levian.talk import Talk
+
+_PLAN_WORD = r"(?:jadwal|agenda|timeline|time ?table|rencana|planning|plan)"
+_ARRANGE = re.compile(rf"\b(?:di)?jadwal(?:in|kan)\b|\b(?:susun|atur|bikin|buat|rancang|rapi|tata|ubah|ganti|geser|revisi|perbarui|update)(?:in|kan)?\b(?:\s+\w+){{0,3}}?\s+{_PLAN_WORD}(?:ku|nya)?\b|\breschedule\b|\b(?:atur|susun|bagi)(?:in|kan)?\s+ulang\b|\b(?:enak|baik|mending|bagus|harus|sebaik)(?:nya)?\b.{{0,30}}\b(?:di|ke|ku)?(?:kerja|garap)\w*\b.{{0,12}}\bkapan\b|\bkapan\b.{{0,20}}\b(?:enak|baik|sebaik|harus)(?:nya)?\b.{{0,20}}\b(?:di|ke|ku)?(?:nger|ker|gar)\w+|\b(?:bagi|atur)(?:in|kan)?\s+waktu(?:ku|nya)?\b|\bjadwal\w*\s+ulang\b", re.I)
+_MINE = r"\b(?:jadwal(?:ku|nya)|jadwal(?=\s*(?:$|[?.!,]|(?:aku|gue|gw|saya|hari|minggu ini|besok|lusa|malam|malem|senin|selasa|rabu|kamis|jum'?at|sabtu|dong|ya|sih|apa|gimana|ke ?depan|sekarang|tugas|belajar|ngerjain|pengerjaan)\b)))"
+_SHOW = re.compile(rf"\b(?:lihat|liat|tampil(?:in|kan)|cek|gimana|apa|mana|show|tunjuk(?:in|kan)|buka(?:in)?)\b.*{_MINE}|^\s*{_MINE}|{_MINE}.*\b(?:apa|gimana|mana)\b|"
+                   r"\b(?:hari ini|malam ini|malem ini|besok|sekarang|abis ini|habis ini)\b.*\b(?:ngerjain|kerjain|garap|belajar)\b.*\b(?:apa|mana)\b|\b(?:ngerjain|kerjain|garap)\s+(?:yang )?(?:apa|mana)\b.*\b(?:hari ini|malam ini|malem ini|besok|sekarang|dulu)\b", re.I)
+_PARTS = re.compile(r"[,;.\n]+(?=\s|$)|\b(?:terus|trus|trs|tolong|sekalian|dan tolong)\b", re.I)
+_PAPER = re.compile(r"\b(?:gantt|tabel|excel|word|pdf|file|spreadsheet|folder|di google|di internet|kereta|bola|bus|pesawat|film|bioskop|sholat|salat|imsak(?:iyah)?)\b", re.I)
+"""Jadwal yang bukan pembagian waktu user: dokumen, jadwal bola, jadwal kereta."""
+_ACCEPT = re.compile(r"(?:(?:oke?|ya+|sip+|nah|gas|udah)[\s,]+)*(?:pak[ae]i?|simp[ae]n|save|terapkan|cocok|mantap|pas|bagus|deal|fix)(?:in|kan)?(?:[\s,]+(?:itu|ini|yang|jadwal(?:nya)?|aja|dong|deh|ya|banget|udah|tuh|semua(?:nya)?))*[\s.!]*", re.I)
+_ADDS = re.compile(r"\b(?:di)?(?:tambah|catat|catet|masuk|tulis|ingat|inget|input)(?:in|kan)?\b|\b(?:buka|tutup)(?:in|kan)?\b", re.I)
+_DUE = re.compile(r"\b(?:deadline|dl|tenggat|due|(?:di|ke)?kumpul\w*|ngumpul\w*)\b", re.I)
+_EXAM = re.compile(r"\b(?:ujian|uts|uas|kuis|quiz|rapat|meeting|sidang)\b", re.I)
+_ALL = re.compile(r"\b(?:semua(?:nya)?|tugas(?:ku|nya)?|agenda(?:ku|nya)?|belajar(?:ku)?|kerjaan(?:ku)?|deadline|itu|tadi|ulang)\b", re.I)
+_FRESH = re.compile(r"\b(?:dari (?:nol|awal)|ulang semua(?:nya)?|reset)\b", re.I)
+_NOT_DONE = re.compile(r"\b(?:belum|belom|blm|gak?|nggak|tidak)\s+(?:sempat |sempet |jadi |ke|ku|aku |di)*(?:kerja(?:in|kan)?|sentuh|mulai|garap|belajar)\w*\b|\b(?:skip|kelewat|terlewat|bolong)\b", re.I)
+_OTHER = re.compile(r"\b(?:buka|tutup|cari|main|cek|putar|puter|matiin|kunci)(?:in|kan)?\b|\?\s*$", re.I)
+
+
+class Scheduling:
+    ctx: Context
+    talk: Talk
+    _lock: Any
+    _pending: dict[str, Any]
+    _turn: Any
+    _start: Callable[[Command, str], dict[str, Any]]
+    _take: Callable[..., dict[str, Any]]
+
+    def _draft(self) -> Command | None:
+        """Usul jadwal yang masih menunggu persetujuan."""
+        asked = self.talk.asking()
+        if not asked or not asked["confirm"]:
+            return None
+        with self._lock:
+            entry = self._pending.get(asked["confirm"]["token"])
+        found = next((c for c in entry.job.commands if c.action == "susun_jadwal"), None) if entry and entry.expires > time.monotonic() else None
+        return found
+
+    def _arrange(self, text: str) -> dict[str, Any] | None:
+        """Menyusun, mengubah, atau menunjukkan jadwal. None bila pesannya bukan soal itu."""
+        now, memory = self.ctx.now(), self.ctx.memory
+        draft = self._draft()
+        if draft and _ACCEPT.fullmatch(text):
+            return self._take(self.talk.waiting["confirm"]["token"])  # type: ignore[index]
+        if _PAPER.search(text):
+            return None
+        if draft and not _OTHER.search(text) and self._wish(text):
+            return self._start(Command("susun_jadwal", text=agenda.said_after(draft, text)), text)
+        if one := self._asked_when(text):
+            return self._start(one, text)
+        if self._asks_schedule(text) and not _ADDS.search(text) and not self._one_event(text) and not self._new_work(text):
+            return self._start(Command("susun_jadwal", text=agenda.said_after(Command("susun_jadwal"), text, fresh=bool(_FRESH.search(text)))), text)
+        if _SHOW.search(text):
+            day = timeparse.parse(text, now) if any(kind in ("relatif", "hari", "tgl", "bulan") for _, _, kind, _ in timeparse.find(text)) else now if re.search(r"\b(?:malam|malem|sore|siang|pagi) ini|\bsekarang|\b(?:abis|habis) ini", text, re.I) else None
+            return self._start(Command("lihat_jadwal", when=day), text)
+        ahead = [b for b in memory.blocks() if b["end"] > now.isoformat()]
+        if ahead and not _OTHER.search(text) and not _ADDS.search(text) and len(text.split()) <= 14 and planner.mentions_time(text):  # "malam ini aku libur deh" padahal malam ini ada sesi
+            off = self._wish(text).rules.off
+            if any(datetime.fromisoformat(b["start"]) < end and start < datetime.fromisoformat(b["end"]) for b in ahead for start, end in off):
+                return self._start(Command("susun_jadwal", text=agenda.said_after(Command("susun_jadwal"), text)), text)
+        if memory.blocks() and _NOT_DONE.search(text) and not _OTHER.search(text) and len(text.split()) <= 12 and memory.drop_past_blocks(now, now - timedelta(days=3)):
+            return self._start(Command("susun_jadwal", text=agenda.said_after(Command("susun_jadwal"), "")), text)
+        return None
+
+    def _new_work(self, text: str) -> str:
+        """Bagian pesan yang menyebut tugas baru beserta tenggatnya, tanpa permintaan jadwal dan syaratnya. Kosong bila tidak ada."""
+        now, kept, found = self.ctx.now(), [], False
+        for part in filter(None, map(str.strip, _PARTS.split(text))):
+            days, asks = timeparse.days(part, now), bool(_ARRANGE.search(part))
+            if not asks and planner.read(part, now):
+                continue
+            known = agenda._mentioned(self.ctx, part, self.ctx.memory.tasks())
+            new = bool(timeparse.find(part)) and bool(_DUE.search(part) or not asks and (planner.kind(part) or _EXAM.search(part))) and not (known and any(d.isoformat() == known["due"][:10] for d in days))
+            found |= new
+            if new or not asks:
+                kept.append(part)
+        return ", ".join(kept) if found else ""
+
+    def _without_request(self, text: str) -> str:
+        """Tugas baru dan permintaan menjadwalkan di satu pesan: otak cukup membaca tugasnya, jadwalnya diurus di sini."""
+        return f"catat {new}" if self._asks_schedule(text) and (new := self._new_work(text)) else text
+
+    def _asked_when(self, text: str) -> Command | None:
+        """"Tubes sisop kukerjain kapan aja?" setelah jadwalnya ada."""
+        if not re.search(r"\bkapan\b", text, re.I) or not re.search(r"\b\w*(?:kerja|garap|jadwal|sesi)\w*\b", text, re.I):
+            return None
+        rows = [t for t in self.ctx.memory.tasks() if any(b["task"] == t["id"] and b["end"] > self.ctx.now().isoformat() for b in self.ctx.memory.blocks())]
+        row = agenda._mentioned(self.ctx, text, rows)
+        return Command("lihat_jadwal", text=str(row["id"])) if row else None
+
+    def _wish(self, text: str) -> agenda.Wish:
+        self._turn.emit({"type": "pikir"})
+        return agenda.understand(self.ctx, text)
+
+    @staticmethod
+    def _asks_schedule(text: str) -> bool:
+        return bool(_ARRANGE.search(text)) and not _PAPER.search(text)
+
+    @staticmethod
+    def _one_event(text: str) -> bool:
+        """"Jadwalin meeting sama Budi besok jam 3" mencatat satu acara, bukan membagi waktu."""
+        return planner.is_event(re.sub(r"jadwal\w*", "", text, flags=re.I)) and timeparse.has_clock(text) and not _ALL.search(text)

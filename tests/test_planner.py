@@ -109,3 +109,34 @@ def test_heavier_kinds_take_longer_and_corrections_win():
     assert planner.effort("Tubes Basis Data", False) > planner.effort("Laporan praktikum", False) > planner.effort("Resume bab 3", False)
     assert planner.effort("Rapat himpunan", True) == 0 and planner.effort("Kuis jarkom", True) > 0
     assert planner.effort("Laporan praktikum", False, {"laporan": 45}) == 45
+
+
+def test_only_the_task_in_trouble_uses_odd_hours():
+    now = datetime(2026, 12, 31, 18, 0)
+    late, roomy = Task(1, "Laporan", datetime(2027, 1, 1, 10), 240), Task(2, "Tubes", datetime(2027, 1, 4, 23, 59), 300)
+    result = schedule([late, roomy], read("malam ini libur", now), now)
+    assert {b.task for b in result.blocks if b.odd} == {1} and set(result.short) == {1}
+    assert sum(b.minutes for b in result.blocks if b.task == 2) == 300
+
+
+def part(day, start="", end="", until="", can=False):
+    return {"hari": day, "hingga_hari": until, "dari_jam": start, "sampai_jam": end, "bisa": can}
+
+
+@pytest.mark.parametrize("parts, day, expected", [
+    ([part("hari ini", until="jumat")], at(1, 0), []),
+    ([part("hari ini", until="jumat")], at(2, 0), [(9, 12), (14, 17), (19, 21)]),
+    ([part("jumat"), part("jumat", "18.00", "24.00", can=True)], at(1, 0), [(18, 22.5)]),
+    ([part("tiap hari", "20.00", "22.00", can=True)], at(5, 0), [(20, 22)]),
+    ([part("tiap rabu", "18.00", "24.00")], at(6, 0), []),
+    ([part("sabtu", "06.00", "11.00", can=True)], at(2, 0), [(6, 11)]),
+    ([part("akhir pekan")], at(3, 0), []),
+    ([part("tanggal 4")], at(4, 0), []),
+])
+def test_conditions_sorted_out_by_the_brain_become_exact_hours(parts, day, expected):
+    assert hours(planner.build(parts, 0, NOW), day) == expected
+
+
+def test_stored_conditions_come_back_the_same():
+    rules = planner.build([part("besok", "10.00", "12.00"), part("tiap rabu"), part("sabtu", "08.00", "10.00", can=True)], 2, NOW)
+    assert planner.load(planner.dump(rules)) == rules

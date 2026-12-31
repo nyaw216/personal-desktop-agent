@@ -1,28 +1,28 @@
 {
  "tfidf": {
   "topeng": true,
-  "C": 10,
-  "akurasi_cv": 0.74375,
-  "ambang": 0.68,
-  "salah_cv": 0.009722222222222222,
-  "yakin_benar_cv": 0.33958333333333335
+  "C": 100,
+  "akurasi_cv": 0.7315436241610739,
+  "ambang": 0.87,
+  "salah_cv": 0.0087248322147651,
+  "yakin_benar_cv": 0.37651006711409396
  },
  "e5": {
   "berkas": "model_qint8_avx512_vnni.onnx",
-  "C": 30,
-  "akurasi_cv": 0.7659722222222223,
-  "ambang": 0.67,
-  "salah_cv": 0.009027777777777777,
-  "yakin_benar_cv": 0.4340277777777778
+  "C": 100,
+  "akurasi_cv": 0.7624161073825504,
+  "ambang": 0.8,
+  "salah_cv": 0.0087248322147651,
+  "yakin_benar_cv": 0.4214765100671141
  },
  "gabungan": {
   "skala": 2,
   "C": 3,
   "skala_ciri": 0.5,
-  "akurasi_cv": 0.8013888888888889,
-  "ambang": 0.66,
-  "salah_cv": 0.009722222222222222,
-  "yakin_benar_cv": 0.46041666666666664
+  "akurasi_cv": 0.8033557046979866,
+  "ambang": 0.68,
+  "salah_cv": 0.0087248322147651,
+  "yakin_benar_cv": 0.40939597315436244
  },
  "pilihan": "gabungan"
 }

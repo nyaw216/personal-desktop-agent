@@ -11,6 +11,7 @@ import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -58,6 +59,8 @@ class LocalBrain:
         self.error = ""
         self.names: Callable[[], str] = lambda: ""
         """Daftar benda di laptop, ditambahkan ke perintah sistem. Tidak keluar dari loopback."""
+        self._weighed: dict[str, tuple[float, str]] = {}
+        self._wished: dict[tuple[str, tuple[str, ...], date], dict[str, Any]] = {}
 
     @property
     def path(self) -> Path:
@@ -109,17 +112,21 @@ class LocalBrain:
         raise LocalUnavailable("Model lokal gagal dimuat.")
 
     def _ask(self, text: str, timeout: float, heard: Callable[[str], None] = lambda raw: None) -> Plan:
+        return prompt.read(self._write(text, prompt.LOCAL_SCHEMA, timeout, heard), "otak")
+
+    def _write(self, text: str, schema: dict[str, Any], timeout: float, heard: Callable[[str], None] = lambda raw: None) -> Any:
+        """Perintah sistemnya selalu sama, supaya cache yang sudah hangat tetap terpakai untuk pertanyaan jenis apa pun."""
         raw, deadline = "", time.monotonic() + _LONGEST
         for piece in egress.loopback_stream(self._port, "/v1/chat/completions", {
             "messages": [{"role": "system", "content": prompt.system() + self.names()}, {"role": "user", "content": text}],
             "temperature": 0, "max_tokens": 600, "cache_prompt": True, "chat_template_kwargs": {"enable_thinking": False},
-            "response_format": {"type": "json_schema", "json_schema": {"name": "rencana", "strict": True, "schema": prompt.LOCAL_SCHEMA}},
+            "response_format": {"type": "json_schema", "json_schema": {"name": "rencana", "strict": True, "schema": schema}},
         }, timeout, self._key):
             raw += piece
             heard(raw)
             if time.monotonic() > deadline or self._stopping.is_set():
                 raise ValueError("terlalu lama")
-        return prompt.read(json.loads(re.sub(r"<think>.*?</think>", "", raw, flags=re.DOTALL)), "otak")
+        return json.loads(re.sub(r"<think>.*?</think>", "", raw, flags=re.DOTALL))
 
     def plan(self, text: str, scene: str = "", heard: Callable[[str], None] = lambda raw: None, timeout: float = 20) -> Plan:
         """Susun rencana untuk satu pesan. `heard` menerima JSON yang sudah tertulis sejauh ini."""
@@ -132,6 +139,36 @@ class LocalBrain:
                 raise LocalUnavailable("Otak lokal tidak menjawab dengan benar.") from None
             finally:
                 self._used = time.monotonic()
+
+    def weigh(self, titles: list[str]) -> dict[str, tuple[float, str]]:
+        """Perkiraan (jam, alasan) tiap tugas. Kosong bila otaknya tidak siap: jadwal tetap bisa disusun tanpa ini."""
+        new = [t for t in dict.fromkeys(titles) if t not in self._weighed][:12]
+        if new:
+            with self._lock:
+                try:
+                    self._start()
+                    rows = self._write(prompt.weighing(new), prompt.WEIGHT_SCHEMA, 20)["tugas"]
+                    self._weighed |= {new[r["nomor"] - 1]: (float(r["jam"]), str(r["alasan"])[:80].strip(" .")) for r in rows if 0 < r["nomor"] <= len(new) and r["jam"] > 0}
+                except (LocalUnavailable, OSError, ValueError, KeyError, IndexError, TypeError) as error:
+                    log.info("berat tugas tidak ditimbang: %s", type(error).__name__)
+                finally:
+                    self._used = time.monotonic()
+        return {t: self._weighed[t] for t in titles if t in self._weighed}
+
+    def wish(self, text: str, titles: list[str], now: datetime, ahead: list[str]) -> dict[str, Any] | None:
+        """Syarat waktu dan koreksi berat tugas yang disebut user. None bila otaknya tidak siap."""
+        key = (text, (*titles, *ahead), now.date())
+        if key not in self._wished:
+            with self._lock:
+                try:
+                    self._start()
+                    self._wished[key] = self._write(prompt.wishing(text, titles, now, ahead), prompt.WISH_SCHEMA, 20)
+                except (LocalUnavailable, OSError, ValueError) as error:
+                    log.info("syarat jadwal tidak dibaca otak: %s", type(error).__name__)
+                    return None
+                finally:
+                    self._used = time.monotonic()
+        return self._wished[key]
 
     def warm(self) -> None:
         with self._lock:

@@ -6,6 +6,7 @@ from dataclasses import replace
 from datetime import datetime, timedelta
 from difflib import SequenceMatcher
 
+from levian import planner
 from levian.contracts import ACTIONS, MODES, Catalog, Command, Entry, Guess, Item, Question
 
 from . import timeparse
@@ -317,8 +318,10 @@ def _isi(guess: Guess, action: str, text: str, catalog: Catalog, now: datetime) 
             last += timedelta(days=1)
         return Command(action, items, when=last, source=kirim)
 
+    if action == "lihat_jadwal":
+        return Command(action, when=timeparse.parse(guess.time, now) or timeparse.parse(text, now) if timeparse.find(f"{guess.time} {text}") else None, source=kirim)
     if spec.target == "tidak":
-        return Command(action, text=text if action == "cek_laptop" else "", source=kirim)  # pertanyaannya menentukan angka mana yang disebut dulu
+        return Command(action, text=text if action in ("cek_laptop", "susun_jadwal") else "", source=kirim)  # pertanyaannya menentukan angka mana yang disebut dulu
 
     if action == "serahkan_ke_claude":
         target = target or text.strip()
@@ -329,7 +332,7 @@ def _isi(guess: Guess, action: str, text: str, catalog: Catalog, now: datetime) 
         when = _waktu(guess.time, text, now, akhir_hari=action == "tambah_tugas")
         if when is None or when <= now:
             return Question("Kapan? Jawab saja, misalnya \"besok jam 8\".", needs="waktu")
-    return Command(action, text=target, when=when, source=kirim)
+    return Command(action, text=target, when=when, source=kirim, lasts=planner.lasting(f"{guess.time}, {text}") if action == "tambah_tugas" else 0)
 
 
 def _waktu(time: str, text: str, now: datetime, akhir_hari: bool) -> datetime | None:

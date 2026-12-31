@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
+from typing import Any
 
 from levian.router import timeparse
 
@@ -16,8 +18,13 @@ WEEKDAY: tuple[tuple[int, int], ...] = ((19 * 60, 22 * 60),)
 WEEKEND: tuple[tuple[int, int], ...] = ((9 * 60, 12 * 60), (14 * 60, 17 * 60), (19 * 60, 21 * 60))
 WIDE: tuple[tuple[int, int], ...] = ((7 * 60, 22 * 60 + 30),)
 """Dipakai hanya bila jam biasa tidak cukup, dan selalu disebutkan ke user."""
-_DAY = 24 * 60
+_DAY, _LATE = 24 * 60, 22 * 60 + 30
+_OPEN = ((8 * 60, 12 * 60), (13 * 60, 17 * 60), (19 * 60, 22 * 60))
+"""Hari yang disebut bisa, tanpa jam."""
+_NAMES = ("senin", "selasa", "rabu", "kamis", "jumat", "sabtu", "minggu")
 Span = tuple[datetime, datetime]
+Windows = dict[date, list[tuple[datetime, datetime, bool]]]
+"""(dari, sampai, di luar jam biasa) per hari."""
 
 EFFORT: tuple[tuple[str, int], ...] = (
     (r"skripsi|tesis|tugas akhir|\bta\b", 600), (r"tubes|tugas besar|pro[yj]e[ck]t? akhir|final project|capstone|uas proyek", 480), (r"ujian|\buts\b|\buas\b", 300),
@@ -154,27 +161,39 @@ def schedule(tasks: Iterable[Task], rules: Rules, now: datetime, first: Iterable
         return Result((), {}, 0)
     last = min(max(t.due for t in work).date(), now.date() + timedelta(days=HORIZON))
     days = [now.date() + timedelta(days=n) for n in range((last - now.date()).days + 1)]
-    caps = (rules.cap,) if rules.cap else (120, 180, 240, 300, 360, 480, 720)
-    front = set(first)
-    best: Result | None = None
-    wide_until = now.date() - timedelta(days=1)
-    for stretched in (False, True):
-        windows = {d: [(*s, False) for s in free(d, rules, busy, now)] for d in days}
-        if stretched:
-            for d in days:
-                if d <= wide_until:
-                    usual = windows[d]
-                    windows[d] = [(a, b, not any(x <= a and b <= y for x, y, _ in usual)) for a, b in _pieces(free(d, rules, busy, now, True), usual)]
-        for margin in (12 * 60, 3 * 60, 15):
-            for cap in caps:
-                found = _place(work, windows, cap, margin, front, now)
-                if not found.short:
-                    return found
-                if best is None or sum(found.short.values()) < sum(best.short.values()):
-                    best = found
-        assert best is not None
-        wide_until = max(t.due.date() for t in work if t.id in best.short)
+    usual: Windows = {d: [(*s, False) for s in free(d, rules, busy, now)] for d in days}
+    front, tight, urgent = set(first), set(), Result((), {}, 0)
+    while True:
+        rest = _lightest([t for t in work if t.id not in tight], _around(usual, urgent.blocks), rules.cap, front, now, urgent.blocks)
+        if not rest.short:
+            return Result(tuple(sorted((*urgent.blocks, *rest.blocks), key=lambda b: b.start)), urgent.short, max(urgent.cap, rest.cap))
+        tight |= set(rest.short)  # hanya yang tidak kekejar yang boleh memakai jam di luar kebiasaan
+        wide: Windows = {d: [(a, b, not any(x <= a and b <= y for x, y, _ in usual[d])) for a, b in _pieces(free(d, rules, busy, now, True), usual[d])] for d in days}
+        urgent = _lightest([t for t in work if t.id in tight], wide, rules.cap, front, now)
+
+
+def _lightest(work: list[Task], windows: Windows, cap: int, front: set[int], now: datetime, given: tuple[Block, ...] = ()) -> Result:
+    """Pembagian yang paling sedikit kurangnya; di antara yang sama, yang beban hariannya paling ringan."""
+    best = Result((), {t.id: t.minutes for t in work}, 0)
+    for margin in (12 * 60, 3 * 60, 15):
+        for limit in (cap,) if cap else (120, 180, 240, 300, 360, 480, 720):
+            found = _place(work, windows, limit, margin, front, now, given)
+            if not found.short:
+                return found
+            if sum(found.short.values()) < sum(best.short.values()):
+                best = found
     return best
+
+
+def _around(windows: Windows, blocks: tuple[Block, ...]) -> Windows:
+    """Waktu yang tersisa di sela sesi yang sudah pasti, dengan jeda."""
+    pause, left = timedelta(minutes=BREAK), {}
+    for day, spans in windows.items():
+        kept = [(a, b) for a, b, _ in spans]
+        for block in blocks:
+            kept = _cut(kept, (block.start - pause, block.end + pause))
+        left[day] = [(a, b, False) for a, b in kept]
+    return left
 
 
 def _pieces(wide: list[Span], usual: list[tuple[datetime, datetime, bool]]) -> list[Span]:
@@ -187,13 +206,13 @@ def _pieces(wide: list[Span], usual: list[tuple[datetime, datetime, bool]]) -> l
     return result
 
 
-def _place(work: list[Task], windows: dict[date, list[tuple[datetime, datetime, bool]]], cap: int, margin: int, front: set[int], now: datetime) -> Result:
+def _place(work: list[Task], windows: Windows, cap: int, margin: int, front: set[int], now: datetime, given: tuple[Block, ...] = ()) -> Result:
     left = {t.id: t.minutes for t in work}
     until = {t.id: t.due - timedelta(minutes=min(margin, 15) if t.due - now < timedelta(hours=24) else margin) for t in work}
     order = sorted(work, key=lambda t: (t.id not in front, t.due.date(), -t.minutes, t.due))
     blocks: list[Block] = []
-    for spans in windows.values():
-        load, today = 0, len(blocks)
+    for day, spans in windows.items():
+        load, today = sum(b.minutes for b in given if b.start.date() == day), len(blocks)
         for start, end, odd in sorted(spans, key=lambda s: (s[2], s[0])):  # jam biasa dipakai lebih dulu
             for b in blocks[today:]:  # jeda dengan sesi yang sudah ada di sebelahnya
                 start = max(start, b.end + timedelta(minutes=BREAK)) if b.end <= start else start
@@ -334,8 +353,88 @@ def read(text: str, now: datetime) -> Rules:
             elif clocks:
                 rules.only.append((span[0], min(span[1], start + timedelta(hours=23))))
             else:
-                rules.only += [(start + timedelta(minutes=a), start + timedelta(minutes=b)) for a, b in ((8 * 60, 12 * 60), (13 * 60, 17 * 60), (19 * 60, 22 * 60))]
+                rules.only += [(start + timedelta(minutes=a), start + timedelta(minutes=b)) for a, b in _OPEN]
     return rules
 
 
-__all__ = ["Block", "Result", "Rules", "Task", "effort", "free", "is_event", "kind", "read", "schedule"]
+DAYS = ("hari ini", "besok", "lusa", *_NAMES, *(f"tiap {n}" for n in _NAMES), "akhir pekan", "hari kerja", "tiap hari", *(f"tanggal {n}" for n in range(1, 32)))
+
+
+def _minute(clock: str) -> int | None:
+    m = re.fullmatch(r"(\d{1,2})[.:](\d\d)", clock.strip())
+    return min(_DAY, int(m[1]) * 60 + int(m[2])) if m else None
+
+
+def _date_of(name: str, now: datetime) -> date:
+    today = now.date()
+    if name.startswith("tanggal "):
+        number = int(name.split()[1])
+        return next(d for n in range(62) if (d := today + timedelta(days=n)).day == number)
+    near = {"hari ini": 0, "besok": 1, "lusa": 2}
+    return today + timedelta(days=near[name] if name in near else (_NAMES.index(name) - today.weekday()) % 7)
+
+
+def build(parts: Iterable[dict[str, Any]], cap_hours: float, now: datetime) -> Rules:
+    """Syarat yang sudah dipilah otak lokal menjadi tanggal dan jam pasti. Isian yang tidak masuk akal dilewati."""
+    rules = Rules(cap=max(LEAST, int(cap_hours * 60)) if 0 < cap_hours < 16 else 0)
+    parts = list(parts)
+    narrowed = {p["hari"] for p in parts if p["bisa"] and (p.get("dari_jam") or p.get("sampai_jam"))}
+    for part in parts:
+        name, can = part["hari"], bool(part["bisa"])
+        if not can and not (part.get("dari_jam") or part.get("sampai_jam")) and name in narrowed:
+            continue  # "jumat ada acara, bisanya malam saja": jamnya yang berlaku
+        start, end = _minute(part.get("dari_jam") or ""), _minute(part.get("sampai_jam") or "")
+        timed = start is not None or end is not None
+        a, b = start or 0, end or _DAY
+        if a >= b:
+            b = _DAY  # "malam sampai jam 1": yang lewat tengah malam tidak dihitung
+        if can and timed and b == _DAY and a < _LATE - 60:
+            b = _LATE  # "malam" tidak berarti sampai tengah malam
+        if name in ("tiap hari", "akhir pekan", "hari kerja") or name.startswith("tiap "):
+            days = range(7) if name == "tiap hari" else (5, 6) if name == "akhir pekan" else range(5) if name == "hari kerja" else (_NAMES.index(name.removeprefix("tiap ")),)
+            if not can:
+                if len(days) < 7 or timed:
+                    rules.weekly += [(d, a, b) for d in days]
+            elif timed and name == "tiap hari":
+                rules.hours = (*rules.hours, (a or 7 * 60, b))
+            elif timed:
+                rules.weekly += [(d, x, y) for d in days for x, y in ((0, a), (b, _DAY)) if x < y]
+            continue
+        first = _date_of(name, now)
+        until = part.get("hingga_hari") or name
+        last = _date_of(until, now) if until in DAYS and not until.startswith(("tiap", "akhir", "hari kerja")) else first
+        if last < first:
+            last += timedelta(days=7)
+        for n in range(min((last - first).days, HORIZON) + 1):
+            day = datetime.combine(first + timedelta(days=n), datetime.min.time())
+            if not can:
+                rules.off.append((day + timedelta(minutes=a), day + timedelta(minutes=b)))
+            elif timed:
+                rules.only.append((day + timedelta(minutes=a or 7 * 60), day + timedelta(minutes=b)))
+            else:
+                rules.only += [(day + timedelta(minutes=x), day + timedelta(minutes=y)) for x, y in _OPEN]
+    return rules
+
+
+def dump(rules: Rules) -> str:
+    spans = lambda s: [[a.isoformat(), b.isoformat()] for a, b in s]  # noqa: E731
+    return json.dumps({"off": spans(rules.off), "only": spans(rules.only), "weekly": rules.weekly, "hours": rules.hours, "cap": rules.cap})
+
+
+def load(text: str) -> Rules:
+    raw = json.loads(text)
+    spans = lambda s: [(datetime.fromisoformat(a), datetime.fromisoformat(b)) for a, b in s]  # noqa: E731
+    return Rules(spans(raw["off"]), spans(raw["only"]), [tuple(w) for w in raw["weekly"]], tuple(tuple(h) for h in raw["hours"]), raw["cap"])
+
+
+def mentions_time(text: str) -> bool:
+    return bool(timeparse.find(text) or re.search(rf"\b(?:{_PART})\b", text, re.I) or _WEEKEND.search(text))
+
+
+def lasting(text: str) -> int:
+    """Lama acara dalam menit bila disebut: "rapat jam 3 sampai 5"."""
+    clocks = _clocks(text) if _RANGE.search(text) else None
+    return clocks[1] - clocks[0] if clocks and clocks[1] < _DAY else 0
+
+
+__all__ = ["Block", "Result", "Rules", "Task", "build", "dump", "effort", "free", "is_event", "kind", "lasting", "load", "mentions_time", "read", "schedule"]

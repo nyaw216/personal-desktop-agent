@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from functools import lru_cache
 from typing import Any
 
 from levian.contracts import ACTIONS, Catalog, Guess, Plan
+from levian.planner import DAYS
 
 MAX_STEPS = 6
+DAY_NAMES = ("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu")
 _FIELDS = {"kecuali": "exclude", "di": "where", "dengan": "using", "waktu": "time"}
 SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -145,6 +148,81 @@ def names(catalog: Catalog) -> str:
             + "\nBila yang dimaksud user ada di daftar, walaupun disebut dengan julukan, singkatan, atau salah ketik, tulis nama resminya di target, dipisah koma bila lebih dari satu. "
               "Nama yang tidak ada di daftar disalin apa adanya, jangan diganti dengan yang mirip. "
               "Isi tugas, pengingat, catatan, dan nama file selalu disalin dari pesan user, tidak diganti nama resmi.")
+
+
+WEIGHT_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {"tugas": {"type": "array", "items": {
+        "type": "object", "properties": {"nomor": {"type": "integer"}, "alasan": {"type": "string"}, "jam": {"type": "number"}},
+        "required": ["nomor", "alasan", "jam"], "additionalProperties": False}}},
+    "required": ["tugas"], "additionalProperties": False,
+}
+
+
+_CLOCK = {"type": "string", "pattern": r"^([0-2][0-9][.][0-5][0-9])?$"}
+WISH_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "maksud": {"type": "string"},
+        "syarat": {"type": "array", "maxItems": 8, "items": {
+            "type": "object",
+            "properties": {"hari": {"type": "string", "enum": list(DAYS)}, "hingga_hari": {"type": "string", "enum": ["", *DAYS]}, "dari_jam": _CLOCK, "sampai_jam": _CLOCK, "bisa": {"type": "boolean"}},
+            "required": ["hari", "hingga_hari", "dari_jam", "sampai_jam", "bisa"], "additionalProperties": False}},
+        "maks_jam_sehari": {"type": "number"},
+        "tugas": {"type": "array", "maxItems": 8, "items": {
+            "type": "object", "properties": {"nomor": {"type": "integer"}, "jam": {"type": "number"}, "sisa_persen": {"type": "integer"}, "dahulukan": {"type": "boolean"}},
+            "required": ["nomor", "jam", "sisa_persen", "dahulukan"], "additionalProperties": False}},
+    },
+    "required": ["maksud", "syarat", "maks_jam_sehari", "tugas"], "additionalProperties": False,
+}
+
+
+def _part(day: str, start: str = "", end: str = "", until: str = "", can: bool = False) -> dict[str, Any]:
+    return {"hari": day, "hingga_hari": until, "dari_jam": start, "sampai_jam": end, "bisa": can}
+
+
+def _wish(meaning: str, *conditions: dict[str, Any], cap: float = 0, tasks: tuple[tuple[int, float, int, bool], ...] = ()) -> dict[str, Any]:
+    return {"maksud": meaning, "syarat": list(conditions), "maks_jam_sehari": cap, "tugas": [{"nomor": n, "jam": h, "sisa_persen": left, "dahulukan": first} for n, h, left, first in tasks]}
+
+
+_WISHES: tuple[tuple[str, dict[str, Any]], ...] = (
+    ("jadwalin semua tugasku dong", _wish("Minta dijadwalkan, tanpa syarat.")),
+    ("susunin ya, tp selasa aq full ngajar, trs sehari mentok 3 jam", _wish("Selasa seharian tidak bisa. Paling lama 3 jam sehari.", _part("selasa"), cap=3)),
+    ("besok sore aku ke dokter gigi", _wish("Besok jam 15 sampai 18 tidak bisa.", _part("besok", "15.00", "18.00"))),
+    ("rabu aku cuma sempet siang", _wish("Rabu hanya bisa jam 11 sampai 15.", _part("rabu", "11.00", "15.00", can=True))),
+    ("tiap hari kosongku jam 7-9 malem doang", _wish("Setiap hari hanya bisa jam 19 sampai 21.", _part("tiap hari", "19.00", "21.00", can=True))),
+    ("dari hari ini sampe jumat gw di kampung, gabisa megang laptop", _wish("Hari ini sampai Jumat seharian tidak bisa.", _part("hari ini", until="jumat"))),
+    ("yg malem ini ga jadi deh, mau futsal", _wish("Hari ini jam 18 sampai 24 tidak bisa.", _part("hari ini", "18.00", "24.00"))),
+    ("tiap selasa malem ngaji", _wish("Setiap Selasa jam 18 sampai 24 tidak bisa.", _part("tiap selasa", "18.00", "24.00"))),
+    ("ntar malem mau maraton drakor, besoknya baru gas", _wish("Hari ini jam 18 sampai 24 tidak bisa. Besok bisa.", _part("hari ini", "18.00", "24.00"), _part("besok", can=True))),
+    ("sesuk esuk aku ora iso, ana tamu", _wish("Besok jam 6 sampai 11 tidak bisa.", _part("besok", "06.00", "11.00"))),
+    ("I'm off on Thursday, and tomorrow I can only do it until 5 pm", _wish("Kamis seharian tidak bisa. Besok hanya bisa sampai jam 17.", _part("kamis"), _part("besok", "", "17.00", can=True))),
+    ("yg nomor dua udah separo jalan, yg pertama duluan aja", _wish("Tugas 2 tinggal separuh. Tugas 1 didahulukan.", tasks=((2, 0, 50, False), (1, 0, 100, True)))),
+    ("resumenya paling 1 jam kelar", _wish("Resume butuh 1 jam.", tasks=((1, 1, 100, False),))),
+)
+
+
+def wishing(text: str, titles: list[str], now: datetime, ahead: list[str]) -> str:
+    listed = "\n".join(f"{n}. {t}" for n, t in enumerate(titles, 1)) or "(tidak ada)"
+    examples = "\n".join(f"{t}\n-> {json.dumps(a, ensure_ascii=False)}" for t, a in _WISHES)
+    return ("[Permintaan khusus: bukan rencana]\nPilah syarat waktu dari pesan user tentang jadwal mengerjakan tugasnya. Bahasanya bisa singkatan, salah ketik, Jawa, Sunda, atau Inggris.\n"
+            "- maksud: tulis ulang syaratnya dalam bahasa Indonesia baku, dengan hari dan jam 24.\n"
+            "- syarat: satu isian untuk tiap waktu yang disebut. bisa=false untuk waktu yang tidak boleh dipakai (libur, sibuk, ada acara, capek, pergi, kerja, kelas, tidak jadi, mau melakukan hal lain). bisa=true hanya bila user menyebut kapan ia bisa atau mau mengerjakan. "
+            "\"Cuma bisa malam\" cukup satu isian bisa=true, tanpa isian lain.\n"
+            "- hari: \"tiap ...\" hanya bila berulang; akhir pekan = Sabtu dan Minggu; tanpa hari yang disebut = tiap hari. hingga_hari diisi bila rentangnya beberapa hari (\"dari A sampai B\"), kosong bila satu hari.\n"
+            "- dari_jam, sampai_jam: HH.MM, kosong bila sehari penuh. pagi 06.00-11.00, siang 11.00-15.00, sore 15.00-18.00, malam 18.00-24.00, setelah isya 19.30.\n"
+            "- maks_jam_sehari: batas lama mengerjakan dalam sehari, 0 bila tidak disebut.\n"
+            "- tugas: hanya tugas yang beratnya atau urutannya dibicarakan user, selain itu kosong. jam = lama pengerjaan yang disebut user, 0 bila tidak disebut; sisa_persen = bagian yang belum selesai, 100 bila tidak disebut.\n"
+            "- Tenggat tugas dan jam acara yang sudah ada di daftar bukan syarat. Yang tidak disebut user jangan ditambahkan.\n\n"
+            f"Contoh:\n{examples}\n\n[Daftar tugas]\n{listed}\n[Jadwal yang sudah ada]\n{'; '.join(ahead) or 'belum ada'}\n[Sekarang] hari ini {DAY_NAMES[now.weekday()]}, besok {DAY_NAMES[(now.weekday() + 1) % 7]}, tanggal {now.day}, jam {now:%H.%M}\n[Pesan user]\n{text}")
+
+
+def weighing(titles: list[str]) -> str:
+    listed = "\n".join(f"{n}. {t}" for n, t in enumerate(titles, 1))
+    return ("[Permintaan khusus: bukan rencana]\nTaksir berapa jam kerja yang dibutuhkan satu orang untuk menyelesaikan tiap tugas di bawah dari awal sampai siap dikumpulkan. "
+            "alasan: paling banyak 6 kata, khusus tugas itu, menyebut apa yang membuatnya berat atau ringan. Bandingkan antar tugas: yang lebih besar harus lebih lama.\n"
+            "Contoh: \"Resume artikel koran\" -> alasan \"cukup baca dan rangkum\", jam 1. \"Laporan praktikum kimia\" -> alasan \"perlu olah data dan pembahasan\", jam 3. "
+            "\"Tugas besar toko daring\" -> alasan \"rancang, bikin, dan uji program\", jam 9.\n[Daftar tugas]\n" + listed)
 
 
 def message(text: str, scene: str = "") -> str:

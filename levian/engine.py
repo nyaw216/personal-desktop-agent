@@ -25,19 +25,20 @@ from levian.privacy.providers import ALL as PROVIDERS
 from levian.router import steps, timeparse
 from levian.router.classifier import Router, isian
 from levian.router.resolve import THRESHOLD, resolve
+from levian.scheduling import Scheduling
 from levian.social import ABILITIES, called, greeting
 from levian.talk import NO, Talk
 
 log = logging.getLogger("levian")
 Emit = Callable[[dict[str, Any]], None]
 # AI luar belum terbukti salah jalannya di bawah 2% (docs/HASIL_UJI.md), jadi selain membaca, ia menunggu satu klik.
-_READS = frozenset({"cek_tugas", "cek_laptop", "status_git", "cari_file", "cek_app"})
+_READS = frozenset({"cek_tugas", "lihat_jadwal", "cek_laptop", "status_git", "cari_file", "cek_app"})
 MAX_TEXT = 500
 
 TITLES = {
     "buka_app": "Buka app", "tutup_app": "Tutup app", "jalankan_mode": "Siapkan mode", "main_game": "Main game", "buka_proyek": "Lanjut kuliah atau proyek",
     "buka_file": "Buka file", "buka_situs": "Buka situs", "cek_tugas": "Lihat tugas", "tambah_tugas": "Catat tugas baru", "tandai_selesai": "Tandai tugas selesai",
-    "cek_laptop": "Periksa laptop", "ingatkan": "Pasang pengingat", "catat": "Simpan catatan", "cari_file": "Cari file", "status_git": "Cek yang belum disimpan",
+    "susun_jadwal": "Susun jadwal", "lihat_jadwal": "Lihat jadwal", "cek_laptop": "Periksa laptop", "ingatkan": "Pasang pengingat", "catat": "Simpan catatan", "cari_file": "Cari file", "status_git": "Cek yang belum disimpan",
     "rapikan_downloads": "Rapikan Downloads", "serahkan_ke_claude": "Serahkan ke Claude Code", "buka_folder": "Buka folder", "cek_app": "Lihat app yang jalan",
     "kecilkan": "Kecilkan jendela", "atur_suara": "Atur suara", "cari_web": "Cari di internet", "putar_lagu": "Cari lagu", "kunci_layar": "Kunci layar",
 }
@@ -57,7 +58,7 @@ _OWN_DEED = re.compile(r"\bku[btcjskhmp]\w{3,}", re.I)
 _SOFT = re.compile(r"\b(?:mau|kalau|kalo|bisa|nanti|bilang|belum|tidak|gak|nggak|tadi|jika|perlu|boleh|supaya|masih|jangan|sebut)\b|\?\s*$", re.I)
 _SELF = r"(?:aku|saya|gue|gw|levian|kita)"
 _VERBS = (r"(?:buk[ai]|bukak|tutup|nutup|cari|nyari|cek|ngecek|lihat|liat|list|daftar|catat|nyatet|simp[ae]n|pasang|aktif|nyala|mati|puta?r|setel|atur|kasih|tunju[kg]|jalan|siap[ik]|kunci|kecil|ingat|inget|masuk|proses|"
-          r"kerja|urus|tampil|coba|ketik|pasti[ik]|bener|ganti|pindah|baca|minimi[sz]e|cop[iy]|salin|upload|kirim|hapus|unduh|sebut)")
+          r"kerja|urus|tampil|coba|ketik|pasti[ik]|bener|ganti|pindah|geser|batal|susun|baca|minimi[sz]e|cop[iy]|salin|upload|kirim|hapus|unduh|sebut)")
 _HANDS_ON = re.compile(rf"\b{_SELF}\s+(?:(?:bakal|bakalan|akan|mau|langsung|baru|lagi|sedang|juga|segera|sudah|udah|telah|barusan|tinggal|coba|bantu|terus|tetap)\s+){{0,3}}{_VERBS}\w*|\bku(?:coba\s+)?{_VERBS}\w*", re.I)
 """Kalimat yang menyatakan Levian sedang, akan, atau sudah mengerjakan sesuatu."""
 _OKAY = re.compile(r"\W*(?:oke?|okay|siap|sip|baik|beres|noted|yap)\b", re.I)
@@ -124,7 +125,7 @@ class _Turn:
     meaning: str = ""
 
 
-class Engine(Learning):
+class Engine(Learning, Scheduling):
     def __init__(self, ctx: Context, router: Router, brain: LocalBrain, gateway: Gateway) -> None:
         super().__init__()
         self.ctx, self.router, self.brain, self.gateway = ctx, router, brain, gateway
@@ -226,7 +227,7 @@ class Engine(Learning):
         if _WRONG.fullmatch(bare):
             return self._correct(self._last)
         self._turn.text = bare
-        return self._explain(bare) or self._teach(bare) or self._understand(bare)
+        return self._explain(bare) or self._teach(bare) or self._arrange(bare) or self._understand(bare)
 
     def _chat(self, social: str) -> dict[str, Any]:
         self._turn.text = ""  # basa-basi tidak masuk riwayat perintah
@@ -341,7 +342,7 @@ class Engine(Learning):
         brief = len(text.split()) <= 10 and not re.search(r"[.?!]\s+\w", text)
         if guess.action in ACTIONS and (learned in ACTIONS or guess.confidence >= THRESHOLD and not tangled and brief):
             return self._carry_out(Plan(steps=(guess,)), text, guess.source)
-        plan, source = self._think(text)
+        plan, source = self._think(self._without_request(text))
         if plan is None:
             return self._plain(text, guess)
         self._turn.source, self._turn.meaning = source, plan.meaning
@@ -452,6 +453,9 @@ class Engine(Learning):
         ready: list[Command] = []
         open_: list[tuple[Guess, Question]] = []
         wanted = [s for s in plan.steps if not steps.unasked(s, text, self.ctx.catalog)] or plan.steps
+        if self._asks_schedule(text) and any(s.action == "tambah_tugas" for s in wanted) and all(s.action != "susun_jadwal" for s in wanted) and not self._one_event(text):
+            wanted = [*wanted, Guess("susun_jadwal", confidence=1.0, source=source)]  # "catat ujiannya, sekalian susun jadwalnya"
+        wanted = steps.own_times(list(wanted), self._without_request(text), now)
         for step in wanted:
             found = steps.settle(step, text, scene, self.ctx.catalog, now, alone)
             if isinstance(found, Command) and found.action == "buka_folder":
@@ -556,6 +560,11 @@ class Engine(Learning):
                 return self._ask_habit(label, command)
             self._learning = (label, time.monotonic() + TOKEN_LIFE, command)
             job = replace(job, commands=tuple(c for c in job.commands if c is not command), rows=(*job.rows, _row(self._label(command), "lewat", f"Untuk \"{label}\" aku belum tahu apa yang kamu buka. Sebut saja appnya, nanti kuingat.")))
+        if len(job.commands) > 1 and any(c.action == "susun_jadwal" for c in job.commands):
+            return self._then_arrange(job)
+        if any(c.action == "susun_jadwal" for c in job.commands):  # usul lama tidak boleh bisa dipakai lagi setelah ada yang baru
+            with self._lock:
+                self._pending = {t: e for t, e in self._pending.items() if not any('"blocks"' in c.text for c in e.job.commands)}
         previews: list[Preview] = []
         commands: list[Command] = []
         rows = list(job.rows)
@@ -583,9 +592,24 @@ class Engine(Learning):
         elif rest:
             parts.append("Kutangkap begini. Lanjut?")
         label = previews[0].label if len(commands) == 1 else "Jalankan semuanya"
+        plan = next((p.plan for p in previews if p.plan), ())
         shown = [*(_row(self._label(c), "menunggu") for c in commands), *rows] if len(commands) + len(rows) > 1 else []
         return self._reply("konfirmasi", " ".join(p for p in parts if p), tuple(d for p in previews for d in p.details), confirm=self._offer([(label, job)], job.text, approved=True)[0],
-                           choices=[c for p in previews for c in p.choices], rows=shown, action=_actions(commands))
+                           choices=[c for p in previews for c in p.choices], rows=shown, action=_actions(commands), plan=plan)
+
+    def _start(self, command: Command, text: str) -> dict[str, Any]:
+        return self._begin(_Job((command,), text))
+
+    def _then_arrange(self, job: _Job) -> dict[str, Any]:
+        """Jadwal disusun paling akhir, supaya tugas yang baru dicatat di pesan yang sama ikut terhitung."""
+        first = self._begin(replace(job, commands=tuple(c for c in job.commands if c.action != "susun_jadwal"), asks=(), rows=()))
+        if first["confirm"]:
+            return {**first, "message": f"{first['message']} Setelah itu minta lagi jadwalnya, ya."}
+        try:
+            then = self._begin(_Job((Command("susun_jadwal", text=self._turn.text),), job.text, asks=job.asks, rows=job.rows))
+        except ActionError as error:
+            return {**first, "message": f"{first['message']} {error}"}
+        return {**then, "message": f"{first['message']} {then['message']}", "steps": [*first["steps"], *then["steps"]]}
 
     @staticmethod
     def _unsure(job: _Job) -> bool:
@@ -607,6 +631,7 @@ class Engine(Learning):
         done: list[str] = []
         failed: list[str] = []
         details: list[str] = []
+        plan: tuple[dict[str, Any], ...] = ()
         options: list[tuple[str, Command | _Job]] = []
         again: list[Command] = []
         refused = False
@@ -630,6 +655,7 @@ class Engine(Learning):
                 shown()
                 continue
             details += (checked or outcome).details
+            plan = (checked or outcome).plan or plan
             if checked is None:
                 row.update(state="gagal", note=outcome.failed or "Sudah kucoba, tapi belum berhasil.")
                 failed.append(row["note"] if len(rows) == 1 else f"{self._label(command)}: {row['note']}")
@@ -651,13 +677,13 @@ class Engine(Learning):
         asks = bool(question) or len(rows) == 1 and options and done and done[0].endswith("?")
         status = "ditolak" if refused else "gagal" if failed else "pilih" if asks else "selesai"
         return self._reply(status, " ".join(p for p in parts if p), tuple(details), options=choices or [*self._offer(options[:3], job.text), *self._found(opened)],
-                           rows=[*rows, *skipped], action=_actions(commands))
+                           rows=[*rows, *skipped], action=_actions(commands), plan=plan)
 
     def _run_items(self, commands: tuple[Command, ...]) -> dict[str, Any]:
         return self._run(_Job(commands, self._turn.text, "Rutinitas yang pernah kamu ajarkan.", source="klik", habits=False))
 
     def _reply(self, status: str, message: str, details: tuple[str, ...] = (), *, options: list[dict[str, str]] | None = None, confirm: dict[str, str] | None = None,
-               choices: Iterable[Choice] = (), rows: list[dict[str, str]] | None = None, action: str = "") -> dict[str, Any]:
+               choices: Iterable[Choice] = (), rows: list[dict[str, str]] | None = None, action: str = "", plan: Iterable[dict[str, Any]] = ()) -> dict[str, Any]:
         turn = self._turn
         ms = int(1000 * (time.perf_counter() - turn.started)) if turn.started else 0
         reply_id = self.ctx.memory.log(turn.text, action, status, turn.source, ms) if turn.text else 0
@@ -666,7 +692,7 @@ class Engine(Learning):
             for old in sorted(self._past)[:-20]:
                 del self._past[old]
         return {"id": reply_id, "status": status, "message": message, "details": list(details), "options": options or [], "confirm": confirm,
-                "choices": [{"id": c.id, "label": c.label, "note": c.note, "checked": c.checked} for c in choices], "steps": [dict(r) for r in rows or []],
+                "choices": [{"id": c.id, "label": c.label, "note": c.note, "checked": c.checked} for c in choices], "steps": [dict(r) for r in rows or []], "plan": list(plan),
                 "how": {"meaning": turn.meaning, "source": turn.source, "ms": ms} if turn.text else {}, "source": turn.source, "ms": ms,
                 "can_correct": bool(turn.text and action and turn.source != "klik")}
 

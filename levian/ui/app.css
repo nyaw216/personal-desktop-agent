@@ -78,6 +78,15 @@ input { caret-color: var(--bara); }
 .rincian { display: grid; gap: 2px; padding: var(--j2) var(--j3); border-radius: var(--r-kecil); background: var(--muka-2); }
 .rincian li { font-variant-numeric: tabular-nums; }
 .jawaban[data-status="konfirmasi"] .rincian li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jawaban .alasan .rincian li { white-space: normal; }
+.jadwal { display: grid; gap: var(--j3); width: min(100%, 460px); }
+.jadwal h3 { margin-bottom: var(--j1); font-size: 13px; font-weight: 600; color: var(--redup); }
+.jadwal ul { display: grid; gap: var(--j1); padding: var(--j2) var(--j3); border-radius: var(--r-kecil); background: var(--muka-2); }
+.jadwal li { display: grid; grid-template-columns: 11ch minmax(0, 1fr); gap: var(--j3); align-items: baseline; }
+.jadwal-jam { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.jadwal p { overflow-wrap: anywhere; }
+.jadwal small { display: block; color: var(--redup); font-size: 13px; }
+.jadwal [data-jenis="agenda"] .jadwal-jam { color: var(--bara); }
 .langkah { display: grid; gap: var(--j1); }
 .langkah li { display: flex; gap: var(--j2); align-items: flex-start; }
 .langkah .ikon { width: 18px; height: 18px; margin-top: 1px; color: var(--redup); }
@@ -116,7 +125,7 @@ input { caret-color: var(--bara); }
 .balasan[data-status="gagal"] .balasan-kepala > :not(.tutup) { color: var(--buruk); }
 .balasan[data-status="konfirmasi"] { border-color: var(--bara); background: var(--bara-samar); }
 .balasan[data-status="konfirmasi"] .balasan-kepala > * { color: var(--bara); }
-.balasan :is(.rincian, .langkah-catatan), .balasan[data-status="gagal"] :is(.proses-kabar, .alasan summary) { color: var(--teks); }
+.balasan :is(.rincian, .langkah-catatan, .jadwal h3, .jadwal small), .balasan[data-status="gagal"] :is(.proses-kabar, .alasan summary) { color: var(--teks); }
 .galat { display: flex; gap: var(--j3); padding: var(--j3); border: 1px solid var(--buruk); border-radius: var(--r); background: var(--buruk-samar); }
 .galat > .ikon { color: var(--buruk); margin-top: 2px; }
 .galat .redup { color: var(--teks); }
