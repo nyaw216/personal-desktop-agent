@@ -272,6 +272,25 @@ def _listed(target: str, catalog: Catalog, recent: tuple[Item, ...] = ()) -> tup
     return list(found.values()), unknown
 
 
+_GRIPE = re.compile(r"\b(?:(?:tadi|kok|kenapa)\s+)*malah\s+(?:(?:nawar\w*|mau|minta|jadi|nanya|di)\s+)*(?:di|me)?n?(?:utup|tutup|tanya|nanya)\w*", re.I)
+_OPENISH = re.compile(r"\bb[uiy]?k+a+(?!n(?:nya)?\b)\w*", re.I)
+_SHUTS = re.compile(rf"{_SHUTTING.pattern}|\b(?:me)?nutup\w*|\bttp\b", re.I)
+
+
+def meant_open(step: Guess, text: str, catalog: Catalog) -> bool:
+    """"Udah dibilang buka excel, malah nawar nutup": otak memilih menutup, padahal yang disuruh hanya membuka."""
+    said = _GRIPE.sub(" ", text)
+    return step.action == "tutup_app" and step.source != "lokal" and bool(_OPENISH.search(said)) and not _SHUTS.search(said) and not _WIDE.search(said) and bool(_names(said, catalog, "app"))
+
+
+def unstuck(text: str, catalog: Catalog) -> str:
+    """"Bukaexcel" menjadi "buka excel", hanya bila sisanya memang nama app atau game."""
+    def split(m: re.Match[str]) -> str:
+        known = any(s == 0 for s, _, _ in match(m[2], [(k, e) for k in ("app", "game") for e in catalog.of(k)]))
+        return f"{'tutup' if m[1].lower().startswith('t') else 'buka'} {m[2]}" if known else m[0]
+    return re.sub(r"\b(b[uiy]?ka(?:in)?|tutup(?:in)?)([a-z]{4,})\b", split, text, flags=re.I)
+
+
 def _group(step: Guess, text: str, scene: Scene, catalog: Catalog) -> Command | Question:
     """Menutup atau mengecilkan: nama yang disebut, yang tadi dibuka, atau semua kecuali beberapa."""
     closing = step.action == "tutup_app"
@@ -411,17 +430,21 @@ def own_times(wanted: list[Guess], text: str, now: datetime) -> list[Guess]:
 _MAKE = re.compile(r"\b(?:bikin|buat|tulis|susun)(?:in|kan|ken)\b", re.I)
 
 
-_POLITE = re.compile(r"^\W*(?:(?:tolong|mohon|tlg|untuk|please|pls|plis|maaf|permisi|bantuan(?:nya)?(?:\s+(?:levian|kamu|anda))?|bantu\s+(?:saya|aku|gue|gw)|minta tolong)\b\W*)+", re.I)
+_POLITE = re.compile(r"^\W*(?:(?:tolong|mohon|tlg|untuk|please|pls|plis|maaf|permisi|bantuan(?:nya)?(?:\s+(?:levian|kamu|anda))?|bantu\s+(?:saya|aku|gue|gw)|minta tolong|(?:ibu|bapak|bunda|saya|aku|gue|gw)\s+(?:untuk|buat|agar|supaya))\b\W*)+", re.I)
 _ENTRY = re.compile(r"\b(?:tugas|kuis|tenggat|deadline|dobel|duplikat|daftar|catatan|acara|agenda|sesi|kegiatan|jadwal)\w*\b", re.I)
 _AS_EVENT = re.compile(r"\b(?:acara|agenda|(?:di|men)?jadwal\w*)\b", re.I)
 _LATEST = re.compile(r"\b(?:tadi|barusan|terakhir|tersebut|keliru|salah|itu)\b", re.I)
 _OPEN_WHAT = re.compile(rf"^\W*(?:(?:tolong|coba|eh|oke?|sekarang|terus|bisa|mohon|dong)\W+)*{_OPENING}\s+(.+)", re.I)
 
 
+_GATHERING = re.compile(r"\b(?:jadwal|acara|agenda)\s+(?:ng)?kumpul(?:an)?\b", re.I)
+"""Orangnya yang berkumpul, bukan tugasnya yang dikumpulkan."""
+
+
 def _as_event(name: str, text: str, alone: bool) -> bool:
     """Diminta sebagai acara atau jadwal pada satu jam: "buatkan acara baru untuk menyusun khotbah pukul 8"."""
     parts = [text] if alone else [p for p in re.split(r"[,.;]\s|\b(?:lalu|terus|dan|kemudian)\b", text) if set(study.words(name)) & set(study.words(p))]
-    return any(_AS_EVENT.search(p) and timeparse.has_clock(p) and not _DUE.search(p) for p in parts)
+    return any(_AS_EVENT.search(p) and timeparse.has_clock(p) and not _DUE.search(_GATHERING.sub(" ", p)) for p in parts)
 
 
 def _agreed(found: Command, text: str, now: datetime) -> Command | Question:
@@ -547,8 +570,13 @@ _ASKED_AT_START = re.compile(r"\b(?:ing[ae]t(?:in|kan)|colek(?:in)?|bangunin|pan
 _DUE = re.compile(r"\b(?:deadline|tenggat|due|(?:di|ke)?kumpul\w*|ngumpul\w*|submit)\b", re.I)
 
 
+_LOCK = re.compile(r"kunci|\block|gembok|\bwin(?:dows)?\W*l\b", re.I)
+
+
 def completed(plan: Plan, text: str, catalog: Catalog) -> Plan:
     """Permintaan yang jelas tertulis ("... sekalian tutup steam") tetapi terlewat oleh otak ditambahkan kembali."""
+    if not _LOCK.search(text):  # "mau ngurus pasien dulu" bukan minta layarnya dikunci
+        plan = replace(plan, steps=tuple(s for s in plan.steps if s.action != "kunci_layar" or s.source == "lokal"))
     if not plan.steps and _SAFE_TO_LEAVE.search(text):  # soal pekerjaan yang bisa hilang diperiksa, bukan dikira-kira
         return replace(plan, steps=(Guess("status_git", source="otak"),), say="")
     if all(s.action in OPENS.values() for s in plan.steps) and (lesson := packed(text)):  # "bikin paket pas mau gambar, isinya X sama Y" mengajari, bukan minta dibukakan

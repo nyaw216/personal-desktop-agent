@@ -79,6 +79,11 @@ class Preview:
 class ActionError(Exception):
     """Aksi tidak bisa dimulai. Pesannya untuk user."""
 
+    def __init__(self, message: str, options: tuple[Choice, ...] = ()) -> None:
+        super().__init__(message)
+        self.options = options
+        """Jalan keluar yang bisa langsung diklik, misalnya membuka foldernya."""
+
 
 @dataclass(frozen=True)
 class Action:

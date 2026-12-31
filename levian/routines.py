@@ -12,7 +12,7 @@ from levian.contracts import Catalog, Command, Item
 from levian.router.resolve import PENGISI, SAMBUNG, UMUM, match, tokens
 from levian.sources import study
 
-OPENS = {"app": "buka_app", "situs": "buka_situs", "matkul": "buka_proyek", "proyek": "buka_proyek", "game": "main_game", "folder": "buka_folder"}
+OPENS = {"app": "buka_app", "situs": "buka_situs", "matkul": "buka_proyek", "proyek": "buka_proyek", "game": "main_game", "folder": "buka_folder", "file": "buka_file"}
 ATTACHABLE = frozenset({*OPENS.values(), "jalankan_mode"})
 """Perintah bawaan yang boleh ditempeli langkah tambahan. Menutup, memindah, dan menyerahkan ke AI tidak termasuk."""
 
@@ -38,7 +38,7 @@ _CLOSE = {"tutup", "tutupin", "close"}
 _FILE = re.compile(rf"\.(?:{study.NAMED}|js|ts|app)$", re.I)
 _URL = re.compile(r"(?<!@)\b(?:https?://)?((?:[a-z0-9-]+\.)+[a-z]{2,})(/[\w./-]*)?(?![\w@])", re.I)
 _EMPTY = frozenset("aku gw gue saya kamu mau mo pengen pgn pingin ingin lagi dong donk ya yak nih ni deh yuk ayo sekarang tolong lakuin ngelakuin bentar dulu ah aja waktunya saatnya bisa ada buat untuk lev levian makasih makasi thanks thx sip oke ok".split())
-_GLUE = PENGISI - {"tutup", "close"} | SAMBUNG | UMUM | frozenset("juga terus trus lalu habis abis itu langsung sekalian plus kamu tolong maka situs web website halaman".split())
+_GLUE = PENGISI - {"tutup", "close"} | SAMBUNG | UMUM | frozenset("juga terus trus lalu habis abis itu langsung sekalian plus kamu tolong maka situs web website halaman ya yaa yah dong deh nih app aplikasi".split())
 
 
 @dataclass(frozen=True)
@@ -68,19 +68,24 @@ def addresses(text: str) -> list[tuple[int, Item]]:
 
 
 _FOLDER = re.compile(r"\b(?:folder|direktori)\s+(.+?)(?=\s*(?:[,&+.!]|\b(?:sama|dan|terus|trus|lalu|plus|juga|ya|dong)\b|$))", re.I)
-Finder = Callable[[str], Item | None]
-"""Nama folder menjadi folder yang benar-benar ada."""
+_NAMED_FILE = re.compile(rf"(?:\b(?:file|berkas|dokumen)\s+)?(?<!\S)([^\s,\"'“”‘’]+\.(?:{study.NAMED}))(?!\w)", re.I)
+Finder = Callable[..., Item | None]
+"""Nama folder, atau file bila argumen keduanya "file", menjadi benda yang benar-benar ada."""
 
 
 def steps_in(text: str, catalog: Catalog, folder: Finder | None = None) -> tuple[tuple[Item, ...], str]:
     """(benda yang dibuka, kata yang tidak dikenali)."""
     found = addresses(text)
+    for m in list(_NAMED_FILE.finditer(text)) if folder else ():
+        if file := folder(m[1], "file"):
+            found.append((m.start(), file))
+            text = text[:m.start()] + " " * len(m[0]) + text[m.end():]
     text = _URL.sub(lambda m: " " * len(m[0]), text)
     for m in list(_FOLDER.finditer(text)) if folder else ():
         if place := folder(m[1]):
             found.append((m.start(), place))
             text = text[:m.start()] + " " * len(m[0]) + text[m.end():]
-    spans = match(text, [(k, e) for k in OPENS if k != "folder" for e in catalog.of(k)])
+    spans = match(text, [(k, e) for k in OPENS if k not in ("folder", "file") for e in catalog.of(k)])
     unclear = [text[s:e] for s, e, same in spans if len(same) > 1]
     found += [(s, Item(same[0][0], same[0][1].id, same[0][1].label)) for s, _, same in spans if len(same) == 1]
     rest = [w for w, a, b in tokens(text) if not any(s <= a and b <= e for s, e, _ in spans) and w not in _GLUE and not re.fullmatch(_VERB, w)]
@@ -198,7 +203,10 @@ def commands(steps: Iterable[Item]) -> list[Command]:
     for item in steps:
         groups.setdefault(OPENS[item.kind], []).append(item)
     result = []
-    for action in ("buka_app", "buka_situs", "buka_folder", "buka_proyek", "main_game"):
+    for action in ("buka_app", "buka_situs", "buka_folder", "buka_proyek", "buka_file", "main_game"):
         items = groups.get(action, [])
+        if action == "buka_file":
+            result += [Command(action, text=i.id, source="klik") for i in items]
+            continue
         result += [Command(action, tuple(items), source="klik")] if items and action in ("buka_app", "buka_situs") else [Command(action, (i,), text=i.label if action == "buka_folder" else "", source="klik") for i in items]
     return result

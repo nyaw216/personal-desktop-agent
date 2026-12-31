@@ -22,7 +22,8 @@ _NICK = {
     "command prompt": ("cmd",), "windows powershell": ("powershell",), "task manager": ("taskmgr",), "microsoft powertoys": ("powertoys",),
 }
 
-_MAKER = re.compile(r"^(?:adobe|microsoft|google|autodesk|jetbrains|mozilla|apache|corel|oracle|cisco|wondershare|blackmagic design)\s+(?=\S)", re.I)
+_MAKER = re.compile(r"^(?:adobe|microsoft|google|autodesk|jetbrains|mozilla|apache|corel|oracle|cisco|wondershare|blackmagic design|ibm)\s+(?=\S)", re.I)
+_LETTERS = re.compile(r"(?!PDF\b)([A-Z]{3,6})\s+\S")
 _EDITION = re.compile(r"\(.*?\)|\b(?:v?\d+(?:\.\d+)+|20\d\d|x64|x86|64-bit|32-bit|(?:community|professional|enterprise|ultimate|free|home|student)(?: edition)?)\b", re.I)
 
 EXPLORER = "Microsoft.Windows.Explorer"
@@ -98,7 +99,8 @@ def _shorter(name: str) -> list[str]:
     plain = _EDITION.sub(" ", name)
     bare = " ".join(_MAKER.sub("", " ".join(plain.split())).split()).strip(" -.")
     split = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", name)
-    return [s.lower() for s in (bare, split) if s.lower() != name.lower() and len(s) > 2 and not s.isdigit()]
+    letters = m[1] if (m := _LETTERS.match(bare)) else ""  # "IBM SPSS Statistics" disebut "spss"
+    return [s.lower() for s in (bare, split, letters) if s.lower() != name.lower() and len(s) > 2 and not s.isdigit()]
 
 
 def default_browser(apps: dict[str, App]) -> App | None:

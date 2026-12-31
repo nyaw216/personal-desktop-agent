@@ -11,7 +11,7 @@ from datetime import datetime
 from typing import Literal
 
 Permission = Literal["hijau", "kuning"]
-Kind = Literal["app", "game", "matkul", "proyek", "mode", "situs", "folder"]
+Kind = Literal["app", "game", "matkul", "proyek", "mode", "situs", "folder", "file"]
 
 
 @dataclass(frozen=True)

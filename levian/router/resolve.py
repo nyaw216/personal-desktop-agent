@@ -25,7 +25,7 @@ UMUM = set("""tugas tugasku kuis ujian file file2 berkas dokumen gambar foto ris
 nonton kuliah kelas kampus catatan laptop komputer folder data kerja game main lagi mana apa
 kalau kalo klo karena karna krn jika kalian kapan mas mba mbak bang kak pak pintu""".split())
 _KERJA = {"buka", "bukain", "open", "tutup", "close", "matiin", "jalanin", "nyalain"}
-_LARANG = re.compile(r"\b((?:j+a+n+g+a+n+|jgn|jngn|jgan)(?!\s+(?:lupa|lp|sampai|sampe|ampe|smp|smpe|kasih|biarin|lama|nanya|banyak|ribet|khawatir))|(?:ga|gak|g|nggak|ngga|gk|tidak|tdk)\s?(?:usah|perlu)(?!\s+(?:pak[ae]i?\s+)?(?:lama|banyak|nanya|tanya|ribet|repot|basa|mikir|buru|nunggu|khawatir))|(?:ga|gak|gk)\s?jadi|batal(?:in|kan)?)\b", re.I)
+_LARANG = re.compile(r"\b((?:j+a+n+g+a+n+|jgn|jngn|jgan)(?!\s+(?:lupa|lp|sampai|sampe|ampe|smp|smpe|kasih|biarin|lama|nanya|banyak|ribet|khawatir|berubah|ngaco|ngawur|salah|bawel|cerewet))|(?:ga|gak|g|nggak|ngga|gk|tidak|tdk)\s?(?:usah|perlu)(?!\s+(?:pak[ae]i?\s+)?(?:lama|banyak|nanya|tanya|ribet|repot|basa|mikir|buru|nunggu|khawatir))|(?:ga|gak|gk)\s?jadi|batal(?:in|kan)?)\b", re.I)
 # Aksi yang kata "jangan"-nya bisa jadi bagian dari isi.
 _ISI_BEBAS = {"catat", "ingatkan", "tambah_tugas", "serahkan_ke_claude"}
 # Menghapus tidak pernah termasuk kemampuan Levian, apa pun tebakan mesinnya.

@@ -28,7 +28,7 @@ from levian.router.classifier import Router, isian
 from levian.router.resolve import THRESHOLD, resolve
 from levian.scheduling import Scheduling
 from levian.sources import study
-from levian.social import ABILITIES, asks_abilities, called, grateful, greeting, parting, plainly, spelled
+from levian.social import ABILITIES, asks_abilities, called, grateful, greeting, parting, past_thanks, plainly, spelled
 from levian.talk import NO, Talk
 
 log = logging.getLogger("levian")
@@ -76,7 +76,7 @@ _OWN_DEED = re.compile(r"\bku[btcjskhmp]\w{3,}", re.I)
 _SOFT = re.compile(r"\b(?:mau|kalau|kalo|bisa|nanti|bilang|belum|tidak|gak|nggak|tadi|jika|perlu|boleh|supaya|masih|jangan|sebut)\b|\?\s*$", re.I)
 _SELF = r"(?:aku|saya|gue|gw|levian|kita)"
 _VERBS = (r"(?:buk[ai]|bukak|tutup|nutup|cari|nyari|cek|ngecek|lihat|liat|list|daftar|catat|nyatet|simp[ae]n|pasang|aktif|nyala|mati|puta?r|setel|atur|kasih|tunju[kg]|jalan|siap[ik]|kunci|kecil|ingat|inget|masuk|proses|"
-          r"kerja|urus|tampil|coba|ketik|pasti[ik]|bener|ganti|pindah|geser|batal|susun|baca|minimi[sz]e|cop[iy]|salin|upload|kirim|hapus|unduh|sebut)")
+          r"kerja|urus|tampil|coba|ketik|pasti[ik]|bener|ganti|pindah|geser|batal|susun|baca|minimi[sz]e|cop[iy]|salin|upload|kirim|hapus|unduh|sebut|tulis)")
 _HANDS_ON = re.compile(rf"\b{_SELF}\s+(?:(?:bakal|bakalan|akan|mau|langsung|baru|lagi|sedang|juga|segera|sudah|udah|telah|barusan|tinggal|coba|bantu|terus|tetap)\s+){{0,3}}{_VERBS}\w*|\bku(?:coba\s+)?{_VERBS}\w*", re.I)
 """Kalimat yang menyatakan Levian sedang, akan, atau sudah mengerjakan sesuatu."""
 _OKAY = re.compile(r"\W*(?:oke?|okay|siap|sip|baik|beres|noted|yap)\b", re.I)
@@ -263,6 +263,7 @@ class Engine(Learning, Scheduling, Reminding):
             return self._correct(self._last)
         if parting(bare) and not steps.asked(bare) and not self._familiar(bare):
             return self._reply("ngobrol", "Sama-sama. Semangat, ya! Panggil saja kalau butuh apa-apa.")
+        bare = steps.unstuck(past_thanks(bare), self.ctx.catalog)
         self._turn.text, self._turn.skip = bare, None if skip is None else tuple(skip)
         if steps.WRITE_OUT.match(bare) and len(bare.split()) <= 8:
             return self._start(Command("cek_tugas", when=timeparse.parse(bare, self.ctx.now()) if timeparse.find(bare) else None), bare)
@@ -559,6 +560,8 @@ class Engine(Learning, Scheduling, Reminding):
             if step.action in ("jalankan_mode", *routines.OPENS.values(), "buka_file") and (taught := self._taught(step, text)):
                 ready += taught
                 continue
+            if steps.meant_open(step, text, self.ctx.catalog):
+                step = replace(step, action="buka_app", target=steps.names(steps.named_apps(text, self.ctx.catalog)), exclude="")
             found = steps.settle(step, text, scene, self.ctx.catalog, now, alone)
             if isinstance(found, Command) and found.action == "buka_file" and (home := desktop.called_exactly(self.ctx, found.text)):
                 found = Command("buka_folder", home.items, source=found.source)
@@ -803,6 +806,7 @@ class Engine(Learning, Scheduling, Reminding):
             except ActionError as error:
                 row.update(state="gagal", note=str(error))
                 refused = len(rows) == 1 and not skipped
+                options += error.options
                 failed.append(str(error) if len(rows) == 1 else f"{self._label(command)}: {error}")
                 shown()
                 continue

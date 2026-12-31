@@ -32,7 +32,7 @@ def folder(tmp_path, *files):
 
 @pytest.mark.parametrize("typed, full", [
     ("bsk tlng ingetin stgh 5", "besok tolong ingetin jam setengah 5"), ("stengah 6 sore", "jam setengah 6 sore"), ("setgh 7", "jam setengah 7"), ("hri snin mlai jam 8", "hari senin mulai jam 8"), ("bntu cariin", "bantu cariin"),
-    ("buka bab dua", "buka bab 2"), ("modul tiga sama semester satu", "modul 3 sama semester 1"), ("semua task besok", "semua tugas besok"), ("buka task manager", "buka task manager"),
+    ("buka bab dua", "buka bab 2"), ("modul tiga sama semester satu", "modul 3 sama semester 1"), ("semua task besok", "semua tugas besok"), ("buka chrome yaaa dooong", "buka chrome ya dong"), ("buka task manager", "buka task manager"),
 ])
 def test_shorthand_is_read_from_its_consonants(typed, full):
     assert spelled(typed) == full
@@ -221,3 +221,118 @@ def test_an_empty_list_is_said_plainly_even_twice(desk):
 ])
 def test_half_past_without_the_word_jam(typed, full):
     assert spelled(typed) == full
+
+
+# Set terakhir: menutup padahal disuruh membuka, mengaku mencatat, dan ucapan terima kasih yang jadi tugas
+
+@pytest.mark.parametrize("text", ["tolong bikaexcel sma spotify dong cepetan", "udh dblg bkak excel sama spotify td mlh nawar nutup jgn byk tnya lgsg bka", "udh dblg bkak excel sama spotify msh aj krg bner"])
+def test_asked_to_open_never_offers_to_close(desk, nothing_real, text):
+    said = levian(desk, ("tutup_app", "Excel, Spotify")).command(text)
+    assert said["confirm"] is None and "Microsoft Excel dan Spotify sudah" in said["message"], said["message"]
+
+
+def test_closing_still_closes(desk, nothing_real):
+    for text in ("bisa nutup excel sama spotify ga", "tutup excel sama spotify"):
+        said = levian(desk, ("tutup_app", "Excel, Spotify")).command(text)
+        assert "tutup" in str(said).lower() and "sudah kubuka" not in said["message"], text
+
+
+def test_do_not_change_is_not_a_cancellation(desk, nothing_real):
+    e = levian(desk, ("buka_app", "Google Chrome"))
+    e.command("buka chrome")
+    e.brain = levian(desk, say="Sip, semangat!").brain
+    said = e.command("udh pas bgt tuh jgn brbh lg ya mau ngurus pasien dlu")
+    assert "kututup" not in said["message"] and "tidak jadi" not in said["message"]
+
+
+def test_saying_it_is_written_is_a_claim():
+    from levian.engine import _promises
+    assert _promises("Ditulis di catatan.") and _promises("Sudah kutulis di catatan.")
+
+
+def test_thanks_before_an_order_is_not_a_task(desk):
+    e = levian(desk, ("tambah_tugas", "kelas tambahan", {"waktu": "besok pukul 10 pagi"}))
+    e.command("Terima kasih banyak Levian, sekarang tolong jadwalkan kelas tambahan untuk besok pukul 10 pagi.")
+    assert [t["title"] for t in desk.memory.tasks()] == ["kelas tambahan"]
+
+
+def test_long_file_types_are_located(desk, nothing_real, tmp_path):
+    folder(tmp_path, "Klien/Manual_Mesin.sdlxliff")
+    from levian.actions import work
+    assert "Manual_Mesin.sdlxliff ada di Klien," in work._sealed("Manual_Mesin.sdlxliff")
+
+
+def test_an_acronym_in_the_app_name_is_enough():
+    from levian.actions.launch import App
+    from levian.contracts import Catalog
+    from levian.router.steps import opened_with
+    from levian.sources import apps
+    catalog = Catalog(app=apps.entries({n: App(n, n, "", "") for n in ("IBM SPSS Statistics", "VLC media player", "Foxit PDF Reader")}, {}))
+    assert opened_with("tabulasi data", "buka file tabulasi data pakai SPSS sekarang ya", catalog)[1].label == "IBM SPSS Statistics"
+
+
+def test_a_lesson_may_open_a_file(desk, nothing_real, tmp_path):
+    folder(tmp_path, "NovelBaru/Bab_02_Draft.docx")
+    e = levian(desk, say="?")
+    asked = e.command("tiap aku bilang 'mau mulai ngedit nih' itu artinya buka app Google Chrome trus buka file Documents/NovelBaru/Bab_02_Draft.docx yaaa!")
+    assert asked["confirm"] and list(asked["details"]) == ["Google Chrome", "Bab_02_Draft.docx"], asked["message"]
+    e.choose(asked["confirm"]["token"])
+    said = e.command("mau mulai ngedit nih")
+    assert "Bab_02_Draft.docx" in str(said) and nothing_real[-1][1].endswith("Bab_02_Draft.docx")
+
+
+@pytest.mark.parametrize("typed, full", [("buka excel sma spotify", "buka excel sama spotify"), ("soal ujian anak sma kelas dua", "soal ujian anak sma kelas 2"), ("materi sma fisika", "materi sma fisika"), ("cetak 5 lbr undangan", "cetak 5 lbr undangan")])
+def test_sma_is_a_school_or_a_word(typed, full):
+    assert spelled(typed) == full
+
+
+def test_the_screen_is_only_locked_when_asked():
+    from levian.contracts import Catalog, Plan
+    from levian.router.steps import completed
+    lock = Plan(steps=(Guess("kunci_layar", source="otak"),), say="Selamat mengurus pasien!")
+    assert completed(lock, "udah pas banget, mau ngurus pasien dulu", Catalog()).steps == ()
+    for asked in ("kunci dulu layarnya", "lock aja", "mau ditinggal bentar, lock ya", "win l", "laptopnya dikunci ya"):
+        assert completed(lock, asked, Catalog()).steps, asked
+
+
+def test_a_polite_opening_is_not_a_reason():
+    from levian.router.steps import orders
+    from levian.social import plainly
+    assert orders(plainly("Mohon bantuannya untuk membukakan file tabulasi data final di folder data mentah ya."))[0].startswith("tolong bukakan file tabulasi")
+    assert orders(plainly("tolong buka word untuk nulis laporan")) == ["tolong buka word"]
+
+
+def test_an_unknown_type_is_shown_in_its_folder(desk, nothing_real, tmp_path):
+    folder(tmp_path, "Klien/Manual_Mesin.sdlxliff", "Klien/pasang.exe")
+    said = levian(desk, ("buka_file", "Manual_Mesin.sdlxliff")).command("buka file Manual_Mesin.sdlxliff")
+    assert "belum kukenal" in said["message"] and [o["label"] for o in said["options"]] == ["Buka folder Klien"]
+    said = levian(desk, ("buka_file", "pasang.exe")).command("buka file pasang.exe")
+    assert "bisa menjalankan sesuatu" in said["message"] and [o["label"] for o in said["options"]] == ["Buka folder Klien"]
+
+
+def test_thanks_and_a_goodbye_is_not_an_order():
+    from levian.social import past_thanks
+    for whole in ("thanks lev, mau kumpul dulu bareng temen kelompok", "makasih ya, aku mau bikin kue dulu"):
+        assert past_thanks(whole) == whole
+    assert past_thanks("Terima kasih banyak Levian, sekarang tolong jadwalkan kelas tambahan besok.") == "tolong jadwalkan kelas tambahan besok."
+    assert past_thanks("makasih, buka word dong") == "buka word dong"
+
+
+def test_a_gathering_happens_at_its_hour(desk):
+    e = levian(desk, ("tambah_tugas", "kumpul bengkel", {"waktu": "besok jam 3 sore"}))
+    said = e.command("bsk jam 3 sore ada jadwal kumpul sama temen2 bengkel. tolong masukin juga ya")
+    assert "mulai besok 15.00" in said["message"], said["message"]
+
+
+def test_who_is_reminded_is_not_part_of_the_note(desk):
+    e = levian(desk, ("ingatkan", "ibu untuk memeriksa rekap donasi", {"waktu": "besok pagi"}))
+    said = e.command("tolong ingatkan ibu besok pagi untuk memeriksa rekap donasi")
+    assert ": memeriksa rekap donasi" in said["message"], said["message"]
+
+
+def test_explorer_opens_folders_without_an_excuse(desk, nothing_real, tmp_path):
+    from levian.actions import desktop
+    from levian.actions.launch import App
+    from levian.contracts import Item
+    desk.apps["fe"] = App("fe", "File Explorer", "", "")
+    assert desktop._opener(desk, Command("buka_folder", text="x", using=Item("app", "fe", "File Explorer"))) == (None, "")

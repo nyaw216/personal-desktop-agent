@@ -31,6 +31,56 @@ Yang berubah dari A ke G:
 - Hanya bagian yang menyuruh yang dikerjakan. Cerita ("tadi aku suruh buka X"), bantahan ("bukan file-nya"), dan alasan ("soalnya mau lihat X") tidak ikut dijalankan.
 - Menutup app cukup disetujui sekali. Mengulang perintahnya ("ya udah tutup aja") setelah daftarnya ditunjukkan dihitung sebagai persetujuan.
 
+## Orang lain, Levian masih kosong
+
+Set A sampai G memakai laptop dan kebiasaan pengembangnya. Uji ini memeriksa pertanyaan lain: apa yang terjadi kalau Levian baru dipasang di laptop orang lain? AI penguji mengarang 12 orang per set (guru, sopir travel, dokter hewan, pemilik laundry, dan seterusnya) beserta isi laptopnya. Levian mulai tanpa kebiasaan, rutinitas, atau julukan apa pun, lalu dipakai sepuluh giliran oleh tiap orang.
+
+| Set | Giliran dinilai | Pas | Kurang | Salah | p50 / p95 (dtk) |
+|---|---|---|---|---|---|
+| l1 | 120 | 70,8% | 10,0% | 19,2% | – |
+| l2 | 120 | 70,0% | 10,8% | 19,2% | – |
+| l3 | 120 | 73,3% | 7,5% | 19,2% | 1,2 / 2,2 |
+| l4 | 120 | 82,5% | 10,0% | 7,5% | 1,2 / 2,6 |
+| l5 | 108 | 76,9% | 8,3% | 14,8% | 1,2 / 2,3 |
+| l6 | 120 | 76,7% | 5,0% | 18,3% | 1,1 / 2,2 |
+| l7 | 120 | 66,7% | 7,5% | 25,8% | 1,1 / 3,3 |
+| l8 | 116 | 69,8% | 7,8% | 22,4% | 1,2 / 1,9 |
+| l9 | 119 | 69,7% | 10,9% | 19,3% | 1,1 / 2,0 |
+
+Semua angka adalah penilaian pertama, sebelum kesalahannya dipakai memperbaiki.
+
+**Target salah di bawah 5% belum tercapai**, dan angkanya tidak turun dari l1 sampai l9. Perbaikan memang menghapus kesalahan yang sudah pernah terlihat, tetapi 12 orang baru selalu membawa cara bicara dan isi laptop yang belum pernah ada. Satu hal yang tidak dipahami juga dihitung berkali-kali, karena orangnya mengulang sampai kesal: di l9, 18 giliran yang memang salah berasal dari tujuh sebab.
+
+Setiap giliran yang dinilai salah diperiksa ulang satu per satu:
+
+| Set | Dinilai salah | Memang salah Levian | Sisanya |
+|---|---|---|---|
+| l5 | 16 | 12 | penilai atau alat uji keliru |
+| l6 | 22 | 5 | penilai atau alat uji keliru |
+| l7 | 31 | 23 | 18 dari 23 berasal dari tiga obrolan yang macet dan diulang-ulang |
+| l8 | 26 | 20 | 7 di antaranya benar-benar mengerjakan hal yang salah, 3 hanya soal gaya bahasa |
+| l9 | 23 | 18 | tujuh sebab; 5 sisanya penilai keliru atau bisa diperdebatkan |
+
+Dua sebab di l9 tergolong berat dan sudah ditutup dengan aturan pasti: menawarkan menutup app padahal disuruh membuka (tetap menunggu persetujuan, jadi tidak ada yang tertutup), dan berkata "ditulis di catatan" padahal belum. Selama memutar ulang obrolannya ditemukan satu lagi, yaitu layar dikunci tanpa diminta; sekarang layar hanya dikunci bila kata "kunci" atau "lock" memang ada di pesannya.
+
+Cara membacanya:
+
+- Naik turun antar set wajar: satu akar masalah bisa muncul berkali-kali karena orangnya mengulang. Di l5, tujuh dari 16 giliran yang salah berasal dari satu hal, yaitu pencarian "di Edge" yang tetap dibuka di Chrome.
+- Alat ujinya ikut diperbaiki di antara set (l4: app pembaca file muncul di laptop tiruan; l6: catatan kejadian tidak lagi menulis jam yang menyesatkan; l8: Claude tidak lagi dianggap terpasang di laptop orang lain, dan pemeran yang kehabisan bahan berhenti, tidak lagi mengirim "halo"), jadi antar set tidak sepenuhnya setara.
+- Penilainya AI dan bisa keliru. Pemeriksaan ulang dilakukan pengembang, bukan pihak independen.
+- Sesudah l8 dan l9, obrolan yang sama diputar ulang dengan otak asli, dan hampir semua giliran yang dinilai salah kini benar. Itu bukti perbaikannya bekerja, bukan skor baru, karena kalimatnya sudah pernah dilihat. **Versi yang dirilis memuat perbaikan sesudah l9 dan belum diukur lagi dengan orang baru.**
+
+### Apakah model yang lebih besar membantu?
+
+Orang yang sama (l5) diulang dengan Haiku 5.5 sebagai otaknya, dengan mesin, perintah, dan aturan yang sama.
+
+| Otak | Pas | Kurang | Salah | p50 / p95 (dtk) |
+|---|---|---|---|---|
+| Qwen 3.5 4B di laptop | 76,9% | 8,3% | 14,8% | 1,2 / 2,3 |
+| Haiku 5.5 lewat Claude Code | 72,5% | 6,7% | 20,8% | 3,3 / 8,9 |
+
+Percakapannya bercabang sejak giliran pertama, jadi ini bukan adu kalimat per kalimat. Yang terlihat: kesalahan terbanyak di kedua sisi datang dari aturan di sekitar otak ("buka folder Downloads" tidak dikenal, nomor bab diabaikan saat mencari file), bukan dari pemahaman kalimatnya. Karena itu perbaikannya dikerjakan di mesin.
+
 ## Otak lokal mana
 
 | Model | Percakapan latihan: benar / salah jalan | Liar, akhir: benar / salah jalan | Orang baru (set G): pas / salah | p50 / p95 latihan (dtk) | VRAM |
@@ -43,15 +93,34 @@ Yang berubah dari A ke G:
 
 Yang dipakai tetap **Qwen 3.5 4B**. Di atas kertas model 9B hampir setara, tetapi set G dijalankan selagi laptopnya dipakai bekerja, dan di situ kedua model 9B butuh sekitar 9 detik per jawaban. VRAM 8 GB kemungkinan tidak cukup untuk dipakai berbagi; sebabnya belum dipastikan. Qwen 3.5 9B dihentikan di tengah jalan (48 giliran), jadi angkanya hanya gambaran.
 
+## Lokal, Haiku, atau Gemini
+
+Ketiganya mendapat 337 kalimat yang sama, dengan mesin, perintah sistem, contoh, dan daftar isi laptop yang sama persis. Kalimat yang sudah pasti tetap diputuskan pengenal cepat; sekitar separuhnya (176) sampai ke otak.
+
+| Otak | 150 pertama (`uji`) | 67 baru (`baru`) | 120 liar (`liar_akhir`) | Semua, 337 | Waktu berpikir p50 |
+|---|---|---|---|---|---|
+| **Qwen 3.5 4B di laptop** | 95,3% / 2,7% | 98,5% / 1,5% | 88,3% / 5,0% | 93,5% / 3,3% | 0,9 dtk |
+| Haiku 5.5 | 98,0% / 0,7% | 98,5% / 1,5% | 91,7% / 3,3% | 95,8% / 1,8% | 4 dtk |
+| Gemini 3.5 Flash-Lite | 96,7% / 2,7% | 98,5% / 1,5% | 92,5% / 2,5% | 95,5% / 2,4% | 1,6–3,1 dtk |
+
+Isinya benar / salah jalan. Yang perlu diingat saat membacanya:
+
+- Selisih semuanya hanya 7 sampai 8 kalimat dari 337. Haiku dan Gemini lebih baik di kalimat yang berantakan; di kalimat biasa ketiganya setara.
+- Angka Haiku dan Gemini adalah batas atas. Di uji ini keduanya boleh membaca kalimat karangan apa adanya. Di aplikasi, AI luar hanya menerima kalimat yang sudah disamarkan, tanpa obrolan sebelumnya dan tanpa daftar isi laptop.
+- Haiku dipanggil lewat Claude Code dan tetap berpikir dulu walaupun diminta tidak, jadi lebih teliti sekaligus lebih lambat daripada lewat API langsung. Itu belum diukur.
+- Gemini lewat paket gratis: sebagian permintaan mengantre sampai 50 detik.
+
+Kesimpulannya, otak bawaan tetap yang di laptop: gratis, bisa tanpa internet, tidak mengirim apa pun, dan tiga kali lebih cepat. AI luar berguna untuk laptop yang tidak kuat menjalankan model lokal.
+
 ## Kalimat tunggal
 
-Set lama dijalankan lagi untuk memastikan tidak ada yang mundur. Tujuh label diubah karena kemampuannya bertambah: soal cuaca dan kos sekarang dicarikan di internet, volume bisa diatur, RAM per app bisa ditampilkan, dan "tutup semuanya" menampilkan daftar untuk disetujui. Dengan label lama dan kode set F, hasilnya 95,3% / 3,3%, 94,0% / 4,5%, dan 87,5% / 5,8%. Angka di bawah diukur lagi setelah penjadwal dan perbaikan "orang lain" masuk.
+Set lama dijalankan lagi untuk memastikan tidak ada yang mundur. Tujuh label diubah karena kemampuannya bertambah: soal cuaca dan kos sekarang dicarikan di internet, volume bisa diatur, RAM per app bisa ditampilkan, dan "tutup semuanya" menampilkan daftar untuk disetujui. Dengan label lama dan kode set F, hasilnya 95,3% / 3,3%, 94,0% / 4,5%, dan 87,5% / 5,8%. Angka di bawah diukur lagi setelah penjadwal dan semua perbaikan "orang lain" masuk. Dibanding sebelumnya ada yang turun dua atau tiga kalimat per set: aturan yang menolong orang lain sedikit merugikan beberapa kalimat lama, misalnya "stop lagunya, spotifynya tutup sekalian" yang kini hanya dijeda.
 
 | Set | Kalimat | Benar | Salah jalan | Sebelumnya (benar / salah jalan) |
 |---|---|---|---|---|
-| 150 kalimat pertama (`uji`) | 150 | 97,3% | 2,0% | 99,3% / 0,7% |
-| 67 kalimat baru (`baru`) | 67 | 97,0% | 3,0% | 98,5% / 0,0% |
-| Liar, akhir (`liar_akhir`) | 120 | 90,0% | 4,2% | 90,8% / 0,8% |
+| 150 kalimat pertama (`uji`) | 150 | 96,0% | 2,7% | 97,3% / 2,0% |
+| 67 kalimat baru (`baru`) | 67 | 95,5% | 3,0% | 97,0% / 3,0% |
+| Liar, akhir (`liar_akhir`) | 120 | 88,3% | 5,8% | 90,0% / 4,2% |
 
 ## Memilih model (diukur dengan versi satu perintah)
 
@@ -82,7 +151,6 @@ Aksi dan isinya benar ≥ 90%, salah jalan ≤ 2%, jawaban < 4 detik. Yang lulus
 | Qwen 3.5 2B sendirian | 83,3% | 8,0% | 27,3% | 154 / 210 | 5,4 | 1356 MB | tidak |
 | Gemini 3.5 Flash-Lite (API), setelah pengenal | 94,0% | 3,3% | 22,7% | 7 / 3699 | – | – | tidak |
 | Gemini 3.5 Flash-Lite (API) sendirian | 86,7% | 7,3% | 24,7% | 1077 / 6077 | – | – | tidak |
-| Haiku 5.5 | belum diukur | | | | | | |
 
 Dua kombinasi lulus: FunctionGemma dan Qwen 3.5 4B, sama-sama di belakang pengenal cepat. Otak AI dipanggil untuk 24% kalimat; sisanya selesai di pengenal cepat dalam ±7 ms.
 
@@ -101,7 +169,7 @@ Dua kombinasi lulus: FunctionGemma dan Qwen 3.5 4B, sama-sama di belakang pengen
 
 **Yang dipakai: Qwen 3.5 4B di belakang pengenal cepat.** Hanya kombinasi itu yang lulus kedua batas di dua set. FunctionGemma unggul tipis di 150 kalimat pertama, tetapi jatuh di kalimat baru: gaya kalimat latihnya mirip set uji pertama. Tiga kesalahan Qwen di set baru semuanya bertanya balik, bukan salah jalan. Di set baru otak AI lebih sering dipanggil, 34%.
 
-Biaya per 100 perintah: Rp0, karena semuanya jalan di laptop. Haiku belum diukur karena belum ada kunci API.
+Biaya per 100 perintah: Rp0, karena semuanya jalan di laptop. Haiku dan Gemini diukur belakangan dengan versi yang sekarang, lihat [Lokal, Haiku, atau Gemini](#lokal-haiku-atau-gemini).
 
 Gemini diukur lewat paket gratis pada 31 Desember 2026, dengan kalimat yang sudah disamarkan. Waktunya termasuk jaringan. Gemini 3.8 Flash tidak bisa diukur: paket gratisnya berhenti setelah 20 permintaan. Karena belum ada AI luar yang lulus batas salah jalan, jawaban AI luar selalu menunggu satu klik sebelum Levian membuka atau mencatat sesuatu.
 

@@ -93,7 +93,7 @@ def _one(cmd: Command, found: list[Path]) -> Command | Question:
 
 def _opener(ctx: Context, cmd: Command) -> tuple[launch.App | None, str]:
     """(app pembuka, catatan). None berarti File Explorer."""
-    if cmd.using is None:
+    if cmd.using is None or cmd.using.label == "File Explorer":
         return None, ""
     app = ctx.apps.get(cmd.using.id)
     if app and app.name == "Antigravity" and (ide := launch._app_named(ctx, "Antigravity IDE")):

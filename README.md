@@ -41,6 +41,8 @@ Menutup app dan memindahkan file selalu menunggu satu klik. Levian tidak bisa me
 | `tambahin tubes sisop dikumpul 9 januari, sama rapat himpunan sabtu jam 1 siang` | Keduanya dicatat dengan waktunya masing-masing |
 | `jadwalin semuanya, tapi malam ini aku mau libur` | Tugas dibagi jadi beberapa sesi sebelum tenggatnya, dan malam ini kosong |
 | `essay-nya duluan` · `maksimal 2 jam sehari` · `sabtu aku pergi` | Jadwalnya disusun ulang dengan syarat itu |
+| `bikinin jadwal nulis skripsi dari jam 8 malam sampai jam 1 pagi` | Jamnya sudah kamu tentukan, jadi dicatat persis begitu sebagai satu sesi |
+| `maksudku besok, bukan sabtu` · `ganti jamnya jadi jam 9` | Yang barusan dicatat dibetulkan, bukan dibuat dua kali |
 | `kenapa tubes ditaruh hari minggu?` | Dijawab dari hitungannya |
 
 Yang tenggatnya mepet dan yang berat didahulukan. Perkiraan jam tiap tugas ditampilkan dan bisa dibetulkan, misalnya `tubes sisop paling 5 jam`. Kalau waktunya tidak cukup, Levian menyebutkan tugas mana yang kekurangan berapa jam. Jadwal baru tersimpan setelah satu klik, dan setiap sesi diingatkan saat mulai.
@@ -57,7 +59,7 @@ Kegiatan yang belum dikenal bisa diajarkan lewat kalimat biasa:
 | `simpan yang tadi sebagai rekap bulanan` | App, situs, dan folder yang barusan dibuka menjadi satu rutinitas |
 | `kamu sudah diajari apa aja` · `lupain nonton anime` | Melihat dan melupakan |
 
-Levian menunjukkan dulu apa yang ditangkapnya dan baru mengingat setelah satu klik. Yang bisa diajarkan hanya **membuka** app, game, situs, dan folder; menutup, menghapus, dan mengirim tidak bisa. Kalimat ajaran dibaca dengan aturan pasti di laptop, tidak pernah dikirim ke AI.
+Levian menunjukkan dulu apa yang ditangkapnya dan baru mengingat setelah satu klik. Yang bisa diajarkan hanya **membuka** app, game, situs, dan folder; menutup, menghapus, dan mengirim tidak bisa. Kalimat ajaran dibaca dengan aturan pasti dulu, dan yang bentuknya tidak baku dibaca otak lokal. Kalau kamu sendiri menyalakan AI luar, kalimat yang tidak dikenali aturan bisa ikut dikirim ke sana dalam bentuk tersamar.
 
 Levian juga belajar dari pemakaian: app yang berkali-kali dibuka bersamaan ditawarkan sebagai satu rutinitas, dan tidak pernah dijalankan tanpa persetujuan. Ini bisa dimatikan di Setelan.
 

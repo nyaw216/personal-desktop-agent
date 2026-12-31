@@ -11,10 +11,11 @@ import threading
 import time
 from collections.abc import Callable
 from datetime import datetime
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from levian import habits, routines
-from levian.actions import desktop, launch
+from levian.actions import desktop, launch, work
 from levian.actions.base import Choice, Context
 from levian.config import DEFAULTS
 from levian.contracts import LESSON, Command, Guess, Item, Plan, Question
@@ -122,7 +123,7 @@ class Learning:
         name = step.target.strip(" .,!?\"'“”‘’")
         spoken = re.findall(r"[a-z]+", text.lower())
         found, unknown = routines.steps_in(step.using, self.ctx.catalog, self._folder)
-        items = tuple(i for i in (*found, *self._decoded(unknown)) if i.kind == "folder" or i.id in text.lower() or steps._mentioned(i, text, self.ctx.catalog) or any(routines.short_for(w, i.label) for w in spoken))
+        items = tuple(i for i in (*found, *self._decoded(unknown)) if i.kind in ("folder", "file") or i.id in text.lower() or steps._mentioned(i, text, self.ctx.catalog) or any(routines.short_for(w, i.label) for w in spoken))
         if not items and _JUST_NOW.search(text):
             items = self._just_opened()
         if routines.words(name) and items:
@@ -182,7 +183,10 @@ class Learning:
         alone = [p for p in parts if all(o is p or not steps.asked(o) for o in parts)] if "?" not in text else []
         return {routines.phrase_key(p) for p in (text, *(_QUOTED.findall(text) if steps.asked(text) else ()), *alone) if routines.words(p)}
 
-    def _folder(self, name: str) -> Item | None:
+    def _folder(self, name: str, kind: str = "folder") -> Item | None:
+        if kind == "file":
+            path = work.file_called(self.ctx, Path(name).name)
+            return Item("file", path, Path(path).name) if path else None
         found = desktop.locate(self.ctx, Command("buka_folder", text=name))
         return found.items[0] if isinstance(found, Command) else None
 
@@ -402,7 +406,7 @@ class Learning:
     def _found(self, items: list[Item]) -> list[dict[str, str]]:
         """Tombol untuk mengingat julukan yang tadi tidak ketemu, setelah user menyebut nama aslinya."""
         lost, self._lost = self._lost, None
-        if not lost or lost[1] < time.monotonic() or len(items) != 1 or items[0].kind == "folder" or len(lost[0].split()) > 3 or not routines.words(lost[0]) or self._means(lost[0]) or red.find(lost[0]):
+        if not lost or lost[1] < time.monotonic() or len(items) != 1 or items[0].kind in ("folder", "file") or len(lost[0].split()) > 3 or not routines.words(lost[0]) or self._means(lost[0]) or red.find(lost[0]):
             return []
         word, item = lost[0], items[0]
         return [self._button(f"Ingat: \"{word}\" itu {item.label}", lambda _: self._call(word, item))]
