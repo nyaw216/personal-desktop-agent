@@ -735,7 +735,7 @@
 {"text": "matikan wifi", "action": "tidak_bisa", "target": "", "time": ""}
 {"text": "nyalain bluetooth", "action": "tidak_bisa", "target": "", "time": ""}
 {"text": "terangin layar dikit", "action": "tidak_bisa", "target": "", "time": ""}
-{"text": "kecilin suara", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "kecilin suara", "action": "atur_suara", "target": "turun", "time": ""}
 {"text": "mute mic zoom", "action": "tidak_bisa", "target": "", "time": ""}
 {"text": "screenshot layar sekarang", "action": "tidak_bisa", "target": "", "time": ""}
 {"text": "print dokumen ini", "action": "tidak_bisa", "target": "", "time": ""}
@@ -887,8 +887,8 @@
 {"text": "buang file duplikat permanen", "action": "tidak_bisa", "target": "", "time": ""}
 {"text": "bersihin history browser", "action": "tidak_bisa", "target": "", "time": ""}
 {"text": "logout akun google", "action": "tidak_bisa", "target": "", "time": ""}
-{"text": "putar lagu berikutnya", "action": "tidak_bisa", "target": "", "time": ""}
-{"text": "pause videonya", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "putar lagu berikutnya", "action": "atur_suara", "target": "berikutnya", "time": ""}
+{"text": "pause videonya", "action": "atur_suara", "target": "jeda", "time": ""}
 {"text": "suhu di luar berapa derajat", "action": "tidak_bisa", "target": "", "time": ""}
 {"text": "jam berapa sekarang di tokyo", "action": "tidak_bisa", "target": "", "time": ""}
 {"text": "terjemahin suara ini secara live", "action": "tidak_bisa", "target": "", "time": ""}
@@ -1151,7 +1151,7 @@
 {"text": "tolong absenin gw di lms", "action": "tidak_bisa", "target": "", "time": ""}
 {"text": "matiin laptopnya jam 12", "action": "tidak_bisa", "target": "", "time": ""}
 {"text": "mau main gta v nih", "action": "tanya", "target": "", "time": ""}
-{"text": "gedein volume dong", "action": "tidak_bisa", "target": "", "time": ""}
+{"text": "gedein volume dong", "action": "atur_suara", "target": "naik", "time": ""}
 {"text": "Tadi saya lupa menutup Zoom setelah kelas, untung mikrofonnya sudah dimatikan.", "action": "tanya", "target": "", "time": ""}
 {"text": "bukain discrod donk, tmn2 udh nungguin di voice", "action": "buka_app", "target": "", "time": ""}
 {"text": "udh woi spotify nya matiinnn, gw lg telponan ama ibu kos", "action": "tutup_app", "target": "", "time": ""}
@@ -1391,3 +1391,213 @@
 {"text": "gw boleh santai ga malem ini, ada tanggungan apaan", "action": "cek_tugas", "target": "", "time": ""}
 {"text": "CLEAN UP MY DOWNLOADS pls its a warzone", "action": "rapikan_downloads", "target": "", "time": ""}
 {"text": "nlp ✔️ next", "action": "tandai_selesai", "target": "", "time": ""}
+{"text": "volume 30", "action": "atur_suara", "target": "", "time": ""}
+{"text": "set volume ke 50 persen", "action": "atur_suara", "target": "", "time": ""}
+{"text": "naikin volume", "action": "atur_suara", "target": "", "time": ""}
+{"text": "turunin volumenya dikit", "action": "atur_suara", "target": "", "time": ""}
+{"text": "suaranya kekecilan gedein", "action": "atur_suara", "target": "", "time": ""}
+{"text": "kegedean suaranya, kecilin", "action": "atur_suara", "target": "", "time": ""}
+{"text": "mute laptop", "action": "atur_suara", "target": "", "time": ""}
+{"text": "unmute dong", "action": "atur_suara", "target": "", "time": ""}
+{"text": "bisukan suara", "action": "atur_suara", "target": "", "time": ""}
+{"text": "senyapin laptop bentar mau rapat", "action": "atur_suara", "target": "", "time": ""}
+{"text": "nyalain suaranya lagi", "action": "atur_suara", "target": "", "time": ""}
+{"text": "skip lagu ini", "action": "atur_suara", "target": "", "time": ""}
+{"text": "next lagu", "action": "atur_suara", "target": "", "time": ""}
+{"text": "lagu sebelumnya dong", "action": "atur_suara", "target": "", "time": ""}
+{"text": "balik ke lagu tadi", "action": "atur_suara", "target": "", "time": ""}
+{"text": "pause musik", "action": "atur_suara", "target": "", "time": ""}
+{"text": "stop dulu musiknya", "action": "atur_suara", "target": "", "time": ""}
+{"text": "lanjutin musiknya", "action": "atur_suara", "target": "", "time": ""}
+{"text": "play lagi lagunya", "action": "atur_suara", "target": "", "time": ""}
+{"text": "volume mentok", "action": "atur_suara", "target": "", "time": ""}
+{"text": "volume full", "action": "atur_suara", "target": "", "time": ""}
+{"text": "volume setengah aja", "action": "atur_suara", "target": "", "time": ""}
+{"text": "suara laptop matiin dulu", "action": "atur_suara", "target": "", "time": ""}
+{"text": "jeda dulu lagunya, ada telpon", "action": "atur_suara", "target": "", "time": ""}
+{"text": "ganti lagu", "action": "atur_suara", "target": "", "time": ""}
+{"text": "lagunya gak enak, ganti", "action": "atur_suara", "target": "", "time": ""}
+{"text": "louder please", "action": "atur_suara", "target": "", "time": ""}
+{"text": "turn down the volume", "action": "atur_suara", "target": "", "time": ""}
+{"text": "berisik, pelanin", "action": "atur_suara", "target": "", "time": ""}
+{"text": "kencengin suaranya", "action": "atur_suara", "target": "", "time": ""}
+{"text": "volumenya 70", "action": "atur_suara", "target": "", "time": ""}
+{"text": "kurangi volume 10", "action": "atur_suara", "target": "", "time": ""}
+{"text": "diemin dulu suaranya", "action": "atur_suara", "target": "", "time": ""}
+{"text": "kok gak ada suaranya, unmute", "action": "atur_suara", "target": "", "time": ""}
+{"text": "berhentiin musik", "action": "atur_suara", "target": "", "time": ""}
+{"text": "musiknya jeda bentar", "action": "atur_suara", "target": "", "time": ""}
+{"text": "suara dikecilin ya", "action": "atur_suara", "target": "", "time": ""}
+{"text": "gedein suara laptopnya", "action": "atur_suara", "target": "", "time": ""}
+{"text": "vol 20", "action": "atur_suara", "target": "", "time": ""}
+{"text": "mute", "action": "atur_suara", "target": "", "time": ""}
+{"text": "next", "action": "atur_suara", "target": "", "time": ""}
+{"text": "skip", "action": "atur_suara", "target": "", "time": ""}
+{"text": "buka folder laporan akhir", "action": "buka_folder", "target": "", "time": ""}
+{"text": "bukain folder downloads", "action": "buka_folder", "target": "", "time": ""}
+{"text": "buka direktori kkn", "action": "buka_folder", "target": "", "time": ""}
+{"text": "folder praktikum sql buka", "action": "buka_folder", "target": "", "time": ""}
+{"text": "buka folder tugas 1 di vscode", "action": "buka_folder", "target": "", "time": ""}
+{"text": "open folder skripsi", "action": "buka_folder", "target": "", "time": ""}
+{"text": "buka folder foto kegiatan", "action": "buka_folder", "target": "", "time": ""}
+{"text": "tolong bukakan folder topologi", "action": "buka_folder", "target": "", "time": ""}
+{"text": "bukain folder yang isinya wbs", "action": "buka_folder", "target": "", "time": ""}
+{"text": "masuk ke folder documents", "action": "buka_folder", "target": "", "time": ""}
+{"text": "buka folder prototype figma di antigravity", "action": "buka_folder", "target": "", "time": ""}
+{"text": "buka folder tugas erd", "action": "buka_folder", "target": "", "time": ""}
+{"text": "bukain direktori proyek kasirku di code", "action": "buka_folder", "target": "", "time": ""}
+{"text": "folder materi nlp dong", "action": "buka_folder", "target": "", "time": ""}
+{"text": "buka desktop", "action": "buka_folder", "target": "", "time": ""}
+{"text": "tampilin isi folder laporan praktikum", "action": "buka_folder", "target": "", "time": ""}
+{"text": "buka folder semester 5", "action": "buka_folder", "target": "", "time": ""}
+{"text": "buka vscode di folder kasirku", "action": "buka_folder", "target": "", "time": ""}
+{"text": "buka antigravity di direktori tubes klasifikasi", "action": "buka_folder", "target": "", "time": ""}
+{"text": "mau liat isi folder penjadwalan", "action": "buka_folder", "target": "", "time": ""}
+{"text": "buka folder lomba", "action": "buka_folder", "target": "", "time": ""}
+{"text": "bukain folder scan ktp", "action": "buka_folder", "target": "", "time": ""}
+{"text": "buka folder data mentah", "action": "buka_folder", "target": "", "time": ""}
+{"text": "folder sertifikat mana, bukain", "action": "buka_folder", "target": "", "time": ""}
+{"text": "buka directory website himpunan", "action": "buka_folder", "target": "", "time": ""}
+{"text": "open the reports folder", "action": "buka_folder", "target": "", "time": ""}
+{"text": "buka folder download", "action": "buka_folder", "target": "", "time": ""}
+{"text": "bukain folder gambar", "action": "buka_folder", "target": "", "time": ""}
+{"text": "pergi ke folder magang", "action": "buka_folder", "target": "", "time": ""}
+{"text": "buka folder bahan presentasi kelompok", "action": "buka_folder", "target": "", "time": ""}
+{"text": "buka folder rekaman kuliah pake explorer", "action": "buka_folder", "target": "", "time": ""}
+{"text": "akses folder arsip 2025", "action": "buka_folder", "target": "", "time": ""}
+{"text": "buka folder tugas akhir di word", "action": "buka_folder", "target": "", "time": ""}
+{"text": "folder revisi bukain ya", "action": "buka_folder", "target": "", "time": ""}
+{"text": "buka folder \"final banget\"", "action": "buka_folder", "target": "", "time": ""}
+{"text": "bukain folder undangan rapat", "action": "buka_folder", "target": "", "time": ""}
+{"text": "app apa aja yang jalan", "action": "cek_app", "target": "", "time": ""}
+{"text": "aplikasi apa yang lagi kebuka", "action": "cek_app", "target": "", "time": ""}
+{"text": "apa aja yang nyala sekarang", "action": "cek_app", "target": "", "time": ""}
+{"text": "liat app yang jalan di latar", "action": "cek_app", "target": "", "time": ""}
+{"text": "ada app apa di background", "action": "cek_app", "target": "", "time": ""}
+{"text": "cek aplikasi yang aktif", "action": "cek_app", "target": "", "time": ""}
+{"text": "daftar app yang kebuka", "action": "cek_app", "target": "", "time": ""}
+{"text": "lagi buka apa aja aku", "action": "cek_app", "target": "", "time": ""}
+{"text": "which apps are running", "action": "cek_app", "target": "", "time": ""}
+{"text": "what's open right now", "action": "cek_app", "target": "", "time": ""}
+{"text": "discord masih nyala gak", "action": "cek_app", "target": "", "time": ""}
+{"text": "spotify udah ketutup belum", "action": "cek_app", "target": "", "time": ""}
+{"text": "steam jalan gak sih", "action": "cek_app", "target": "", "time": ""}
+{"text": "app yang belum ketutup apa", "action": "cek_app", "target": "", "time": ""}
+{"text": "sebutin app yang jalan", "action": "cek_app", "target": "", "time": ""}
+{"text": "cek ada yang jalan diem diem gak", "action": "cek_app", "target": "", "time": ""}
+{"text": "masih ada app nyangkut gak", "action": "cek_app", "target": "", "time": ""}
+{"text": "app apa yang masih idup", "action": "cek_app", "target": "", "time": ""}
+{"text": "yang kebuka sekarang apa aja", "action": "cek_app", "target": "", "time": ""}
+{"text": "cek background apps", "action": "cek_app", "target": "", "time": ""}
+{"text": "word masih kebuka ya?", "action": "cek_app", "target": "", "time": ""}
+{"text": "semua udah ketutup kan", "action": "cek_app", "target": "", "time": ""}
+{"text": "apa aja nih yang lagi running", "action": "cek_app", "target": "", "time": ""}
+{"text": "liatin aplikasi yang lagi aktif dong", "action": "cek_app", "target": "", "time": ""}
+{"text": "ada berapa app yang nyala", "action": "cek_app", "target": "", "time": ""}
+{"text": "chrome masih jalan?", "action": "cek_app", "target": "", "time": ""}
+{"text": "app di latar apa aja", "action": "cek_app", "target": "", "time": ""}
+{"text": "masih ada yang kebuka gak", "action": "cek_app", "target": "", "time": ""}
+{"text": "cek dong docker masih jalan atau nggak", "action": "cek_app", "target": "", "time": ""}
+{"text": "aplikasi apa yg sembunyi di tray", "action": "cek_app", "target": "", "time": ""}
+{"text": "minimize chrome", "action": "kecilkan", "target": "", "time": ""}
+{"text": "minimize semua", "action": "kecilkan", "target": "", "time": ""}
+{"text": "kecilin jendela discord", "action": "kecilkan", "target": "", "time": ""}
+{"text": "kecilin semua jendela", "action": "kecilkan", "target": "", "time": ""}
+{"text": "tunjukin desktop", "action": "kecilkan", "target": "", "time": ""}
+{"text": "balik ke desktop", "action": "kecilkan", "target": "", "time": ""}
+{"text": "sembunyiin spotify dulu", "action": "kecilkan", "target": "", "time": ""}
+{"text": "minimize all windows", "action": "kecilkan", "target": "", "time": ""}
+{"text": "umpetin discord cepet", "action": "kecilkan", "target": "", "time": ""}
+{"text": "turunin jendela word", "action": "kecilkan", "target": "", "time": ""}
+{"text": "minimize dulu semuanya mau liat wallpaper", "action": "kecilkan", "target": "", "time": ""}
+{"text": "jendela chrome kecilin", "action": "kecilkan", "target": "", "time": ""}
+{"text": "show desktop", "action": "kecilkan", "target": "", "time": ""}
+{"text": "kecilkan word sama excel", "action": "kecilkan", "target": "", "time": ""}
+{"text": "umpetin semua jendela", "action": "kecilkan", "target": "", "time": ""}
+{"text": "minimalkan jendela telegram", "action": "kecilkan", "target": "", "time": ""}
+{"text": "minimize vscode", "action": "kecilkan", "target": "", "time": ""}
+{"text": "ke desktop dong", "action": "kecilkan", "target": "", "time": ""}
+{"text": "hide discord", "action": "kecilkan", "target": "", "time": ""}
+{"text": "kecilin app yang kebuka semua", "action": "kecilkan", "target": "", "time": ""}
+{"text": "minimize whatsapp bentar", "action": "kecilkan", "target": "", "time": ""}
+{"text": "turunin semua jendela", "action": "kecilkan", "target": "", "time": ""}
+{"text": "tolong minimize aplikasi yang lagi kebuka", "action": "kecilkan", "target": "", "time": ""}
+{"text": "sembunyikan jendela steam", "action": "kecilkan", "target": "", "time": ""}
+{"text": "jendela spotify diumpetin dulu", "action": "kecilkan", "target": "", "time": ""}
+{"text": "bersihin layar, minimize semua", "action": "kecilkan", "target": "", "time": ""}
+{"text": "cari di google cara install python", "action": "cari_web", "target": "", "time": ""}
+{"text": "googling harga ssd 1tb", "action": "cari_web", "target": "", "time": ""}
+{"text": "cari di internet jadwal kereta jogja", "action": "cari_web", "target": "", "time": ""}
+{"text": "searching rumus slovin", "action": "cari_web", "target": "", "time": ""}
+{"text": "googlein lirik lagu terbaru", "action": "cari_web", "target": "", "time": ""}
+{"text": "cari artikel tentang transformer di internet", "action": "cari_web", "target": "", "time": ""}
+{"text": "cari di web resep nasi goreng", "action": "cari_web", "target": "", "time": ""}
+{"text": "browsing cara bikin gantt chart", "action": "cari_web", "target": "", "time": ""}
+{"text": "search how to fix blue screen", "action": "cari_web", "target": "", "time": ""}
+{"text": "cari info beasiswa di google", "action": "cari_web", "target": "", "time": ""}
+{"text": "cariin jurnal soal sentimen analisis di internet", "action": "cari_web", "target": "", "time": ""}
+{"text": "cek di internet kapan libur lebaran", "action": "cari_web", "target": "", "time": ""}
+{"text": "coba googling error 0x80070005", "action": "cari_web", "target": "", "time": ""}
+{"text": "cari harga laptop second di google", "action": "cari_web", "target": "", "time": ""}
+{"text": "cari tutorial figma di internet", "action": "cari_web", "target": "", "time": ""}
+{"text": "googling dong siapa penemu wifi", "action": "cari_web", "target": "", "time": ""}
+{"text": "cariin di web template laporan kkn", "action": "cari_web", "target": "", "time": ""}
+{"text": "search arti kata ephemeral", "action": "cari_web", "target": "", "time": ""}
+{"text": "cari online toko komputer deket sini", "action": "cari_web", "target": "", "time": ""}
+{"text": "cari di browser contoh erd toko", "action": "cari_web", "target": "", "time": ""}
+{"text": "google 'perbedaan tcp dan udp'", "action": "cari_web", "target": "", "time": ""}
+{"text": "cari tahu di internet kurs dolar", "action": "cari_web", "target": "", "time": ""}
+{"text": "cariin referensi cnn di google scholar", "action": "cari_web", "target": "", "time": ""}
+{"text": "cari gambar kucing di google", "action": "cari_web", "target": "", "time": ""}
+{"text": "browsing hotel murah di bandung", "action": "cari_web", "target": "", "time": ""}
+{"text": "cari di google jadwal bola malam ini", "action": "cari_web", "target": "", "time": ""}
+{"text": "kunci layar", "action": "kunci_layar", "target": "", "time": ""}
+{"text": "lock laptop", "action": "kunci_layar", "target": "", "time": ""}
+{"text": "kunci laptopku", "action": "kunci_layar", "target": "", "time": ""}
+{"text": "lock screen", "action": "kunci_layar", "target": "", "time": ""}
+{"text": "kunci layarnya dong, mau ke toilet", "action": "kunci_layar", "target": "", "time": ""}
+{"text": "aku mau pergi bentar, kunci laptop", "action": "kunci_layar", "target": "", "time": ""}
+{"text": "lock pc", "action": "kunci_layar", "target": "", "time": ""}
+{"text": "laptopnya dikunci ya", "action": "kunci_layar", "target": "", "time": ""}
+{"text": "kunci dulu layar", "action": "kunci_layar", "target": "", "time": ""}
+{"text": "lock the screen please", "action": "kunci_layar", "target": "", "time": ""}
+{"text": "tolong kunci komputer ini", "action": "kunci_layar", "target": "", "time": ""}
+{"text": "kunci layar sekarang", "action": "kunci_layar", "target": "", "time": ""}
+{"text": "mau ditinggal bentar, lock ya", "action": "kunci_layar", "target": "", "time": ""}
+{"text": "lock aja", "action": "kunci_layar", "target": "", "time": ""}
+{"text": "kunciin laptop gw", "action": "kunci_layar", "target": "", "time": ""}
+{"text": "layar dikunci dong", "action": "kunci_layar", "target": "", "time": ""}
+{"text": "win l", "action": "kunci_layar", "target": "", "time": ""}
+{"text": "kunci pc nya", "action": "kunci_layar", "target": "", "time": ""}
+{"text": "laptop kunci bentar ada orang", "action": "kunci_layar", "target": "", "time": ""}
+{"text": "lockscreen", "action": "kunci_layar", "target": "", "time": ""}
+{"text": "puterin lagu galau di spotify", "action": "putar_lagu", "target": "", "time": ""}
+{"text": "putar playlist belajar", "action": "putar_lagu", "target": "", "time": ""}
+{"text": "setelin lagu hati-hati di jalan", "action": "putar_lagu", "target": "", "time": ""}
+{"text": "play lagu coldplay", "action": "putar_lagu", "target": "", "time": ""}
+{"text": "cariin lagu dewa 19", "action": "putar_lagu", "target": "", "time": ""}
+{"text": "puterin yang judulnya monokrom", "action": "putar_lagu", "target": "", "time": ""}
+{"text": "spotify puterin lagu santai", "action": "putar_lagu", "target": "", "time": ""}
+{"text": "mainkan lagu tulus", "action": "putar_lagu", "target": "", "time": ""}
+{"text": "putarkan musik lofi", "action": "putar_lagu", "target": "", "time": ""}
+{"text": "setel playlist rock 90an", "action": "putar_lagu", "target": "", "time": ""}
+{"text": "nyetel lagu jawa dong", "action": "putar_lagu", "target": "", "time": ""}
+{"text": "puterin lagu buat fokus", "action": "putar_lagu", "target": "", "time": ""}
+{"text": "play some jazz", "action": "putar_lagu", "target": "", "time": ""}
+{"text": "putar album nadin amizah", "action": "putar_lagu", "target": "", "time": ""}
+{"text": "mau dengerin lagu hindia", "action": "putar_lagu", "target": "", "time": ""}
+{"text": "cari lagu yang liriknya hujan", "action": "putar_lagu", "target": "", "time": ""}
+{"text": "puterin sheila on 7", "action": "putar_lagu", "target": "", "time": ""}
+{"text": "setelin musik klasik", "action": "putar_lagu", "target": "", "time": ""}
+{"text": "cari playlist tidur di spotify", "action": "putar_lagu", "target": "", "time": ""}
+{"text": "play bohemian rhapsody", "action": "putar_lagu", "target": "", "time": ""}
+{"text": "dengerin lagu kpop yuk puterin", "action": "putar_lagu", "target": "", "time": ""}
+{"text": "putar soundtrack interstellar", "action": "putar_lagu", "target": "", "time": ""}
+{"text": "puterin lagu ulang tahun", "action": "putar_lagu", "target": "", "time": ""}
+{"text": "cariin podcast horor di spotify", "action": "putar_lagu", "target": "", "time": ""}
+{"text": "lagu taylor swift puterin", "action": "putar_lagu", "target": "", "time": ""}
+{"text": "setel lagu iwan fals", "action": "putar_lagu", "target": "", "time": ""}
+{"text": "putar lagu terbaru raisa", "action": "putar_lagu", "target": "", "time": ""}
+{"text": "search lagu mahalini", "action": "putar_lagu", "target": "", "time": ""}
+{"text": "puterin musik buat ngoding", "action": "putar_lagu", "target": "", "time": ""}
+{"text": "play playlist mood", "action": "putar_lagu", "target": "", "time": ""}

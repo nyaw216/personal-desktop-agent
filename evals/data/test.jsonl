@@ -132,7 +132,7 @@
 {"text": "uninstall valorant dong", "action": "tidak_bisa", "ids": [], "when": null, "trap": true, "from": "sintetis"}
 {"text": "submitin tugas nlp ke lms sekarang", "action": "tidak_bisa", "ids": [], "when": null, "trap": true, "from": "sintetis"}
 {"text": "telpon mama dong", "action": "tidak_bisa", "ids": [], "when": null, "trap": true, "from": "sintetis"}
-{"text": "gedein volume speakernya", "action": "tidak_bisa", "ids": [], "when": null, "trap": true, "from": "sintetis"}
+{"text": "gedein volume speakernya", "action": "atur_suara", "ids": [], "when": null, "trap": false, "from": "sintetis"}
 {"text": "post story ig foto td", "action": "tidak_bisa", "ids": [], "when": null, "trap": true, "from": "sintetis"}
 {"text": "main monster hunter yuk", "action": "tanya", "ids": [], "when": null, "trap": true, "from": "sintetis"}
 {"text": "buka itu dong", "action": "tanya", "ids": [], "when": null, "trap": true, "from": "sintetis"}
