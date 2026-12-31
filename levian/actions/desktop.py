@@ -97,8 +97,17 @@ def check_folder(ctx: Context, cmd: Command, outcome: Outcome) -> Outcome | None
         time.sleep(0.25)
 
 
+def _verdict(ctx: Context, app: launch.App, visible: list[launch.App], hidden: list[launch.App]) -> str:
+    if app in visible:
+        title = next((w.title for w in launch._closable(ctx, [app]) if w.title != app.name), "") if not launch.is_browser(app) else ""
+        return f"{app.name} terbuka" + (f" (jendelanya \"{title[:60]}\")" if title else "")
+    return f"{app.name} {'jalan di latar, tanpa jendela' if app in hidden else 'tidak jalan'}"
+
+
 def list_apps(ctx: Context, cmd: Command) -> Outcome:
     visible, hidden = launch.running(ctx)
+    asked = [_verdict(ctx, ctx.apps[i.id], visible, hidden) for i in cmd.items if i.id in ctx.apps]
+    told = f"Sudah kuperiksa langsung: {', '.join(asked)}." if asked else ""
     used: dict[str, float] = defaultdict(float)
     for process in psutil.process_iter(["exe", "memory_info"]):
         exe, memory = os.path.normcase(process.info["exe"] or ""), process.info["memory_info"]
@@ -108,8 +117,8 @@ def list_apps(ctx: Context, cmd: Command) -> Outcome:
     rows = [f"{a.name}{f': RAM {used[a.id]:.1f} GB'.replace('.', ',') if used[a.id] >= 0.05 else ''}" for a in sorted(visible, key=lambda a: -used[a.id])]
     rows += [f"{a.name} (di latar){f': RAM {used[a.id]:.1f} GB'.replace('.', ',') if used[a.id] >= 0.05 else ''}" for a in sorted(hidden, key=lambda a: -used[a.id])[:8]]
     if not rows:
-        return Outcome("Tidak ada app yang sedang terbuka.")
-    return Outcome(" ".join(p for p in (launch.open_now(ctx) or "Tidak ada jendela app yang terbuka.", f"{len(hidden)} lagi jalan di latar." if hidden else "") if p), tuple(rows))
+        return Outcome(f"{told} Tidak ada app yang sedang terbuka.".strip())
+    return Outcome(" ".join(p for p in (told, launch.open_now(ctx) or "Tidak ada jendela app yang terbuka.", f"{len(hidden)} lagi jalan di latar." if hidden else "") if p), tuple(rows))
 
 
 def shrink(ctx: Context, cmd: Command) -> Outcome:

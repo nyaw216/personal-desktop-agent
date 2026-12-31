@@ -18,7 +18,7 @@ from levian.actions import REGISTRY, desktop, launch, work
 from levian.actions.base import ActionError, Choice, Context, Preview
 from levian.brain import prompt
 from levian.brain.local import LocalBrain, LocalUnavailable
-from levian.contracts import ACTIONS, Command, Guess, Item, Plan, Question
+from levian.contracts import ACTIONS, LESSON, Command, Guess, Item, Plan, Question
 from levian.learning import TOKEN_LIFE, Learning
 from levian.privacy.gateway import Blocked, Gateway, Unavailable
 from levian.privacy.providers import ALL as PROVIDERS
@@ -28,7 +28,7 @@ from levian.router.classifier import Router, isian
 from levian.router.resolve import THRESHOLD, resolve
 from levian.scheduling import Scheduling
 from levian.sources import study
-from levian.social import ABILITIES, asks_abilities, called, greeting, plainly
+from levian.social import ABILITIES, asks_abilities, called, greeting, plainly, spelled
 from levian.talk import NO, Talk
 
 log = logging.getLogger("levian")
@@ -87,6 +87,9 @@ class _Halted(Exception):
 
 _RUN_ALL = re.compile(r"(?:(?:udah|ya|yaudah|oke?|gas|tolong|langsung|cepet|buruan)\s+)*(?:jalan|kerja|laku|eksekusi|gas)(?:in|kan)?(?:\s+(?:aja|saja|dong|deh|ya|langsung|sekarang))*\s+semua(?:nya)?(?:\s+(?:aja|saja|dong|deh|ya|sekarang|langsung|biar\s+\w+))*", re.I)
 _SAME = r"(?:[^.!?]|\.(?=\w))*"  # masih di kalimat yang sama; titik di "rekap.xlsx" bukan akhir kalimat
+_PREPARE = re.compile(r"\bmode\b|\b(?:siap|jalan|aktif)(?:in|kan)\b", re.I)
+_UNSEEN = re.compile(r"\b(?:belum|gak?|gk|nggak|ngga|tidak|tak)\b(?!\s*(?:usah|perlu|mau|jadi|boleh))[^.?!]{0,30}?(?:\b(?:ke|ter|di)?buka\b|\b(?:muncul|nongol|tampil|terlihat|ke?lihatan|keliatan)|\b(?:melihat|lihat|liat)\b)", re.I)
+"""Yang baru dibuka tidak kelihatan di layar user."""
 _SOMEDAY = re.compile(rf"\b(?:besok|nanti|kapan-kapan|lain\s+kali)\b{_SAME}\b(?:kalau|kalo|klo)\b{_SAME}\bbisa\b{_SAME}\?", re.I)
 """Bertanya apakah nanti bisa, bukan menyuruh sekarang."""
 
@@ -221,6 +224,7 @@ class Engine(Learning, Scheduling, Reminding):
             self._working.release()
 
     def _converse(self, text: str, skip: Iterable[str] | None = None) -> dict[str, Any]:
+        text = spelled(text)
         answer = self.talk.reply_to_question(text, steps.nicknamed(text, self.ctx.catalog))
         if answer == "" or self._unfinished and NO.fullmatch(text):
             self._unfinished = None
@@ -398,7 +402,18 @@ class Engine(Learning, Scheduling, Reminding):
         if not steps.surviving(text):
             return self._called_off(plan)
         plan = steps.completed(plan, text, self.ctx.catalog)
+        if not plan.steps and _UNSEEN.search(text) and (last := self._reopening()):
+            plan = replace(plan, steps=(last,), say="")
         return self._carry_out(plan, text, source) if plan.steps else self._answer(plan, text)
+
+    def _reopening(self) -> Guess | None:
+        """"Belum kebuka tuh": yang terakhir dibuka dicoba lagi, bukan dijawab dengan alasan."""
+        last = next(iter(reversed(self.talk.recent)), None)
+        if last is None:
+            return None
+        kind, _, name = last.label.partition(" ")
+        action = {"file": "buka_file", "folder": "buka_folder"}.get(kind, "") if last.kind == "jendela" else "buka_app"
+        return Guess(action, name if last.kind == "jendela" else last.label, confidence=1.0, source="lokal") if action else None
 
     def _called_off(self, plan: Plan | None = None) -> dict[str, Any]:
         """Semua yang diminta dibatalkan di kalimat itu sendiri. Yang terlanjur dibuka ditawarkan untuk ditutup."""
@@ -496,6 +511,8 @@ class Engine(Learning, Scheduling, Reminding):
 
     def _carry_out(self, plan: Plan, text: str, source: str, asks: tuple[tuple[Guess, Question], ...] = ()) -> dict[str, Any]:
         """Memastikan isi setiap langkah. Yang jelas dikerjakan, yang belum jelas ditanyakan."""
+        if lesson := next((s for s in plan.steps if s.action == LESSON), None):
+            return self._besides(lesson, replace(plan, steps=tuple(s for s in plan.steps if s.action != LESSON)), text, source, asks)
         now, scene, alone = self.ctx.now(), self._scene(), len(plan.steps) == 1 and not asks
         ready: list[Command] = []
         open_: list[tuple[Guess, Question]] = []
@@ -505,6 +522,9 @@ class Engine(Learning, Scheduling, Reminding):
         wanted = [part for s in steps.own_times(list(wanted), self._without_request(text), now) for part in self._apart(s, text, scene, now)]
         alone = alone and len(wanted) == 1
         for step in wanted:
+            if step.action in ("jalankan_mode", *routines.OPENS.values(), "buka_file") and (taught := self._taught(step, text)):
+                ready += taught
+                continue
             found = steps.settle(step, text, scene, self.ctx.catalog, now, alone)
             if isinstance(found, Command) and found.action == "buka_folder":
                 found = desktop.locate(self.ctx, found)
@@ -519,6 +539,17 @@ class Engine(Learning, Scheduling, Reminding):
             else:
                 open_.append((step, found))
         return self._settled(_merged(ready), [*open_, *asks], text, plan, source)
+
+    def _besides(self, lesson: Guess, rest: Plan, text: str, source: str, asks: tuple[tuple[Guess, Question], ...]) -> dict[str, Any]:
+        """"Simpan mode nugas isinya X, sekarang buka Y": Y dikerjakan dulu, lalu ajarannya ditunjukkan untuk disetujui."""
+        first = self._carry_out(rest, text, source, asks) if rest.steps else None
+        if first is None:
+            return self._understood(lesson, text)
+        if first["confirm"]:
+            return {**first, "message": f"{first['message']} Soal \"{lesson.target}\", ajari lagi setelah ini, ya."}
+        then = self._understood(lesson, text)
+        asked = then["message"].replace(" ini?", f" {' dan '.join(filter(None, (', '.join(then['details'][:-1]), then['details'][-1])))}?") if then["confirm"] else then["message"]
+        return {**then, "message": f"{first['message']} {asked}", "details": first["details"], "steps": first["steps"], "plan": first["plan"], "options": [*first["options"], *then["options"]]}
 
     def _apart(self, step: Guess, text: str, scene: steps.Scene, now: datetime) -> list[Guess]:
         """Satu nama yang tidak dikenal tidak boleh menahan nama lain yang jelas ada."""
@@ -624,6 +655,10 @@ class Engine(Learning, Scheduling, Reminding):
                 label, mode = routines.wanted(job.text) or " ".join(own), None
             if len(job.commands) == 1 and not job.asks and not job.rows:
                 return self._ask_habit(label, mode)
+            named = tuple(i for c in job.commands if c.action in ("buka_app", "buka_situs", "buka_folder") for i in c.items if i.kind in routines.OPENS)
+            if named and not _PREPARE.search(job.text):  # "buka illustrator sama spotify, mau nugas nih": isinya sudah disebut sendiri
+                reply, key = self._begin(replace(job, commands=tuple(c for c in job.commands if c is not command))), routines.key(mode) if mode else routines.phrase_key(label)
+                return {**reply, "options": [*reply["options"], self._button(f"Ingat untuk \"{label}\"", lambda _, k=key, n=label, i=named: self._learn(k, n, i))]} if reply["status"] == "selesai" else reply
             self._learning = (label, time.monotonic() + TOKEN_LIFE, mode)
             job = replace(job, commands=tuple(c for c in job.commands if c is not command), rows=(*job.rows, _row(self._label(command), "lewat", f"Untuk \"{label}\" aku belum tahu apa yang kamu buka. Sebut saja appnya, nanti kuingat.")))
         if len(job.commands) > 1 and any(c.action == "susun_jadwal" for c in job.commands):
@@ -740,6 +775,8 @@ class Engine(Learning, Scheduling, Reminding):
             shown()
         self.talk.remember(opened, closed)
         self._did = [*self._did[-20:], *((time.monotonic(), i) for c, r in zip(commands, rows) if r["state"] == "selesai" and c.action in routines.OPENS.values() for i in c.items if i.kind in routines.OPENS)]
+        if [c.action for c in commands] == ["cek_app"] and done and self.talk.just_said(launch.open_now(self.ctx) or done[0]):
+            done[0] = f"{done[0]} Itu kubaca langsung dari Windows, dan hasilnya tetap sama."
         halted = self._halt.is_set()
         if again and ACTIONS[again[0].action].permission == "hijau":
             options.append(("Coba lagi", _Job(tuple(again), job.text, job.meaning, source="klik", habits=False)))

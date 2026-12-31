@@ -24,7 +24,7 @@ _FORGET = re.compile(r"^(?:tolong\s+)?(?:lupain|lupakan|hapus\s+rutinitas)\s+(?:
 _LIST = re.compile(r"\b(?:apa (?:aja|saja)|daftar|lihat|liat)\b.*\b(?:rutinitas|ajarin|ajarkan|ajari)\b|\b(?:rutinitas(?:ku)?|di\s?ajar(?:i|in|kan)|kuajar(?:i|in|kan))\b.*\bapa (?:aja|saja)\b|^rutinitas(?:ku)?$", re.I)
 _WANT = re.compile(r"^(?:(?:aku|gw|gue|saya)\s+)?(?:lagi\s+)?(?:mau|mo|pengen|pgn|pingin|ingin|waktunya|saatnya)\s+(.+)$", re.I)
 _SAYS = re.compile(r"\b(?:kalau|kalo|klo|tiap|setiap|pas|saat|waktu)\s+(?:kali\s+)?(?:nanti\s+)?(?:aku|gw|gue|saya)\s+(?:bilang|ketik|ngomong|nulis|tulis|sebut|panggil)\b", re.I)
-_MEANS = re.compile(rf"[\"'“‘](\w[^\"'“”‘’]*)[\"'”’]\s*(?:(?:itu|artinya|berarti|maksudnya|kamu|lu|lo|tolong)\s+|[=:]\s*)+({_VERB}\b.*?)(?=[.!?](?:\s|$)|$)", re.I)
+_MEANS = re.compile(rf"[\"'“‘](\w[^\"'“”‘’]*)[\"'”’]\s*(?:(?:itu|artinya|berarti|maksudnya|kamu|lu|lo|tolong|buat|untuk|langsung)\s+|[=:,]\s*)+({_VERB}\b.*?)(?=[.!?](?:\s|$)|$)", re.I)
 """Nama kegiatannya ditulis dalam tanda kutip: "'mulai ngedit' itu buka fl studio sama chrome"."""
 _PURPOSE = re.compile(r"\b(?:buat|untuk|biar|supaya)\b.*$", re.I)
 _NOT_TEACHING = re.compile(r"\b(?:ingat(?:kan|in)|inget(?:in|kan)|diingat(?:kan|in)|diinget(?:in|kan)|jangan|tanpa|kok|kenapa|knp|gimana)\b", re.I)

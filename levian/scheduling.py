@@ -40,6 +40,8 @@ _FRESH = re.compile(r"\b(?:dari (?:nol|awal)|ulang semua(?:nya)?|reset)\b", re.I
 _NOT_DONE = re.compile(r"\b(?:belum|belom|blm|gak?|nggak|tidak)\s+(?:sempat |sempet |jadi |ke|ku|aku |di)*(?:kerja(?:in|kan)?|sentuh|mulai|garap|belajar)\w*\b|\b(?:skip|kelewat|terlewat|bolong)\b", re.I)
 _OTHER = re.compile(r"\b(?:buka|tutup|cari|main|cek|putar|puter|matiin|kunci)(?:in|kan)?\b|\?\s*$", re.I)
 
+_ELSE = re.compile(rf"\b(?:kok|kenapa)\s+(?:malah|jadi)\b|\b(?:buka|tutup|cari|main|putar|puter|play|matiin|kunci|catat|simp[ae]n)(?:in|kan)?\b(?!\s+(?:\w+\s+)?{_PLAN_WORD})|\bcek(?:in)?\s+(?:\w+\s+)?tugas", re.I)
+"""Permintaan lain di pesan yang sama. Kalau ada, seluruh pesannya dibaca otak, supaya tidak ada yang tertelan."""
 
 _NO_NAME = set("semua semuanya agenda agendaku kegiatan kegiatanku aktivitas kerjaan kerjaanku tugasku tugasnya jadwal mulai sampai sampe hari buat bantu bantuannya coba bisa gak nggak bikin oke deh saya anda kamu levian selamat malam pagi "
                "siang sore mohon tolong terima kasih makasih halo hai yaudah belajar ngerjain kerjain ngerjainnya mengerjakan pengerjaan besok lusa apakah melakukannya sekarang nanti ulang lagi lanjut".split())
@@ -87,6 +89,8 @@ class Scheduling:
             return self._start(Command("susun_jadwal", text=agenda.said_after(draft[1], text)), text)
         if one := self._asked_when(text):
             return self._start(one, text)
+        if _ELSE.search(text):
+            return None
         if self._asks_schedule(text) and not _ADDS.search(text) and not self._one_event(text) and not self._new_work(text) and not self._first_event(text):
             return self._start(Command("susun_jadwal", text=agenda.said_after(Command("susun_jadwal"), text, fresh=bool(_FRESH.search(text)))), text)
         if _SHOW.search(text) or self._busy(text):

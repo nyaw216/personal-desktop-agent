@@ -92,6 +92,11 @@ class Talk:
         hits = [o for o in options if said and all(w in o["label"].lower() for w in said)]
         return hits[0]["token"] if len(hits) == 1 and len(options) > 1 else None
 
+    def just_said(self, message: str) -> bool:
+        """Jawaban Levian sebelum ini memuat hal yang sama."""
+        last = next((r["text"] for r in reversed(self._memory.messages(self.chat, 4) if self.chat else []) if r["role"] == "levian"), "")
+        return bool(message) and message in last
+
     def scene(self, visible: tuple[Item, ...], hidden: tuple[Item, ...]) -> Scene:
         rows = self._memory.messages(self.chat, 9) if self.chat else []
         return Scene(visible, hidden, self.recent, " \n".join(r["text"] for r in rows[:-1]))
@@ -106,6 +111,9 @@ class Talk:
             lines.append(f"Sedang diputar di Spotify: {scene.playing}")
         if scene.recent:
             lines.append(f"Tadi Levian membuka: {', '.join(i.label for i in scene.recent)}")
+        taught = [f"{r['label']} ({', '.join(s[2] for s in r['steps'][:5])})" for r in self._memory.routines() if r["key"].startswith("=")]
+        if taught:
+            lines.append(f"Kegiatan yang diajarkan user: {'; '.join(taught[-12:])}")
         titles = {t["id"]: t["title"] for t in self._memory.tasks()}
         planned = [f"{b['start'][8:10]}/{b['start'][5:7]} {b['start'][11:16].replace(':', '.')} {titles[b['task']]}" for b in self._memory.blocks() if b["end"] > now.isoformat() and b["task"] in titles]
         if planned:

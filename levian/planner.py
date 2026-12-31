@@ -95,9 +95,17 @@ def _overlap(a: Span, b: Span) -> bool:
     return a[0] < b[1] and b[0] < a[1]
 
 
+_BEGINS = re.compile(r"(?:mau\s+)?(?:lanjut(?:in|kan)?|mulai|sesi)\s+(?:ngerjain|kerjain|mengerjakan|garap|nggarap|nulis|menulis|belajar|baca|membaca|nyicil|ngoding|revisi|bikin|nugas)\b", re.I)
+"""Mulai bekerja pada satu jam: waktunya jam mulai, bukan tenggat."""
+
+
+def begins(title: str) -> bool:
+    return bool(_BEGINS.match(title))
+
+
 def is_event(title: str, lasts: int = 0) -> bool:
     """Rapat dan kelas terjadi pada jamnya; laporan dikerjakan sebelum tenggatnya. Yang disebut "jam 9 sampai 12" juga terjadi pada jamnya."""
-    return lasts > 0 or bool(_EVENT.search(title)) and not _WORK.search(title)
+    return lasts > 0 or begins(title) or bool(_EVENT.search(title)) and not _WORK.search(title)
 
 
 def effort(title: str, event: bool, learned: dict[str, int] = {}) -> int:  # noqa: B006

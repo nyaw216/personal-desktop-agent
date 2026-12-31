@@ -3,15 +3,18 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime
 from functools import lru_cache
 from typing import Any
 
-from levian.contracts import ACTIONS, Catalog, Guess, Plan
+from levian.contracts import ACTIONS, LESSON, Catalog, Guess, Plan
 from levian.planner import DAYS
 
 MAX_STEPS = 6
 DAY_NAMES = ("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu")
+_CHOICES = {k: v.description for k, v in ACTIONS.items()} | {
+    LESSON: "Mengingat isi satu kegiatan supaya nanti cukup disebut namanya. Target: nama kegiatannya. Dengan: app, situs, game, atau folder yang dibuka, pisahkan dengan koma."}
 _FIELDS = {"kecuali": "exclude", "di": "where", "dengan": "using", "waktu": "time"}
 SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -19,7 +22,7 @@ SCHEMA: dict[str, Any] = {
         "maksud": {"type": "string"},
         "langkah": {"type": "array", "items": {
             "type": "object",
-            "properties": {"aksi": {"type": "string", "enum": list(ACTIONS)}, "target": {"type": "string"}, **{k: {"type": "string"} for k in _FIELDS}},
+            "properties": {"aksi": {"type": "string", "enum": list(_CHOICES)}, "target": {"type": "string"}, **{k: {"type": "string"} for k in _FIELDS}},
             "required": ["aksi", "target", *_FIELDS],
             "additionalProperties": False}},
         "jawab": {"type": "string"},
@@ -57,6 +60,10 @@ _EXAMPLES: tuple[tuple[str, dict[str, Any]], ...] = (
      {"maksud": "Ingin tahu ada update game di Steam.", "langkah": [], "jawab": "Itu tidak bisa kulihat, aku tidak bisa membaca isi Steam. Cek di Steam, menu Library lalu Downloads; kalau ada update, namanya muncul di sana."}),
     (_SCENE + "lah belum kebuka, foldernya mana? yang modul statistika itu loh",
      {"maksud": "Mengulang permintaan membuka folder modul statistika.", "langkah": [{"aksi": "buka_folder", "target": "modul statistika"}], "jawab": "Maaf, ini kucoba lagi."}),
+    (_SCENE + "simpen ya, tiap aku bilang lembur itu buka chrome sama spotify. sekarang tutup word dulu",
+     {"maksud": "Mengajari kegiatan lembur (Chrome dan Spotify), lalu tutup Word.", "langkah": [{"aksi": LESSON, "target": "lembur", "dengan": "chrome, spotify"}, {"aksi": "tutup_app", "target": "word"}], "jawab": "Siap."}),
+    ("[Keadaan]\nApp terbuka: Google Chrome\nKegiatan yang diajarkan user: rekap kas (Excel, Chrome)\n[Pesan]\nudah waktunya rekap kas nih, tolong jalankan ya",
+     {"maksud": "Menjalankan kegiatan rekap kas yang pernah diajarkan.", "langkah": [{"aksi": "jalankan_mode", "target": "rekap kas"}], "jawab": "Gas."}),
     ("bukain jurnal gizi.pdf trus terjemahin isinya ya", {"maksud": "Buka jurnal gizi.pdf dan terjemahkan isinya.", "langkah": [{"aksi": "buka_file", "target": "jurnal gizi.pdf"}], "jawab": "Isinya tidak bisa kubaca, jadi terjemahannya belum bisa kubantu."}),
     ("bikinin pantun buat ultah temen kos dong", {"maksud": "Minta dibuatkan pantun ulang tahun.", "langkah": [], "jawab": "Beli bakwan di depan kos,\nmakannya sambil main catur.\nSelamat ulang tahun, bos,\nsemoga rezekimu makin lancar mengucur!"}),
     ("matiin notifikasi dong mau fokus", {"maksud": "Ingin notifikasi mati.", "langkah": [{"aksi": "buka_app", "target": "Setelan Jangan Ganggu"}], "jawab": "Biar fokus, ya."}),
@@ -88,7 +95,7 @@ SCOLD = ("(Catatan: jawabanmu barusan berjanji mengerjakan sesuatu padahal langk
 
 @lru_cache(1)
 def system() -> str:
-    actions = "\n".join(f"- {k}: {v.description}" for k, v in ACTIONS.items())
+    actions = "\n".join(f"- {k}: {v}" for k, v in _CHOICES.items())
     examples = "\n\n".join(f"{t if t.startswith('[') else '[Pesan]' + chr(10) + t}\n-> {json.dumps(a, ensure_ascii=False)}" for t, a in _EXAMPLES)
     return (
         "Kamu Levian, asisten laptop pribadi: hangat, cekatan, jujur. Kamu membaca keadaan laptop, obrolan sebelumnya, dan pesan user (bahasa Indonesia santai, sering disingkat, salah ketik, "
@@ -111,6 +118,7 @@ def system() -> str:
         "- Lanjut, kerjain, atau resume tugas suatu mata kuliah -> buka_proyek. Slide, pdf, ppt, atau dokumen tertentu -> buka_file; menanyakan letaknya -> cari_file.\n"
         "- tambah_tugas hanya bila tenggatnya disebut. Menanyakan ada tugas atau deadline apa -> cek_tugas. Tugas udah, kelar, dicoret, disetor, atau minta dihapus dari daftar -> tandai_selesai.\n"
         "- jalankan_mode hanya untuk kegiatan (main, ngoding, nugas); bila nama app disebut -> buka_app; bila judul game disebut -> main_game.\n"
+        f"- Minta diingat bahwa suatu sebutan berarti membuka app tertentu (\"simpan mode X isinya Y\", \"kalau aku bilang X, buka Y\") -> {LESSON}, bukan catat. Nama di \"Kegiatan yang diajarkan user\" -> jalankan_mode dengan nama itu.\n"
         "- Lemot, patah-patah, panas, berisik -> cek_laptop. Sudah aman di-commit, di-push, disimpan, atau dimatikan belum -> status_git.\n"
         "- Minta dipanggil, dicolek, atau dibangunkan nanti -> ingatkan. Memo atau simpan ide -> catat. Menata layar untuk kuis -> jalankan_mode kuis.\n"
         "- tutup_app hanya bila user menyudahi app itu. Menyetel musik di app tertentu -> buka_app.\n"
@@ -229,11 +237,19 @@ def message(text: str, scene: str = "") -> str:
     return f"{scene}[Pesan]\n{text}"
 
 
+_INNER = re.compile(rf"\[(?:Keadaan|Obrolan|Pesan)\]|\b(?:{'|'.join(k for k in _CHOICES if '_' in k)})\b|\blangkah(?:nya)? kosong\b", re.I)
+
+
+def _outer(say: str) -> str:
+    """Kalimat yang menyebut istilah di dalam perintah ini tidak berarti apa-apa bagi user."""
+    return " ".join(s for s in re.split(r"(?<=[.!?])\s+", say) if not _INNER.search(s)) if _INNER.search(say) else say
+
+
 def read(answer: Any, source: str) -> Plan:
     """Jawaban otak menjadi rencana. Melempar ValueError, KeyError, atau TypeError bila bentuknya salah; aksi karangan dibuang."""
     steps = tuple(Guess(str(s["aksi"]), str(s["target"])[:500], confidence=1.0, source=source, **{ours: str(s.get(theirs) or "")[:200] for theirs, ours in _FIELDS.items()})
-                  for s in answer["langkah"][:MAX_STEPS] if s["aksi"] in ACTIONS)
-    return Plan(str(answer["maksud"])[:300], steps, str(answer["jawab"])[:1500])
+                  for s in answer["langkah"][:MAX_STEPS] if s["aksi"] in _CHOICES)
+    return Plan(str(answer["maksud"])[:300], steps, _outer(str(answer["jawab"])[:1500]))
 
 
 def partial(raw: str, key: str) -> str:

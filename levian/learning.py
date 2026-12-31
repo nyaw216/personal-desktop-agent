@@ -17,7 +17,7 @@ from levian import habits, routines
 from levian.actions import desktop, launch
 from levian.actions.base import Choice, Context
 from levian.config import DEFAULTS
-from levian.contracts import Command, Item, Question
+from levian.contracts import Command, Guess, Item, Question
 from levian.privacy import red
 from levian.router import steps
 from levian.router.resolve import THRESHOLD, resolve
@@ -113,6 +113,28 @@ class Learning:
         if row := next((r for r in memory.routines() if r["key"] in self._phrases(text)), None):
             return self._run_routine(row["steps"])
         return None
+
+    def _understood(self, step: Guess, text: str) -> dict[str, Any]:
+        """Ajaran yang ditangkap otak dari kalimat bebas. Yang ikut hanya benda yang memang disebut user, dan tetap menunggu satu persetujuan."""
+        name = step.target.strip(" .,!?\"'“”‘’")
+        items = tuple(i for i in routines.steps_in(step.using, self.ctx.catalog, self._folder)[0] if i.kind == "folder" or i.id in text.lower() or steps._mentioned(i, text, self.ctx.catalog))
+        if not items and _JUST_NOW.search(text):
+            items = self._just_opened()
+        if routines.words(name) and items:
+            return self._propose(routines.Lesson(name, items))
+        if not routines.words(name):
+            return self._reply("pilih", "Boleh. Nama kegiatannya apa, dan apa saja yang dibuka? Misalnya \"kalau mulai kerja, buka chrome sama word\".")
+        self._learning = (name, time.monotonic() + TOKEN_LIFE, self._built_in(name))
+        return self._reply("pilih", f"Boleh. Yang dibuka untuk \"{name[:60]}\" apa saja? Sebut app, situs, atau foldernya, nanti kuingat.")
+
+    def _taught(self, step: Guess, text: str) -> list[Command]:
+        """Kegiatan yang pernah diajarkan, disebut di tengah kalimat biasa: "bisakah Anda menjalankan Laporan Bulanan itu?" Kosong bila bukan."""
+        wanted, said = set(routines.words(step.target)), set(routines.words(text))
+        for row in self.ctx.memory.routines():
+            name = set(routines.words(row["label"]))
+            if row["key"].startswith("=") and name and (name == wanted or step.action == "jalankan_mode" and (name <= wanted or name <= said and not wanted <= said)):
+                return routines.commands(Item(*s) for s in row["steps"])
+        return []
 
     @staticmethod
     def _phrases(text: str) -> set[str]:

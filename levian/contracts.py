@@ -62,6 +62,9 @@ REFUSALS: dict[str, str] = {
 }
 LABELS: tuple[str, ...] = (*ACTIONS, *REFUSALS)
 
+LESSON = "ingat_kegiatan"
+"""Hanya bisa dipilih otak: bukan aksi di laptop, melainkan ajaran yang ditunjukkan dulu lalu disetujui user."""
+
 MODES: dict[str, tuple[str, ...]] = {
     "main": ("main", "main game", "gaming", "ngegame", "mabar"),
     "ngoding": ("ngoding", "coding", "vibecoding", "vibecode", "koding"),

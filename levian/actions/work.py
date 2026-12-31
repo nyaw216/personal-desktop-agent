@@ -203,9 +203,12 @@ def open_file(ctx: Context, cmd: Command) -> Outcome:
     if not found:
         raise ActionError(_sealed(cmd.text) or f"Tidak ada file yang cocok dengan \"{cmd.text}\" di Documents, Desktop, atau Downloads.")
     path = found[0].path
+    seen = next((w.title for w in win.windows() if not w.folder and len(path.stem) > 3 and path.stem.lower() in w.title.lower()), "")
     note = _open_file(ctx, path, cmd.using)
+    where = f" di {cmd.using.label}" if cmd.using and not note else ""
+    said = f"{path.name} sebenarnya sudah terbuka, judul jendelanya \"{seen[:80]}\". Kubuka lagi{where} supaya muncul di depan." if seen else f"{path.name} sudah kubuka{where}."
     others = () if exact else tuple((f.path.name, Command("buka_file", text=str(f.path), source="klik")) for f in found[1:3])
-    return Outcome(f"{path.name} sudah kubuka.{note}", options=others, proof=[path.stem], failed=f"Windows sudah kuminta membuka {path.name}, tapi jendelanya belum terlihat.")
+    return Outcome(f"{said}{note}", options=others, proof=[path.stem], failed=f"Windows sudah kuminta membuka {path.name}, tapi jendelanya belum terlihat.")
 
 
 # Tugas dan pengingat

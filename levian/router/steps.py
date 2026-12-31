@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from levian.contracts import ACTIONS, Catalog, Command, Guess, Item, Plan, Question
+from levian.planner import begins
 from levian.routines import addresses
 from levian.sources import study
 
@@ -344,7 +345,7 @@ def _free(step: Guess, text: str, catalog: Catalog) -> Command | Question:
     return Command(step.action, text=target, source=step.source, using=single)
 
 
-_OPENER = re.compile(r"\b(?:pakai|pake|pakek|lewat|via|dengan|using|with|di|in)\s+(?:app\s+|aplikasi\s+)?", re.I)
+_OPENER = re.compile(r"\b(?:(?:meng)?gunakan|gunain|memakai|makai|pakai|pake|pakek|lewat|via|dengan|using|with|di|in)\s+(?:app\s+|aplikasi\s+)?", re.I)
 
 
 def opened_with(target: str, text: str, catalog: Catalog) -> tuple[str, Item | None]:
@@ -429,6 +430,8 @@ def settle(step: Guess, text: str, scene: Scene, catalog: Catalog, now: datetime
         step = replace(step, action="cek_tugas", target="", time="")
     if step.source != "lokal" and step.action in ("tambah_tugas", "ingatkan") and not timeparse.find(text) and not timeparse.repeats(text) and not _REMIND.search(text):
         return Question("Belum ada yang kucatat, karena tidak ada waktunya di pesanmu. Kalau mau dicatat atau diingatkan, sebut kapan.")  # waktu karangan otak tidak pernah dipakai
+    if step.action == "cek_app" and alone:
+        return Command(step.action, tuple(_names(text, catalog, "app").values()), source=step.source)  # "Word jalan nggak?" dijawab untuk Word dulu
     if step.action in FREE:
         if alone and step.action == "buka_folder" and len(said := _names(text, catalog, "matkul", "proyek")) == 1 and (guessed := _names(step.where, catalog, "matkul", "proyek")) and not set(guessed) & set(said):
             step = replace(step, where=next(iter(said.values())).label)  # tempat yang disebut user mengalahkan yang diingat otak
@@ -476,6 +479,12 @@ def _file_name(found: re.Match[str]) -> str:
     return " ".join(w for w, _, _ in tokens(found[0]) if w not in PENGISI | SAMBUNG and w not in ("file", "slide", "dokumen", found[2].lower())) + f".{found[2].lower()}"
 
 
+_PLAY = re.compile(r"\b(?:play|(?:di)?(?:puter|putar|setel)(?:in|kan|lah)?)\s+(?!film|video|youtube)(.+)", re.I)
+_PLAY_NOISE = re.compile(r"\b(?:lagu(?:nya)?|musik(?:nya)?|playlist(?:nya)?|dong|donk|ya+|yak|nih|sih|deh|aja|juga|sekarang|yang|di spotify|biar\b.*|buat\b.*|supaya\b.*)\b|[.!?,]+", re.I)
+_ASKED_AT_START = re.compile(r"\b(?:ing[ae]t(?:in|kan)|colek(?:in)?|bangunin|panggil(?:in)?|kabar(?:in|i))\b", re.I)
+_DUE = re.compile(r"\b(?:deadline|tenggat|due|(?:di|ke)?kumpul\w*|ngumpul\w*|submit)\b", re.I)
+
+
 def completed(plan: Plan, text: str, catalog: Catalog) -> Plan:
     """Permintaan yang jelas tertulis ("... sekalian tutup steam") tetapi terlewat oleh otak ditambahkan kembali."""
     if not plan.steps and _SAFE_TO_LEAVE.search(text):  # soal pekerjaan yang bisa hilang diperiksa, bukan dikira-kira
@@ -498,6 +507,12 @@ def completed(plan: Plan, text: str, catalog: Catalog) -> Plan:
         plan = replace(plan, steps=tuple(replace(s, action="tambah_tugas", target=untimed(s.target)) if s.action == "tandai_selesai" and s.source != "lokal" and not _HAPUS.search(text) else s for s in plan.steps))
     if not re.search(r"\bcatatan\b", text, re.I):  # yang punya waktu harus muncul di daftar tugas dan diingatkan, bukan tenggelam di catatan
         plan = replace(plan, steps=tuple(replace(s, action="tambah_tugas", target=untimed(s.target)) if s.action == "catat" and s.source != "lokal" and timeparse.find(s.target if len(plan.steps) > 1 else f"{s.target}, {text}") else s for s in plan.steps))
+    if _ASKED_AT_START.search(text) and not _DUE.search(text) and not any(s.action == "ingatkan" for s in plan.steps):  # "jam 8 mau lanjut nulis, ingetin pas waktunya"
+        plan = replace(plan, steps=tuple(replace(s, action="ingatkan") if s.action == "tambah_tugas" and begins(s.target) else s for s in plan.steps))
+    if plan.steps and not any(s.action in ("putar_lagu", "atur_suara") for s in plan.steps):
+        song = next((" ".join(_PLAY_NOISE.sub(" ", m[1]).split()) for p in clauses(surviving(text)) if (m := _PLAY.search(p))), "")
+        if len(song) > 2 and not _names(song, catalog, "app", "game", "situs"):
+            plan = replace(plan, steps=(*plan.steps, Guess("putar_lagu", song, source=plan.steps[0].source)))
     if any(s.action == "tutup_app" and _ALL.search(s.target) for s in plan.steps) or _WHY_ASKED.search(text) and not asked(text):
         return plan
     safe, banned, extra = kept(text, catalog), {i for _, i in barred(text, catalog)}, []

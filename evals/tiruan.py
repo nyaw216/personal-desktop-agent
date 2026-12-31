@@ -42,9 +42,14 @@ TAUGHT = {"main": {"apps": ["Steam", "Discord", "Spotify"]}, "ngoding": {"apps":
 
 
 def _theirs(own: dict[str, Any]) -> Catalog:
-    found = {k: App(k, name) for name in own["app"] if (k := re.sub(r"\W", "", name.lower()))}
+    ours = {"fileexplorer", "windowsexplorer", "taskmanager", "commandprompt", "cmd", "settings", "setelan"}  # sudah disediakan laptopnya
+    found = {k: App(k, name) for name in own["app"] if (k := re.sub(r"\W", "", name.lower())) and k not in ours}
     games = {k: App(k, name) for name in own.get("game", ()) if (k := re.sub(r"\W", "", name.lower()))}
     return Catalog(app=entries(found, {}), game=game_entries(games))
+
+
+_READERS = ((".pdf", ("acrobat", "foxit", "pdf", "edge", "chrome")), (".docx.doc.rtf.odt", ("word", "wps", "libreoffice")), (".xlsx.xls.csv.ods", ("excel", "wps", "libreoffice")), (".pptx.ppt.odp", ("powerpoint", "wps", "libreoffice")),
+            (".png.jpg.jpeg.heic", ("photos", "photoshop", "paint")), (".mp4.mov.mkv.mp3.wav", ("vlc", "mediaplayer", "spotify")), (".txt.md.log", ("notepad",)), (".psd", ("photoshop",)), (".ai", ("illustrator",)))
 
 
 class Laptop:
@@ -111,6 +116,11 @@ class Laptop:
         if not old or title:
             self.windows.append(Window(next(self.ids), f"{title} - {app.name}" if title else app.name, pid))
 
+    def _reader(self, suffix: str) -> str | None:
+        """App bawaan untuk satu jenis berkas di laptop ini, seperti yang dipilihkan Windows."""
+        wanted = next((names for kinds, names in _READERS if suffix in kinds), ())
+        return next((key for name in wanted for key in self.ctx.apps if name in key), None)
+
     def _startfile(self, thing: Any) -> None:
         text = str(thing)
         if text.startswith("shell:AppsFolder"):
@@ -127,6 +137,8 @@ class Laptop:
             self.windows.append(Window(next(self.ids), game.name, pid))
         elif Path(text).is_dir():
             self.windows.append(Window(next(self.ids), Path(text).name, 8, folder=True))
+        elif reader := self._reader(Path(text).suffix.lower()):
+            self.start(reader, Path(text).name)
         else:
             pid = next(self.ids)
             self.processes[pid] = r"c:\windows\penampil.exe"

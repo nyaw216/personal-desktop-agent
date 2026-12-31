@@ -21,6 +21,21 @@ _FORMAL = [(re.compile(rf"\b{a}(?=(?:kan)?\b)", re.I), b) for a, b in {
 _ASKING = re.compile(r"\b(?:tolong|mohon|bantu\w*|bisa(?:kah)?|dapat(?:kah)?|boleh(?:kah)?|minta|ingin|mau|untuk|silakan|coba|perlu)\b(?:(?!\bcara|[.!?\n]).){0,60}$", re.I)
 
 
+_SHORT = {short: full for row in (
+    "bka buka", "bkain bukain", "bkin bikin", "bkn bukan", "blg bilang", "blng bilang", "blm belum", "blom belum", "bsk besok", "bs bisa", "bsa bisa", "bgt banget", "bngt banget", "cb coba", "cba coba", "cri cari", "criin cariin",
+    "dgn dengan", "dlu dulu", "dl deadline", "gmn gimana", "gmna gimana", "hrs harus", "ingtin ingetin", "ingtkan ingatkan", "jd jadi", "jdi jadi", "jdwl jadwal", "jdwlin jadwalin", "jdwalin jadwalin", "jgn jangan", "jgan jangan",
+    "klo kalau", "klw kalau", "klu kalau", "kmrn kemarin", "knp kenapa", "knpa kenapa", "krjain kerjain", "ngrjain ngerjain", "krn karena", "krna karena", "lgsg langsung", "lgsng langsung", "lngsng langsung", "mlm malam", "mggu minggu",
+    "mnta minta", "msh masih", "mksd maksud", "nti nanti", "ntr nanti", "pke pake", "sblm sebelum", "stlh setelah", "sdh sudah", "udh udah", "skrg sekarang", "skrng sekarang", "skg sekarang", "sklian sekalian", "skalian sekalian",
+    "sm sama", "smua semua", "smw semua", "sy saya", "tdk tidak", "td tadi", "tdi tadi", "tgs tugas", "tlg tolong", "tlong tolong", "tp tapi", "tpi tapi", "trs terus", "trus terus", "ttup tutup", "utk untuk", "yg yang", "yng yang",
+) for short, full in (row.split(),)}
+_SPELL = re.compile(rf"[\"'“‘][^\"'“”‘’]*[\"'”’]|(?<![\w.@/\\-])(?:{'|'.join(sorted(_SHORT, key=len, reverse=True))})(?![\w@/\\-]|\.\w)", re.I)
+
+
+def spelled(text: str) -> str:
+    """Singkatan chat ditulis lengkap di pintu masuk, supaya semua aturan sesudahnya membaca hal yang sama. Nama file, alamat, dan yang dikutip tidak disentuh."""
+    return _SPELL.sub(lambda m: _SHORT.get(m[0].lower(), m[0]) if not (m[0].isupper() and len(m[0]) > 1 and not text.isupper()) else m[0], text)
+
+
 def plainly(text: str) -> str:
     """"Apakah Anda bisa membukakan Excel" menjadi "... bukakan Excel". Bentuk baku hanya diubah bila ia permintaan, bukan cerita."""
     for formal, plain in _FORMAL:
