@@ -291,7 +291,7 @@ def test_why_a_task_is_on_that_day_comes_from_the_schedule(week, saved):
     day = next(d for d, _, title in sessions(replies[0]) if "Laporan" in title).split(",")[0]
     told = e.command(f"kenapa laporan ditaruh hari {day.split('(')[-1].lower()}?")
     assert "Laporan praktikum jarkom tenggatnya" in told["message"] and "malam ini dan Sabtu kamu minta kosong" in told["message"]
-    assert "terisi Resume jurnal NLP yang tenggatnya lebih dekat" in told["message"]
+    assert "terisi Resume jurnal NLP yang tenggatnya lebih dekat" in told["message"] and ("bilang \"oke\"" in told["message"]) != saved
 
 
 def test_why_on_a_day_without_that_task_is_corrected(week):

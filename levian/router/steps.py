@@ -18,7 +18,7 @@ from levian.routines import addresses
 from levian.sources import study
 
 from . import timeparse
-from .resolve import _HAPUS, _LARANG, PENGISI, SAMBUNG, THRESHOLD, _disebut, match, resolve, through, tokens
+from .resolve import _HAPUS, _LARANG, HARUS_JADI, PENGISI, SAMBUNG, THRESHOLD, _disebut, match, resolve, through, tokens
 
 
 @dataclass(frozen=True)
@@ -154,6 +154,21 @@ def barred(text: str, catalog: Catalog) -> set[tuple[str, str]]:
 
 def _content(text: str) -> list[str]:
     return [t for t, _, _ in tokens(text) if t not in _EMPTY]
+
+
+_JOT = re.compile(rf"\b(?:catat|catet|ing[ae]t|note)\w*|{HARUS_JADI.pattern}", re.I)
+
+
+def untimed(title: str) -> str:
+    """"backup data besok jam 9" → "backup data". Waktunya sudah disimpan sendiri."""
+    for a, b in reversed(timeparse.groups(title)):
+        title = f"{title[:a]} {title[b:]}"
+    bare = re.sub(r"^\W*(?:deadline|tenggat|dl)\b\W*|(?:\W|\b(?:pada|di|jam|sampai|untuk|buat|hari|tanggal|tgl)\b)+$", "", " ".join(title.split()), flags=re.I)
+    return bare.strip(" ,.:") or title.strip()
+
+
+def names_mode(text: str, catalog: Catalog) -> bool:
+    return bool(match(text, [("mode", e) for e in catalog.mode]))
 
 
 def surviving(text: str) -> str:
@@ -307,8 +322,6 @@ def _free(step: Guess, text: str, catalog: Catalog) -> Command | Question:
         if not _folder_words(target):
             return Question("Folder yang mana? Sebut namanya.", needs="isi")
         return Command(step.action, text=target, where=where, using=app, source=step.source)
-    if step.action == "atur_suara" and _ONE_SOUND.search(text):
-        return Question("Yang bisa kuatur hanya volume seluruh laptop, bukan per app, jadi belum ada yang kuubah. Untuk musiknya saja, geser volume di dalam Spotify atau pemutarnya.", refused=True)
     if step.action == "atur_suara":  # kata user lebih dipercaya daripada terjemahan otak: "skip" bukan "lanjut"
         heard = [k for k, pattern in SOUNDS if re.search(pattern, text, re.I)]
         meant = [k for k, pattern in SOUNDS if re.search(pattern, target, re.I)]
@@ -319,7 +332,13 @@ def _free(step: Guess, text: str, catalog: Catalog) -> Command | Question:
             target = heard[0]
     if ACTIONS[step.action].target == "wajib" and not target:
         return Question("Apa yang mau dicari?" if step.action in ("cari_web", "putar_lagu") else "Volumenya mau diapakan? Misalnya \"kecilin\", \"senyapkan\", atau \"30 persen\".", needs="isi")
-    single = next(iter(_names(text, catalog, "app").values()), None) if step.action == "atur_suara" and re.search(r"\b(?:suara|volume|vol)\b", text, re.I) else None
+    single = None
+    if step.action == "atur_suara" and not any(re.search(p, target, re.I) for k, p in SOUNDS if k in ("berikutnya", "sebelumnya", "jeda", "lanjut")):
+        owner = _names(text, catalog, "app")
+        only = bool(_ONE_SOUND.search(text))
+        single = next((i for i in owner.values() if only or any(w in text.lower() for w, _, _ in tokens(i.label) if len(w) > 2)), None)
+        if only and not single:
+            return Question("Volume app yang mana? Sebut namanya, misalnya \"kecilin volume spotify\".", needs="isi")
     if step.action == "cari_web":
         target, single = through(target, catalog)[0].strip() or target, through(text, catalog)[1]
     return Command(step.action, text=target, source=step.source, using=single)
@@ -404,6 +423,8 @@ def settle(step: Guess, text: str, scene: Scene, catalog: Catalog, now: datetime
         step = replace(step, target=_as_written(step.target, text))
     if step.action in ("tambah_tugas", "ingatkan") and _MAKE.search(text) and not timeparse.find(text) and not timeparse.repeats(text) and not _REMIND.search(text) and not _LISTED.search(text):
         step = replace(step, action="serahkan_ke_claude", target=text.strip(), time="")  # "bikinin laporan bulanan" minta dibuatkan, bukan dicatat
+    if step.action == "lihat_jadwal" and step.source != "lokal" and re.search(r"\btugas", text, re.I) and not re.search(r"\bjadwal|\bagenda", text, re.I):
+        step = replace(step, action="cek_tugas", target="")
     if step.action == "tambah_tugas" and not timeparse.find(text) and _ASKS_TASKS.search(text) and not _REMIND.search(text):
         step = replace(step, action="cek_tugas", target="", time="")
     if step.source != "lokal" and step.action in ("tambah_tugas", "ingatkan") and not timeparse.find(text) and not timeparse.repeats(text) and not _REMIND.search(text):
@@ -473,6 +494,10 @@ def completed(plan: Plan, text: str, catalog: Catalog) -> Plan:
         plan = replace(plan, steps=tuple(replace(s, action="rapikan_downloads", target="", where="") if s.action == "buka_folder" and re.search(r"download|unduhan", s.target, re.I) else s for s in plan.steps))
     if not plan.steps and any(_SHUT.search(p) and _CLOSE_FOLDER.search(p) and not _KEEP.search(p) for p in live):
         plan = replace(plan, steps=(Guess("tutup_app", "folder", source=source),), say="")
+    if _JOT.search(text) and timeparse.find(text):  # "besok jam 2 harus udah kelar": tenggat baru, bukan laporan selesai
+        plan = replace(plan, steps=tuple(replace(s, action="tambah_tugas", target=untimed(s.target)) if s.action == "tandai_selesai" and s.source != "lokal" and not _HAPUS.search(text) else s for s in plan.steps))
+    if not re.search(r"\bcatatan\b", text, re.I):  # yang punya waktu harus muncul di daftar tugas dan diingatkan, bukan tenggelam di catatan
+        plan = replace(plan, steps=tuple(replace(s, action="tambah_tugas", target=untimed(s.target)) if s.action == "catat" and s.source != "lokal" and timeparse.find(s.target if len(plan.steps) > 1 else f"{s.target}, {text}") else s for s in plan.steps))
     if any(s.action == "tutup_app" and _ALL.search(s.target) for s in plan.steps) or _WHY_ASKED.search(text) and not asked(text):
         return plan
     safe, banned, extra = kept(text, catalog), {i for _, i in barred(text, catalog)}, []

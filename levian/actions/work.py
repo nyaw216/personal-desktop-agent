@@ -199,12 +199,14 @@ def open_file(ctx: Context, cmd: Command) -> Outcome:
 # Tugas dan pengingat
 
 def list_tasks(ctx: Context, cmd: Command) -> Outcome:
-    reminders = [] if cmd.items else ctx.memory.reminders(ctx.now())
+    reminders = [] if cmd.items else [c for c in ctx.memory.reminders(ctx.now()) if not cmd.when or datetime.fromisoformat(c["at"]) <= cmd.when.replace(hour=23, minute=59)]
     told = tuple(reminder_row(ctx, c) for c in reminders[:6])
     if cmd.text == "pengingat":
         return Outcome(f"{len(reminders)} pengingat menunggu." if reminders else "Belum ada pengingat. Minta saja, misalnya \"ingetin minum obat tiap hari jam 8\".", tuple(t.removeprefix("Pengingat ") for t in told))
     found = _list_tasks(ctx, cmd)
-    return replace(found, details=(*found.details, *told)) if told and not cmd.when else found
+    if told and not ctx.memory.tasks():
+        return Outcome(f"Tidak ada tugas yang tercatat, tapi ada {len(reminders)} pengingat.", told)
+    return replace(found, details=(*found.details, *told)) if told else found
 
 
 def _list_tasks(ctx: Context, cmd: Command) -> Outcome:
@@ -326,6 +328,13 @@ def _notes_file(ctx: Context, course: Item | None) -> Path:
     if course and course.id in ctx.courses:
         return ctx.courses[course.id] / "Catatan Levian.md"
     return study.spot("Documents") / "Catatan Levian.md"
+
+
+def notes(ctx: Context) -> list[str]:
+    """Isi catatan Levian, dari yang terlama."""
+    paths = {_notes_file(ctx, None), *(folder / "Catatan Levian.md" for folder in ctx.courses.values())}
+    lines = [line[2:] for p in paths if p.is_file() for line in p.read_text(encoding="utf-8", errors="ignore").splitlines() if line.startswith("- ")]
+    return sorted(lines)
 
 
 def note(ctx: Context, cmd: Command) -> Outcome:

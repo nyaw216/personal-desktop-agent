@@ -28,7 +28,7 @@ POLA = [(k, re.compile(r"(?<!\w)(?:%s)(?!\w)" % p, re.I)) for k, p in [
     ("bulan", r"(0?[1-9]|[12]\d|3[01])/(0?[1-9]|1[0-2])(?:/(?:20)?\d\d)?"),
     ("depan", r"(?:minggu|pekan)\s+depan"),
     ("bukan", r"(?:minggu|pekan)\s+(?:ini|lalu|kemarin)"),
-    ("relatif", r"besok|bsk|besuk|tomorrow|tmrw|lusa|hari\s+ini|today"),
+    ("relatif", r"besok|(?:hari\s+)?esok(?:\s+hari)?|bsk|besuk|tomorrow|tmrw|lusa|hari\s+ini|today"),
     ("hari", rf"(?:hari\s+)?({'|'.join(HARI)})(?:\s+depan)?"),
     ("periode", rf"(?:(?:nanti|ntar|entar|tar|abis|habis)\s+)?({_P})(?:\s+ini)?"),
 ]]

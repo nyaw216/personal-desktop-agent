@@ -85,6 +85,12 @@ class _Halted(Exception):
     """User menekan Berhenti."""
 
 
+_RUN_ALL = re.compile(r"(?:(?:udah|ya|yaudah|oke?|gas|tolong|langsung|cepet|buruan)\s+)*(?:jalan|kerja|laku|eksekusi|gas)(?:in|kan)?(?:\s+(?:aja|saja|dong|deh|ya|langsung|sekarang))*\s+semua(?:nya)?(?:\s+(?:aja|saja|dong|deh|ya|sekarang|langsung|biar\s+\w+))*", re.I)
+_SAME = r"(?:[^.!?]|\.(?=\w))*"  # masih di kalimat yang sama; titik di "rekap.xlsx" bukan akhir kalimat
+_SOMEDAY = re.compile(rf"\b(?:besok|nanti|kapan-kapan|lain\s+kali)\b{_SAME}\b(?:kalau|kalo|klo)\b{_SAME}\bbisa\b{_SAME}\?", re.I)
+"""Bertanya apakah nanti bisa, bukan menyuruh sekarang."""
+
+
 @dataclass(frozen=True)
 class _Job:
     """Rencana yang isinya sudah pasti."""
@@ -222,7 +228,7 @@ class Engine(Learning, Scheduling, Reminding):
         if answer:
             unticked = [c["id"] for c in (self.talk.waiting or {}).get("choices", []) if not c["checked"]]
             return self._take(answer, frozenset(unticked if skip is None else skip))  # "ya" menyetujui yang tercentang saja
-        if amended := self._amend(text) or self._insisted(text, skip):
+        if amended := self._amend(text) or self._insisted(text, skip) or self._run_it_all(text, skip):
             return amended
         bare, social = called(text)
         bare = plainly(bare)
@@ -231,7 +237,7 @@ class Engine(Learning, Scheduling, Reminding):
         if _WRONG.fullmatch(bare):
             return self._correct(self._last)
         self._turn.text, self._turn.skip = bare, None if skip is None else tuple(skip)
-        return self._explain(bare) or self._reminding(bare) or self._teach(bare) or self._arrange(bare) or self._understand(bare)
+        return self._recover(bare) or self._explain(bare) or self._notes(bare) or self._reminding(bare) or self._teach(bare) or self._arrange(bare) or self._understand(bare)
 
     def _chat(self, social: str) -> dict[str, Any]:
         self._turn.text = ""  # basa-basi tidak masuk riwayat perintah
@@ -287,6 +293,25 @@ class Engine(Learning, Scheduling, Reminding):
         unticked = frozenset([c["id"] for c in asked["choices"] if not c["checked"]] if skip is None else skip)
         closing = {i.id for c in entry.job.commands if c.action == "tutup_app" for i in c.items if i.id not in unticked} if entry else set()
         return self._take(asked["confirm"]["token"], unticked) if steps.insists(text, closing, self.ctx.catalog) else None
+
+    def _run_it_all(self, text: str, skip: Iterable[str] | None) -> dict[str, Any] | None:
+        """"Jalankan aja semuanya": menyebut tombolnya dengan kalimat sendiri."""
+        asked = self.talk.waiting
+        if not asked or not asked["confirm"] or not any(_RUN_ALL.fullmatch(c) for c in steps.clauses(text)):
+            return None
+        return self._take(asked["confirm"]["token"], frozenset([c["id"] for c in asked["choices"] if not c["checked"]] if skip is None else skip))
+
+    def _meant(self, text: str) -> Command | None:
+        """Tugas atau pengingat yang dimaksud satu pesan lama."""
+        try:
+            plan = self.brain.plan(f"catat tugas: {self._without_request(text)}", "", self._hear)  # hanya otak lokal: obrolan lama tidak pernah dikirim keluar
+        except LocalUnavailable:
+            return None
+        now, scene = self.ctx.now(), self._scene()
+        for step in steps.own_times(list(steps.completed(plan, f"catat tugas: {text}", self.ctx.catalog).steps), text, now):
+            if step.action in ("tambah_tugas", "ingatkan") and isinstance(found := steps.settle(step, text, scene, self.ctx.catalog, now), Command) and found.when:
+                return found
+        return None
 
     def _asked_twice(self, job: _Job) -> dict[str, Any] | None:
         """Menyuruh menutup hal yang sama lagi, setelah daftarnya ditunjukkan, adalah persetujuan. Bagaimana pun kalimatnya."""
@@ -594,16 +619,20 @@ class Engine(Learning, Scheduling, Reminding):
         for command in job.commands:
             if command.action != "jalankan_mode" or self._knows(command):
                 continue
-            label = command.items[0].label
+            label, mode = command.items[0].label, command
+            if not steps.names_mode(job.text, self.ctx.catalog) and (own := routines.words(routines.wanted(job.text) or job.text)) and len(own) <= 4:  # "mau mulai ngedit" bukan "ngoding", walaupun otak mengira begitu
+                label, mode = routines.wanted(job.text) or " ".join(own), None
             if len(job.commands) == 1 and not job.asks and not job.rows:
-                return self._ask_habit(label, command)
-            self._learning = (label, time.monotonic() + TOKEN_LIFE, command)
+                return self._ask_habit(label, mode)
+            self._learning = (label, time.monotonic() + TOKEN_LIFE, mode)
             job = replace(job, commands=tuple(c for c in job.commands if c is not command), rows=(*job.rows, _row(self._label(command), "lewat", f"Untuk \"{label}\" aku belum tahu apa yang kamu buka. Sebut saja appnya, nanti kuingat.")))
         if len(job.commands) > 1 and any(c.action == "susun_jadwal" for c in job.commands):
             return self._then_arrange(job)
         if any(c.action == "susun_jadwal" for c in job.commands):  # usul lama tidak boleh bisa dipakai lagi setelah ada yang baru
             with self._lock:
                 self._pending = {t: e for t, e in self._pending.items() if not any('"blocks"' in c.text for c in e.job.commands)}
+        if _SOMEDAY.search(job.text) and job.commands and all(c.action in {*routines.OPENS.values(), "buka_file"} for c in job.commands):
+            return self._reply("ngobrol", "Bisa. Nanti tinggal bilang saja, langsung kubukakan.", options=self._offer([("Buka sekarang saja", replace(job, source="klik"))], job.text))
         if again := self._asked_twice(job):
             return again
         previews: list[Preview] = []
@@ -716,7 +745,8 @@ class Engine(Learning, Scheduling, Reminding):
             options.append(("Coba lagi", _Job(tuple(again), job.text, job.meaning, source="klik", habits=False)))
         skipped_notes = [r["note"] for r in skipped if r["note"] and r["state"] == "lewat"]
         question, choices = self._ask(job.asks, job.text) if job.asks else ("", [])
-        parts = [job.say if done or failed else "", *skipped_notes, *done, *failed, "Sisanya kuhentikan." if halted else "", question]
+        say = job.say if done and not failed and not skipped_notes or _excused(job.say) else ""  # "siap, sudah" di samping kegagalan hanya membingungkan
+        parts = [say, *skipped_notes, *done, *failed, "Sisanya kuhentikan." if halted else "", question]
         asks = bool(question) or len(rows) == 1 and options and done and done[0].endswith("?")
         status = "ditolak" if refused else "gagal" if failed else "pilih" if asks else "selesai"
         return self._reply(status, " ".join(p for p in parts if p), tuple(details), options=choices or [*self._offer(options[:3], job.text), *self._found(opened)],

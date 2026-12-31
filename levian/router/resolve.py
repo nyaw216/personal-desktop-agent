@@ -135,6 +135,10 @@ def _item(jenis: str, e: Entry) -> Item:
     return Item(jenis, e.id, e.label)
 
 
+HARUS_JADI = re.compile(r"\b(?:harus|mesti|wajib|kudu)\s+(?:(?:udah|sudah|udh|dah)\s+)?(?:kelar|selesai|beres|jadi|rampung|dikumpul\w*|disetor\w*)\b", re.I)
+"""Tenggat, bukan laporan selesai: "besok jam 2 harus udah kelar"."""
+
+
 def resolve(guess: Guess, text: str, catalog: Catalog, now: datetime) -> Command | Question:
     action = guess.action
     if action == "tidak_bisa":
@@ -143,7 +147,7 @@ def resolve(guess: Guess, text: str, catalog: Catalog, now: datetime) -> Command
         return _tawarkan(text, catalog, guess.source)
     if action in _BUKA:
         text, guess = _ralat(text, guess, catalog)
-    if action in ("tambah_tugas", "status_git") and _SUDAH.search(text):
+    if action in ("tambah_tugas", "status_git") and _SUDAH.search(HARUS_JADI.sub(" ", text)):
         action, guess = "tandai_selesai", replace(guess, action="tandai_selesai", target=guess.target or text)
     if action not in _ISI_BEBAS and _LARANG.search(text) and not (action == "tandai_selesai" and _SUDAH.search(text)):
         return Question("Oke, tidak kujalankan apa-apa.", refused=True)
@@ -212,6 +216,8 @@ def _disebut(text: str, item: Entry) -> bool:
         for k in calon:
             if len(bagian) > 1 and k == "".join(b[0] for b in bagian):
                 return True
+            if len(k) >= 3 and k[0] == rapat[0] and not re.search(r"[aiueo\d]", k) and _urut(k, rapat):
+                return True  # singkatan huruf mati: "cmd" untuk Command Prompt
             if len(k) >= 3 and k[0] == rapat[0] and (SequenceMatcher(None, k, rapat).ratio() >= (0.65 if len(rapat) > 4 else 0.8) or len(k) * 3 >= len(rapat) and _urut(k, rapat)):
                 return True
     return False

@@ -298,3 +298,112 @@ def test_being_asked_to_make_something_is_not_a_task(office):
     assert isinstance(found, Command) and found.action == "serahkan_ke_claude"
     found = settle(Guess("tambah_tugas", "laporan bulanan", "besok", source="otak"), "besok aku harus bikin laporan bulanan", Scene(), office.catalog, NOW)
     assert found.action == "tambah_tugas"
+
+
+# Set l2: dua belas orang lain lagi
+
+def test_a_note_with_a_time_lands_in_the_task_list(office):
+    e = engine(office, Guess("tanya", confidence=UNSURE))
+    e.brain = planned(("catat", "deadline tugas_akhir.aep besok jam 2 siang"))
+    e.command("maksud gue itu tambah tugas. tolong catet ya: deadline tugas_akhir.aep besok jam 2 siang")
+    [task] = office.memory.tasks()
+    assert task["title"] == "tugas_akhir.aep" and task["due"].endswith("T14:00")
+
+
+def test_must_be_finished_by_tomorrow_is_a_deadline_not_a_report(office):
+    e = engine(office, Guess("tanya", confidence=UNSURE))
+    e.brain = planned(("tandai_selesai", "tugas_akhir.aep"))
+    e.command("yaudah lah, tp lo catetin dong buat besok gue ada deadline tugas_akhir.aep, jam 2 siang harus udah kelar. jgn sampe lupa ya.")
+    assert [(t["title"], t["due"][11:]) for t in office.memory.tasks()] == [("tugas_akhir.aep", "14:00")]
+
+
+@pytest.mark.parametrize("action, text", [("cek_tugas", "tunjukkan daftar tugas saya untuk besok"), ("lihat_jadwal", "tampilkan agenda saya besok")])
+def test_reminders_are_shown_with_the_tasks_of_that_day(office, action, text):
+    office.memory.add_card(office.now().replace(hour=9, minute=0) + timedelta(days=1), "Pemeriksaan tugas mahasiswa")
+    e = engine(office, Guess("tanya", confidence=UNSURE))
+    e.brain = planned((action, "", "besok"))
+    reply = e.command(text)
+    assert "Pemeriksaan tugas mahasiswa" in str(reply["details"]) + str(reply["plan"]) and "kosong" not in reply["message"]
+
+
+def test_a_complaint_about_a_lost_task_is_repaired(office):
+    e = engine(office, Guess("tanya", confidence=UNSURE))
+    e.brain = planned()
+    e.command("eh lusa gue ada deadline poster klien jam 3 sore")
+    e.brain = planned(("tambah_tugas", "poster klien", "lusa jam 3 sore"))
+    reply = e.command("lah kok kosong? tadi kan udah gue suruh catet tugasnya")
+    assert "belum masuk" in reply["message"] and "poster klien" in reply["options"][0]["label"] and not office.memory.tasks()
+    e.command("ya")
+    assert [t["title"] for t in office.memory.tasks()] == ["poster klien"]
+    assert "poster klien" in str(e.command("masa tugas yang tadi gue suruh catet ilang?")["details"])
+
+
+def test_levian_can_read_its_own_notes(office):
+    e = engine(office, Guess("tanya", confidence=UNSURE))
+    assert "Belum ada catatan" in e.command("coba lihat catatanku dong")["message"]
+    work.note(office, Command("catat", text="password tamu ada di meja resepsionis"[9:]))
+    work.note(office, Command("catat", text="ide lomba: aplikasi kasir"))
+    assert len(e.command("cek catatan gue apa aja")["details"]) == 2
+    assert "aplikasi kasir" in e.command("lihat catatan soal lomba dong")["details"][0]
+
+
+@pytest.mark.parametrize("text", [
+    "eh levian, kenalin nih gw mo mulai ngedit vocal ya. nanti tiap gw bilang 'mulai ngedit', tlg bukain excel sm chrome buat cari ref sound ya. bisa ga?",
+    "bukan ngoding, maksudnya 'mulai ngedit' itu buka excel sama chrome. catet ya",
+])
+def test_teaching_in_the_middle_of_a_chat(office, text):
+    e = engine(office, Guess("tanya", confidence=UNSURE))
+    asked = e.command(text)
+    assert asked["confirm"] and "mulai ngedit" in asked["message"] and sorted(asked["details"]) == ["Google Chrome", "Microsoft Excel"]
+    e.choose(asked["confirm"]["token"])
+    for again in ("skr gw mau mulai ngedit nih, tolong jalanin 'mulai ngedit' ya. oiya, inget ga td gw bikin itu buat apa?", "oke mantep. gw mau mulai ngedit nih"):
+        assert "Microsoft Excel" in e.command(again)["message"]
+
+
+def test_an_activity_the_brain_renames_keeps_its_own_name(office):
+    e = engine(office, Guess("tanya", confidence=UNSURE))
+    e.brain = planned(("jalankan_mode", "ngoding"))
+    assert "ngedit vocal" in (said := e.command("eh gw mau ngedit vocal nih")["message"]) and "ngoding" not in said
+
+
+@pytest.mark.parametrize("text", ["lo malah kasih pilihan. jalankan aja semuanya biar rapi, terus jangan lupa catet jadwalnya.", "udah kerjain aja semua"])
+def test_saying_the_button_in_other_words_is_approval(office, monkeypatch, text):
+    monkeypatch.setattr(launch, "running", lambda ctx: ([ctx.apps["discord"]], []))
+    took = []
+    e = engine(office, Guess("tanya", confidence=UNSURE))
+    e.brain = planned(("tutup_app", "Discord"), ("buka_app", "Microsoft Word"))
+    assert e.command("tutup discord terus buka word")["confirm"]
+    monkeypatch.setattr(e, "_take", lambda token, skip=frozenset(): took.append(token) or e._reply("selesai", "ok"))
+    e.command(text)
+    assert took
+
+
+def test_asking_whether_it_could_later_opens_nothing_now(office, nothing_real):
+    e = engine(office, Guess("tanya", confidence=UNSURE))
+    e.brain = planned(("buka_file", "Rekap_Januari.xlsx"))
+    before = len(nothing_real)
+    reply = e.command("kira-kira besok kalau mau buka file Rekap_Januari.xlsx bisa minta tolong dibukakan juga tidak ya?")
+    assert reply["message"].startswith("Bisa") and reply["options"] and len(nothing_real) == before
+
+
+@pytest.mark.parametrize("text, first", [
+    ("Terima kasih atas bantuan Anda, Levian. Sekarang, tolong buatkan jadwal untuk memeriksa tugas mahasiswa di Microsoft Outlook pada hari esok pukul 09.00.", True),
+    ("Instruksi saya adalah membuat jadwal pemeriksaan tugas mahasiswa untuk besok pukul 09.00, bukan menyimpan pesan. Silakan lakukan penjadwalan tersebut sekarang.", True),
+    ("Apakah ada cara untuk menjadwalkan semua tugas yang saya miliki hari ini agar selesai sebelum pukul 21.00 nanti?", False),
+])
+def test_formal_requests_for_one_event(office, text, first):
+    e = engine(office, Guess("tanya", confidence=UNSURE))
+    wanted = e._without_request(text)
+    assert wanted.startswith("catat acara") == first and "erima kasih" not in wanted.split("catat acara")[-1][:20]
+
+
+def test_tasks_already_scheduled_are_not_a_request_to_schedule(office):
+    e = engine(office, Guess("tanya", confidence=UNSURE))
+    assert not e._asks_schedule("Apakah Anda dapat menampilkan daftar seluruh tugas yang telah saya jadwalkan saat ini?")
+    assert e._asks_schedule("tolong jadwalkan semua tugas saya")
+
+
+def test_an_abbreviation_without_vowels_is_understood(office):
+    office.catalog.app.append(Entry("cmd", "Command Prompt"))
+    found = settle(Guess("buka_app", "Microsoft Excel, Command Prompt", source="otak"), "lev, buka excel & cmd. mau cek suhu", Scene(), office.catalog, NOW)
+    assert isinstance(found, Command) and {i.id for i in found.items} == {"excel", "cmd"}

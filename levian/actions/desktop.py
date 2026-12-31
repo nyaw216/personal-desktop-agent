@@ -138,7 +138,12 @@ def sound(ctx: Context, cmd: Command) -> Outcome:
         win.u32.keybd_event(code, 0, 1, 0)
         win.u32.keybd_event(code, 0, 3, 0)
         return Outcome(f"{label}: tombol medianya sudah kutekan. Kalau tidak ada yang berubah, berarti pemutarnya belum terbuka.", proof=None)
-    level, muted = volume.read()
+    app = ctx.apps.get(cmd.using.id) if cmd.using else None
+    pids = {pid for pid, exe in win.processes().items() if app.owns(exe)} if app else set()
+    now = volume.read_app(pids) if app else volume.read()
+    if app and now is None:
+        raise ActionError(f"{app.name} {'sedang tidak mengeluarkan suara' if pids else 'belum jalan'}, jadi volumenya belum bisa kuatur. {'Putar dulu sesuatu' if pids else 'Buka dulu'}, atau minta volume laptopnya saja.")
+    level, muted = now  # type: ignore[misc]
     if kind in ("senyap", "bunyikan"):
         target, mute = level, kind == "senyap"
     elif number:
@@ -146,18 +151,24 @@ def sound(ctx: Context, cmd: Command) -> Outcome:
         relative = kind in ("naik", "turun") and re.search(r"\d\s*%?\s*(?:lagi|poin)|\bsebanyak\b", wanted)
         target, mute = (level + (value if kind == "naik" else -value) if relative else value), False
     elif kind:
-        target, mute = level + (10 if kind == "naik" else -10), False
+        step = 25 if app else 10  # volume app dihitung terhadap volume laptop, jadi 10 poin nyaris tidak terdengar
+        target, mute = level + (step if kind == "naik" else -step), False
     else:
         raise ActionError("Volumenya mau diapakan? Misalnya \"kecilin\", \"senyapkan\", atau \"30 persen\".")
     target = max(0, min(100, target))
-    volume.write(target, mute)
-    return Outcome("Suaranya kusenyapkan." if mute else f"Volume laptop sekarang {target}%, tadinya {level}%.", (f"Yang berubah volume seluruh laptop, bukan {cmd.using.label} saja.",) if cmd.using else (), proof=(target, mute), failed="Windows belum mengubah volumenya.")
+    if app:
+        volume.write_app(pids, target, mute)
+        told = f"{app.name} kusenyapkan, app lain tetap bersuara." if mute else f"Volume {app.name} sudah {target}%, paling besar yang bisa." if target == level == 100 else f"Volume {app.name} sekarang {target}%, tadinya {level}%. App lain tidak berubah."
+    else:
+        volume.write(target, mute)
+        told = "Suaranya kusenyapkan." if mute else f"Volume laptop sekarang {target}%, tadinya {level}%."
+    return Outcome(told, proof=(target, mute, pids if app else None), failed="Windows belum mengubah volumenya.")
 
 
 def check_sound(ctx: Context, cmd: Command, outcome: Outcome) -> Outcome | None:
     if outcome.proof is None:
         return outcome
-    level, muted = volume.read()
+    level, muted = (volume.read_app(outcome.proof[2]) if outcome.proof[2] else volume.read()) or (-9, False)
     return outcome if abs(level - outcome.proof[0]) <= 1 and muted == outcome.proof[1] else None
 
 

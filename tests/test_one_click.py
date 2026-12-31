@@ -3,7 +3,7 @@
 import pytest
 
 from levian.actions import desktop, launch
-from levian.contracts import Command, Guess, Plan, Question
+from levian.contracts import Guess, Plan, Question
 from levian.router.steps import Scene, completed, settle
 from levian.sources.win import Window
 from tests.test_engine import UNSURE, engine
@@ -59,14 +59,23 @@ def test_closing_nobody_asked_for_is_dropped(busy, nothing_real):
     assert "Chrome" not in reply["message"] and not reply["confirm"] and not reply["options"], reply
 
 
-def test_volume_of_one_app_only_is_admitted_as_impossible(ctx, nothing_real):
+def test_volume_of_one_app_without_its_name_is_asked(ctx, nothing_real):
     found = settle(Guess("atur_suara", "turun", source="otak"), "maksud saya hanya suara musiknya saja, yang lain jangan dikecilkan, apa bisa?", Scene(), ctx.catalog, ctx.now())
-    assert isinstance(found, Question) and "seluruh laptop" in found.message
+    assert isinstance(found, Question) and "App" in found.message.title()
 
 
-def test_volume_with_an_app_named_says_what_really_changed(ctx, nothing_real):
+def test_volume_with_an_app_named_changes_only_that_app(ctx, nothing_real, monkeypatch):
+    level = {"spotify": (80, False)}
+    monkeypatch.setattr(desktop.win, "processes", lambda: {7: ctx.apps["spotify"].exe, 8: r"c:\\lain.exe"})
+    monkeypatch.setattr(desktop.volume, "read_app", lambda pids: level.get("spotify") if pids == {7} else None)
+    monkeypatch.setattr(desktop.volume, "write_app", lambda pids, percent, muted: level.update(spotify=(percent, muted)))
     found = settle(Guess("atur_suara", "turun", source="otak"), "kecilkan suara musik di spotify", Scene(), ctx.catalog, ctx.now())
-    assert isinstance(found, Command) and "seluruh laptop" in " ".join(desktop.sound(ctx, found).details)
+    done = desktop.sound(ctx, found)
+    assert "Volume Spotify sekarang 55%, tadinya 80%" in done.message and desktop.check_sound(ctx, found, done)
+    assert not any(s[0] == "suara" for s in nothing_real)
+    level.clear()
+    with pytest.raises(desktop.ActionError, match="tidak mengeluarkan suara"):
+        desktop.sound(ctx, found)
 
 
 @pytest.mark.parametrize("text", ["buka folder basis data terus cari file normalisasi.pdf", "buka folder basis data, sekalian cariin normalisasi.pdf"])

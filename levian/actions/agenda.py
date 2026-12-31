@@ -218,7 +218,7 @@ def _told_back(rules: Rules, now: datetime) -> list[str]:
     return parts
 
 
-def rows_of(ctx: Context, blocks: Iterable[Block], tasks: dict[int, Task], days: set[date] | None = None, until: date | None = None) -> tuple[dict[str, Any], ...]:
+def rows_of(ctx: Context, blocks: Iterable[Block], tasks: dict[int, Task], days: set[date] | None = None, until: date | None = None, reminders: Iterable[dict[str, Any]] = ()) -> tuple[dict[str, Any], ...]:
     """Jadwal per hari untuk ditampilkan. Sesi yang hanya dipisah jeda pendek digabung."""
     now, by_day = ctx.now(), {}
     merged: list[Block] = []
@@ -239,6 +239,9 @@ def rows_of(ctx: Context, blocks: Iterable[Block], tasks: dict[int, Task], days:
     for t in tasks.values():
         if t.lasts and t.due + timedelta(minutes=t.lasts) > now and t.due.date() <= last:
             by_day.setdefault(t.due.date(), []).append((t.due, {"time": f"{t.due:%H.%M}", "title": t.title, "note": "agenda", "kind": "agenda"}))
+    for card in reminders:
+        if (at := datetime.fromisoformat(card["at"])).date() <= last:
+            by_day.setdefault(at.date(), []).append((at, {"time": f"{at:%H.%M}", "title": card["title"], "note": "pengingat", "kind": "agenda"}))
     return tuple({"day": _day(d, now), "items": [item for _, item in sorted(items, key=lambda i: i[0])]} for d, items in sorted(by_day.items()) if days is None or d in days)
 
 
@@ -387,14 +390,15 @@ def show(ctx: Context, cmd: Command) -> Outcome:
     if cmd.text.isdigit():
         mine = [b for b in ahead if b.task == int(cmd.text)]
         return Outcome(f"{tasks[mine[0].task].title} kujadwalkan {len({b.start.date() for b in mine})} hari." if mine else "Tugas itu belum punya jadwal.", plan=rows_of(ctx, mine, {t: tasks[t] for t in [int(cmd.text)] if mine}))
+    reminders = ctx.memory.reminders(now)
     if cmd.when:
         day = cmd.when.date()
-        if plan := rows_of(ctx, ahead, tasks, {day}, day):
+        if plan := rows_of(ctx, ahead, tasks, {day}, day, reminders):
             return Outcome(f"Ini jadwalmu.{invite}", plan=plan, options=make)
         near = min(ahead, key=lambda b: b.start, default=None)
         coming = f" Sesi berikutnya {when(near.start, now)}: {tasks[near.task].title}." if near else ""
         return Outcome(f"{_day(day, now)} kosong.{coming}{invite}", options=make)
-    plan = rows_of(ctx, ahead, tasks, until=now.date() + timedelta(days=planner.HORIZON))
+    plan = rows_of(ctx, ahead, tasks, until=now.date() + timedelta(days=planner.HORIZON), reminders=reminders)
     return Outcome(f"Ini jadwalmu ke depan.{invite}" if plan else f"Belum ada jadwal ke depan.{invite}" if invite else "Belum ada jadwal, dan tidak ada tugas yang menunggu.", plan=plan, options=make)
 
 

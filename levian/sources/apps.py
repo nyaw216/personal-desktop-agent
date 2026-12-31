@@ -19,6 +19,7 @@ _NICK = {
     "whatsapp": ("wa",), "powerpoint": ("ppt",), "zoom workplace": ("zoom",), "docker desktop": ("docker",), "calculator": ("kalkulator",),
     "file explorer": ("explorer", "windows explorer", "jendela folder"), "microsoft teams": ("teams",),
     "obs studio": ("obs",), "vlc media player": ("vlc",), "telegram desktop": ("tele",), "opera gx browser": ("opera",), "google drive": ("gdrive",),
+    "command prompt": ("cmd",), "windows powershell": ("powershell",), "task manager": ("taskmgr",), "microsoft powertoys": ("powertoys",),
 }
 
 _MAKER = re.compile(r"^(?:adobe|microsoft|google|autodesk|jetbrains|mozilla|apache|corel|oracle|cisco|wondershare|blackmagic design)\s+(?=\S)", re.I)

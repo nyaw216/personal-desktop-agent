@@ -23,6 +23,10 @@ _TEACH = re.compile(r"^(?:ajarin|ajari|rutinitas(?: baru)?)\s*[:,]?\s*(.+?)\s*(?
 _FORGET = re.compile(r"^(?:tolong\s+)?(?:lupain|lupakan|hapus\s+rutinitas)\s+(?:(?:rutinitas|yang|soal|tentang)\s+)*(.+)$", re.I)
 _LIST = re.compile(r"\b(?:apa (?:aja|saja)|daftar|lihat|liat)\b.*\b(?:rutinitas|ajarin|ajarkan|ajari)\b|\b(?:rutinitas(?:ku)?|di\s?ajar(?:i|in|kan)|kuajar(?:i|in|kan))\b.*\bapa (?:aja|saja)\b|^rutinitas(?:ku)?$", re.I)
 _WANT = re.compile(r"^(?:(?:aku|gw|gue|saya)\s+)?(?:lagi\s+)?(?:mau|mo|pengen|pgn|pingin|ingin|waktunya|saatnya)\s+(.+)$", re.I)
+_SAYS = re.compile(r"\b(?:kalau|kalo|klo|tiap|setiap|pas|saat|waktu)\s+(?:kali\s+)?(?:nanti\s+)?(?:aku|gw|gue|saya)\s+(?:bilang|ketik|ngomong|nulis|tulis|sebut|panggil)\b", re.I)
+_MEANS = re.compile(rf"[\"'“‘](\w[^\"'“”‘’]*)[\"'”’]\s*(?:(?:itu|artinya|berarti|maksudnya|kamu|lu|lo|tolong)\s+|[=:]\s*)+({_VERB}\b.*?)(?=[.!?](?:\s|$)|$)", re.I)
+"""Nama kegiatannya ditulis dalam tanda kutip: "'mulai ngedit' itu buka fl studio sama chrome"."""
+_PURPOSE = re.compile(r"\b(?:buat|untuk|biar|supaya)\b.*$", re.I)
 _NOT_TEACHING = re.compile(r"\b(?:ingat(?:kan|in)|inget(?:in|kan)|diingat(?:kan|in)|diinget(?:in|kan)|jangan|tanpa|kok|kenapa|knp|gimana)\b", re.I)
 """Pengingat, larangan, dan keluhan yang kebetulan diawali "kalau"."""
 _FALLBACK = re.compile(r"^\W*(?:(?:memang|emang|ternyata|masih|kamu|lu|lo|itu|semisal)\s+)*(?:(?:tidak|tdk|gak?|gk|nggak|ngga|belum|blm)\s*(?:bisa|jadi|mau|nemu|ketemu|jalan|berhasil|sanggup|boleh|kebuka|perlu)|gabisa|gajadi|gagal|error|(?:be)?gitu|bisa)\b", re.I)
@@ -85,9 +89,13 @@ def steps_in(text: str, catalog: Catalog, folder: Finder | None = None) -> tuple
 
 def read(text: str, catalog: Catalog, folder: Finder | None = None) -> Lesson | None:
     """Kalimat yang mengajari, atau None bila ini perintah biasa."""
+    if len(parts := re.split(r"(?<=[.!?])\s+", text)) > 1 and (said := next((p for p in parts if _SAYS.search(p)), "")):
+        text = re.sub(r"^.*?\b(?=(?:kalau|kalo|klo|tiap|setiap)\b)", "", said, flags=re.I)  # ajarannya hanya di kalimat itu, sisanya pembuka
     if _NOT_TEACHING.search(text):
         return None
-    if m := _TEACH.match(text):
+    if (m := _MEANS.search(text)) and steps_in(m[2], catalog, folder)[0]:
+        phrase, rest = m[1], m[2]
+    elif m := _TEACH.match(text):
         phrase, rest = m[1], m[2]
     elif m := _WHEN.match(text):
         body = _LEAD.sub("", m[1])
@@ -100,10 +108,12 @@ def read(text: str, catalog: Catalog, folder: Finder | None = None) -> Lesson | 
         phrase, rest = body[:cut.start()], body[cut.start():]
     else:
         return None
-    phrase = phrase.strip(" ,:.\"'")
+    phrase = (q[1] if (q := re.search(r"[\"'“‘](\w[^\"'“”‘’]*)[\"'”’]", phrase)) else phrase).strip(" ,:.\"'")
     if not words(phrase):
         return None
     steps, unknown = steps_in(rest, catalog, folder)
+    if steps and unknown:
+        unknown = steps_in(_PURPOSE.sub("", rest), catalog, folder)[1]  # "... buat cari referensi" alasannya, bukan nama app
     return Lesson(wanted(phrase) or phrase, steps, unknown, bool(re.search(r"\bjuga\b|\bsekalian\b|\btambah", rest, re.I)))
 
 

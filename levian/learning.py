@@ -19,6 +19,7 @@ from levian.actions.base import Choice, Context
 from levian.config import DEFAULTS
 from levian.contracts import Command, Item, Question
 from levian.privacy import red
+from levian.router import steps
 from levian.router.resolve import THRESHOLD, resolve
 from levian.router.steps import names
 
@@ -109,9 +110,16 @@ class Learning:
             return named
         if learning and learning[1] > now and (answered := self._answered(text, learning)):
             return answered
-        if row := next((r for r in memory.routines() if r["key"] == routines.phrase_key(text)), None):
+        if row := next((r for r in memory.routines() if r["key"] in self._phrases(text)), None):
             return self._run_routine(row["steps"])
         return None
+
+    @staticmethod
+    def _phrases(text: str) -> set[str]:
+        """Nama rutinitas yang mungkin dipanggil: seluruh pesan, yang dikutip, atau satu bagian bila bagian lainnya bukan perintah."""
+        parts = steps.clauses(text)
+        alone = [p for p in parts if all(o is p or not steps.asked(o) for o in parts)] if "?" not in text else []
+        return {routines.phrase_key(p) for p in (text, *(_QUOTED.findall(text) if steps.asked(text) else ()), *alone) if routines.words(p)}
 
     def _folder(self, name: str) -> Item | None:
         found = desktop.locate(self.ctx, Command("buka_folder", text=name))
