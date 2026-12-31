@@ -99,9 +99,9 @@ class Laptop:
         for title, course, due in tasks:
             self.memory.add_task(title, course, datetime.fromisoformat(due))
         self.ctx = Context(settings, self.memory, catalog, apps, {e.id: App(str(n), e.label, "", rf"d:\steam\{e.id}") for n, e in enumerate(catalog.game, 100)}, courses, projects, boot="b", now=lambda: NOW)
-        for key in visible:
+        for key in (k for k in visible if k in apps):
             self.start(key)
-        for key in hidden:
+        for key in (k for k in hidden if k in apps):
             self.processes[next(self.ids)] = apps[key].exe
 
     # Yang dilihat dan diubah kode aksi
