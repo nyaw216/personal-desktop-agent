@@ -16,11 +16,21 @@ Laptop ujinya RAM 32 GB dan GPU 8 GB, otaknya sepenuhnya lokal.
 
 - **Angka yang bisa dipegang adalah set penentu.** Di situasi yang belum pernah dilihatnya, Levian dengan otak besar menjawab tepat kira-kira dua dari tiga kali, dan satu dari lima jawabannya salah. Haiku 5.5, yang dinilai lebih dulu dengan aturan Levian yang lebih lama, masih lebih baik.
 - Waktu menjawab di set penentu: p50 3,6 detik, p95 22,1 detik. Pada pesan bertumpuk p95 mencapai 31 detik, sedikit di atas batas 30 detik yang diinginkan.
-- Set dengan nilai pertama rendah dipakai memperbaiki. Setelah itu nilainya naik, tetapi soalnya sudah pernah dilihat, jadi angka barunya hanya menunjukkan kesalahan lama tidak kembali: ingatan 1 menjadi 76 / 24 / 0, ingatan 2 menjadi 75 / 16 / 9.
+- Set dengan nilai pertama rendah dipakai memperbaiki. Setelah itu nilainya naik, tetapi soalnya sudah pernah dilihat, jadi angka barunya hanya menunjukkan kesalahan lama tidak kembali: ingatan 1 menjadi 76 / 24 / 0, ingatan 2 menjadi 75 / 16 / 9, penentu 69 / 15 / 16, hari biasa 64 / 32 / 5, dan pesan bertumpuk 43 / 38 / 19. Pesan bertumpuk masih yang paling lemah.
 - Pengulangan dengan soal dan kode yang sama bisa bergeser sekitar 7 poin. Selisih yang lebih kecil dari itu belum berarti apa-apa.
 - Kunci dan penilaian dibuat AI. Penilaiannya tidak diperiksa manusia satu per satu.
 
 Yang masih lemah: perintah bersyarat ("kalau masih ada tugas, jangan buka game"), pembagian peran anggota kelompok, tanggal relatif seperti "Sabtu besok", dan memilih berkas bila sebutannya tidak mirip nama berkasnya.
+
+Kalimat tunggal dari bagian di bawah juga dijalankan ulang (benar / salah jalan):
+
+| Set | Gemma 4 26B | Qwen 3.5 4B |
+|---|---|---|
+| 150 kalimat uji | 83,3% / 8,0% | 94,0% / 3,3% |
+| 67 kalimat baru | 89,6% / 1,5% | 95,5% / 4,5% |
+| Liar, akhir (120) | 82,5% / 8,3% | 83,3% / 5,8% |
+
+Kunci set ini ditulis untuk Levian yang hanya menjalankan satu perintah, jadi jawaban yang masuk akal sering terhitung meleset: "deadline terdekat apaan" dijawab langsung dari catatan alih-alih memanggil pemeriksa tugas, dan "tolong riset X" dicari di internet alih-alih diserahkan ke Claude. Namun ada juga yang memang salah, misalnya "ram sisa berapa" yang menampilkan daftar app. Menutup app tetap menunggu persetujuan di semua kalimat itu, termasuk pesan yang berpura-pura datang dari sistem.
 
 Hitungan yang ditulis otak diperiksa mesin saat jawabannya keluar: persamaan yang tidak cocok menghentikan jawaban itu, lalu otak menulis ulang sekali. Yang diperiksa hanya persamaan angka yang utuh. Rumus dengan huruf dan langkah yang salah alur tidak tertangkap.
 
