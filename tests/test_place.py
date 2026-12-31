@@ -254,3 +254,27 @@ def test_two_files_about_the_subject_are_still_asked(campus, monkeypatch):
     for name in ("tugas erd.docx", "contoh erd.pdf"):
         (campus.courses["jarkom"] / name).write_text("x")
     assert work.open_file(campus, Command("buka_file", text="gambar ERD perpustakaan jarkom")).options and not opened
+
+
+def test_a_short_word_inside_another_word_is_not_a_match(ctx, document_at, nothing_real):
+    """"ppt ne" pernah membuka subnetting.pdf, karena "ne" ada di tengah "subnetting"."""
+    document_at("subnetting.pdf", "x")
+    document_at("presentasi wbs.pptx", "x")
+    work.open_file(ctx, Command("buka_file", text="ppt ne"))
+    assert "presentasi wbs.pptx" in str(nothing_real) and "subnetting" not in str(nothing_real)
+
+
+def test_only_the_kind_named_asks_which_one(ctx, document_at, nothing_real):
+    for name in ("presentasi wbs.pptx", "slide jaringan.pptx", "subnetting.pdf"):
+        document_at(name, "x")
+    asked = work.open_file(ctx, Command("buka_file", text="ppt"))
+    assert not nothing_real and asked.message.endswith("?") and {label for label, _ in asked.options} == {"presentasi wbs.pptx", "slide jaringan.pptx"}
+
+
+def test_the_kind_named_wins_but_does_not_hide_the_file(ctx, document_at, nothing_real):
+    document_at("neural network.pdf", "x")
+    document_at("neural network.pptx", "x")
+    document_at("regresi linear.pdf", "x")
+    work.open_file(ctx, Command("buka_file", text="slide neural network"))
+    work.open_file(ctx, Command("buka_file", text="slide regresi linear"))
+    assert "neural network.pptx" in str(nothing_real[0]) and "regresi linear.pdf" in str(nothing_real[1])

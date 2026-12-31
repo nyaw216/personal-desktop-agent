@@ -227,6 +227,11 @@ def _above(path: Path) -> str:
     return " / ".join(outer)
 
 
+def _in(word: str, name: str) -> bool:
+    """Kata dua huruf harus berdiri sendiri: "ne" bukan bagian dari "subnetting"."""
+    return word in name if len(word) > 2 else bool(re.search(rf"(?<![a-z]){re.escape(word)}(?![a-z])", name))
+
+
 def search(query: str, files: list[File], limit: int = 5) -> list[File]:
     """Semua kata dan nomor harus cocok dengan nama file atau foldernya; bila tidak ada, yang paling banyak cocok. "bab 4 skripsi" bukan Bab_1."""
     bare = re.sub(rf"\.(?:{NAMED})\b", " ", query, flags=re.I)
@@ -237,8 +242,8 @@ def search(query: str, files: list[File], limit: int = 5) -> list[File]:
     for f in files:
         name, folder, above = f.path.stem.lower(), f.path.parent.name.lower(), _above(f.path)
         numbered = numbers & _numbers(name) or (numbers & _numbers(folder) if wanted or any(c.search(folder) for c in chapters) else set())
-        hits = sum(2 if w in name else 1 if w in folder else 0.5 if w in above else 0 for w in wanted) + sum(w in name for w in _plain_words(bare)) + 2 * len(numbered)
-        matched = sum(w in name or w in folder or w in above for w in wanted) + len(numbered)
+        hits = sum(2 if _in(w, name) else 1 if _in(w, folder) else 0.5 if _in(w, above) else 0 for w in wanted) + sum(w in name for w in _plain_words(bare)) + 2 * len(numbered)
+        matched = sum(_in(w, name) or _in(w, folder) or _in(w, above) for w in wanted) + len(numbered)
         if matched and matched >= (len(wanted) + len(numbers)) / 2:
             scored.append((matched, hits, f.modified, f))
     best = max((s[0] for s in scored), default=0)
@@ -272,7 +277,7 @@ def exactly(query: str, file: File) -> bool:
 def named(query: str, file: File) -> bool:
     """Setiap kata yang bermakna ada di nama file atau foldernya. "laporan akhir" tidak boleh membuka "modul 7 routing"."""
     wanted, name = words(query) or [w for w in query.lower().split() if len(w) > 1], f"{file.path.parent.name} {file.path.name}".lower()
-    return bool(wanted) and all(w in name for w in wanted) or _joined(query, file)
+    return bool(wanted) and all(_in(w, name) for w in wanted) or _joined(query, file)
 
 
 def first_page(path: Path) -> str:

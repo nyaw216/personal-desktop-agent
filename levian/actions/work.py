@@ -151,18 +151,26 @@ _KINDS = ((r"pdf", (".pdf",)), (r"pptx?|slides?|powerpoint", (".ppt", ".pptx")),
 _ANY_FILE = re.compile(r"\b(?:file|berkas|dokumen|materi|bahan|semua|apa|apa aja|slides?|pptx?|pdf|docx?|xlsx?|word|excel|powerpoint|nya)\b", re.I)
 
 
+def _kinds(text: str) -> list[str]:
+    return [s for pattern, suffixes in _KINDS if re.search(rf"\b(?:{pattern})\b", text, re.I) for s in suffixes]
+
+
 def _look(ctx: Context, text: str) -> tuple[list[study.File], str, Path | None, list[study.File]]:
     """(yang cocok, kata yang dicari, folder yang disebut, isi folder itu). Folder yang disebut mengunci pencarian: "materi jarkom" tidak pernah berisi file NLP."""
     root, rest = place(ctx, text)
     files, asked = _files(ctx), text.lower().strip()
     if whole := [f for f in files if f.path.name.lower() in asked or "." in asked and len(asked) > 4 and f.path.name.lower().endswith(asked)]:
         return whole, text, None, []  # nama lengkapnya disebut, jadi tidak perlu ditafsirkan
+    kinds = _kinds(rest if root else text)
     if root is None:
-        return study.search(text, files), text, None, []
+        same = [f for f in files if f.suffix in kinds]
+        topic = " ".join(w for w in study.words(_ANY_FILE.sub(" ", text)) if len(w) > 2)
+        if same and not topic and not re.search(r"\d", text):
+            return sorted(same, key=lambda f: -f.modified)[:5], "", None, []
+        return study.search(text, same) or study.search(text, files), text, None, []
     mine = [f for f in files if root in f.path.parents or place(ctx, f.path.stem)[0] == root]
     if root not in ctx.courses.values():
         mine += [f for f in study.scan(root) if f.suffix in study.SEEN]
-    kinds = [s for pattern, suffixes in _KINDS if re.search(rf"\b(?:{pattern})\b", rest, re.I) for s in suffixes]
     typed = [f for f in mine if f.suffix in kinds] if kinds else mine
     exact = study.search(rest, typed) if rest else []
     left = " ".join(_ANY_FILE.sub(" ", rest).split())
@@ -251,6 +259,8 @@ def open_file(ctx: Context, cmd: Command) -> Outcome:
         found = [only]
     if not found:
         raise ActionError(f"Tidak ada file yang cocok dengan \"{cmd.text}\" di Documents, Desktop, atau Downloads.")
+    if not exact and not rest and len(found) > 1:
+        return Outcome("Yang mana yang kubuka?", tuple(f"{f.path.name}, di {f.path.parent.name}" for f in found[:3]), tuple((f.path.name, Command("buka_file", text=str(f.path), source="klik", using=cmd.using)) for f in found[:3]), proof=None)
     if not exact and not study.exactly(cmd.text, found[0]):
         options = tuple((f.path.name, Command("buka_file", text=str(f.path), source="klik", using=cmd.using)) for f in found[:3])
         return Outcome(f"{cmd.text.strip()[:60]} tidak ada. Yang paling mirip {'ini' if len(options) > 1 else options[0][0]}. Mau kubuka?", tuple(f"{f.path.name}, di {f.path.parent.name}" for f in found[:3]), options, proof=None)

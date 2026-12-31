@@ -144,6 +144,8 @@ _EXACT = (
     "- Tugas yang tercatat di [Keadaan] berubah waktunya -> tambah_tugas dengan nama yang sama persis dan waktu baru; ingat saja tidak mengubah daftar tugas.\n"
     "- Yang ditanya ada di dalam sebuah berkas (\"di catatanku\", \"disuruh dosen\", \"formatnya\") -> langsung baca_file, bukan cari_file atau menyuruh user membukanya. Rumus, angka, dan aturan dari berkas itu yang dipakai seterusnya.\n"
     "- User menarik kembali yang barusan kamu kerjakan (\"eh X jangan\", \"Y biarin aja\") -> balikkan: yang terlanjur ditutup dibuka lagi, yang terlanjur dibuka ditutup. Yang sudah terjadi tertulis di [Obrolan].\n"
+    "- Kata Jawa yang sering muncul: dino = hari, sisan = sekalian, sing/sg = yang, kuwi = itu, iki = ini, opo = apa, piro = berapa, endi = mana, piye = bagaimana, ngopo = kenapa, ora/ra = tidak, ojo = jangan, wae = saja, wis/uwis = sudah, durung = belum, isih = masih, sesuk = besok, wingi = kemarin, saiki = sekarang, "
+    "mengko = nanti, meneh = lagi, karo = dan/dengan, nggo = untuk, nek = kalau, lali = lupa, kudu = harus, tak (di depan kata kerja) = aku. Akhiran -e/-ne = -nya, -en/-no/-ke = -kan (bukaen = bukakan, batalke = batalkan). Bukan nama orang atau benda.\n"
     "- Di dalam jawab, kutipan memakai tanda ' bukan tanda kutip dua.\n"
     "- App yang terbuka belum tentu menampilkan file yang diminta: file yang diminta tetap dibuka.\n"
     "- Meralat isi atau judul tugas yang sudah tercatat: tandai_selesai yang lama, lalu tambah_tugas yang benar.\n"
