@@ -560,3 +560,42 @@ def test_a_date_without_a_clock_is_not_told_as_midnight(sharp, ctx):
     e = sharp(([], "Oke."))
     e.command("halo lev apa kabarmu hari ini baik baik saja kan")
     assert "akhir hari" in _scene(e) and "23.59" not in _scene(e)
+
+
+@pytest.fixture
+def opened(ctx, monkeypatch):
+    from levian.actions import REGISTRY
+    from levian.actions.base import Action, Outcome
+    paths = []
+    monkeypatch.setitem(REGISTRY, "buka_file", Action(lambda c, m: paths.append(m.text) or Outcome("Terbuka."), lambda c, m, o: o))
+    return paths
+
+
+def test_the_slides_means_the_ones_being_discussed(sharp, ctx, document_at, opened):
+    for name in ("slide neural network.pptx", "presentasi manpro kelompok 4.pptx"):
+        document_at(name, "x")
+    e = sharp(([], "Kamu kebagian analisis risiko di presentasi Manpro kelompok 4."), ([("buka_file", "ppt")], "Hari Selasa."))
+    e.command("lev aku kebagian ngomong apa to di manpro? lali")
+    reply = e.command("itu dino opo, sisa brp hari. bukain ppt ne skalian")
+    assert [p.rsplit("\\", 1)[-1] for p in opened] == ["presentasi manpro kelompok 4.pptx"], reply
+
+
+def test_nothing_is_guessed_when_no_file_fits_the_talk(sharp, ctx, document_at, nothing_real):
+    for name in ("slide neural network.pptx", "presentasi manpro.pptx"):
+        document_at(name, "x")
+    reply = sharp(([("buka_file", "ppt")], "")).command("bukain ppt ne dong lev, cepetan ya udah telat ini")
+    assert "neural" in str(reply["options"]) and "manpro" in str(reply["options"]) and not nothing_real, reply
+
+
+def test_a_follow_up_to_a_multi_step_problem_is_marked(sharp, ctx):
+    e = sharp(([], "Rata-ratanya 8."))
+    e.command("hitung waiting time fcfs p1 burst 6 p2 burst 8 p3 burst 7 dong lev")
+    assert "bertahap" not in _scene(e)
+    e._hear('{"maksud":"x","rumit": true')
+    e._turn.hard = False
+    e._hear('{"maksud":"x","rumit": true')
+    e.command("nah skrg baru sjf ne, apik endi dr 2 sing mau")
+    assert "Soal yang baru dibahas bertahap" in _scene(e)
+    e.open_chat(None)
+    e.command("nah skrg baru sjf ne, apik endi dr 2 sing mau")
+    assert "Soal yang baru dibahas bertahap" not in _scene(e)

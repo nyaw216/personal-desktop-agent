@@ -246,6 +246,20 @@ def _sealed(text: str) -> str:
 _RUNS = {f".{s}" for s in "exe msi bat cmd com scr lnk pif ps1 vbs vbe js jse wsf wsh hta jar reg cpl msc dll sys appx msix url inf chm application gadget".split()}
 
 
+def likely(ctx: Context, name: str, said: str) -> str:
+    """"Bukain ppt-nya", "materi sisop": hanya jenis atau mata kuliahnya yang disebut. Lokasi satu file yang paling cocok dengan yang sedang dibicarakan; kosong bila tidak pasti."""
+    root, rest = place(ctx, name)
+    if any(len(w) > 2 for w in study.words(_ANY_FILE.sub(" ", rest if root else name))) or re.search(r"\d", name):
+        return ""
+    kinds = _kinds(name)
+    pool = [f for f in _files(ctx) if (not kinds or f.suffix in kinds) and (root is None or root in f.path.parents)]
+    if root and len(pool) == 1:
+        return str(pool[0].path)
+    topic = {w for w in study.words(_ANY_FILE.sub(" ", said)) if len(w) > 2}
+    ranked = sorted(((len(topic & set(study.words(f.path.stem))), str(f.path)) for f in pool), reverse=True)
+    return ranked[0][1] if ranked and ranked[0][0] and (len(ranked) == 1 or ranked[0][0] > ranked[1][0]) else ""
+
+
 def _only_one(inside: list[study.File], rest: str) -> study.File | None:
     """Judul tugas dipakai sebagai nama file ("gambar ERD perpustakaan"): satu-satunya file di folder itu yang berbagi kata khasnya, "tugas erd.docx"."""
     wanted = {w for w in study.words(rest) if len(w) > 2}

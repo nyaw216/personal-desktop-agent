@@ -231,6 +231,9 @@ class Engine(Learning, Scheduling, Reminding):
         self._last = 0
         self._outside_error = ""
 
+    _hard_at = 0.0
+    """Kapan soal bertahap terakhir dikerjakan."""
+
     @property
     def busy(self) -> bool:
         return self._working.locked()
@@ -275,6 +278,7 @@ class Engine(Learning, Scheduling, Reminding):
         with self._working:
             self.talk.open(chat)
             self._unfinished = self._learning = self._naming = self._lost = None
+            self._hard_at = 0.0
 
     def forget_chat(self, chat: int | None) -> int:
         """Hapus satu obrolan, atau semuanya. Menunggu pekerjaan yang sedang jalan supaya jawabannya tidak ditulis ke obrolan yang sudah tidak ada."""
@@ -713,6 +717,7 @@ class Engine(Learning, Scheduling, Reminding):
         """Baris tentang user yang tidak ada di obrolan: namanya, dan catatan yang pernah ia minta disimpan."""
         name, notes = str(self.ctx.settings["name"]).strip(), work.notes(self.ctx)[-10:]
         return [*([f"Nama user: {name}"] if name else []), *([f"Catatan yang disimpan user{' (bila berbeda dengan [Ingatan], [Ingatan] yang benar)' if self._sharp else ''}: {'; '.join(n[:200] for n in notes)}"] if notes else []),
+                *(["Soal yang baru dibahas bertahap: bila pesan ini minta hasil atau cara lain dari data yang sama, rumit = true"] if self._sharp and self._hard_at and time.monotonic() - self._hard_at < 900 else []),
                 *([f"Perintah buatan yang terakhir dibicarakan: '{last.name}' = {last.inside}"] if self._sharp and (last := self._last_taught()) else []),
                 *([f"Cara user minta dijawab, pakai untuk jawaban ini kecuali pesannya minta lain: {manners}"] if self._sharp and (manners := self._manners()) else [])]
 
@@ -730,7 +735,7 @@ class Engine(Learning, Scheduling, Reminding):
         if self._halt.is_set():
             raise _Halted
         if not self._turn.hard and prompt.HARD.search(raw):
-            self._turn.hard = True
+            self._turn.hard, self._hard_at = True, time.monotonic()
             self._turn.emit({"type": "rumit"})
         if '"langkah"' in raw and not self._turn.meaning:
             self._turn.meaning = prompt.partial(raw, "maksud")
@@ -814,6 +819,11 @@ class Engine(Learning, Scheduling, Reminding):
             result.append(step)
         return result
 
+    def _topic(self, text: str) -> str:
+        """Pesan ini dan beberapa ucapan sebelumnya, untuk menebak "filenya" yang mana."""
+        rows = self.ctx.memory.messages(self.talk.chat, 5) if self.talk.chat else []
+        return " ".join([text, *(r["text"][:600] for r in rows)])
+
     def _amended(self, new: str) -> int | None:
         """Nomor ingatan yang isinya sama kecuali satu hal: "di lab 3" dan "di lab 2"."""
         words = lambda text: {w for w, _, _ in tokens(text)}  # noqa: E731
@@ -838,6 +848,9 @@ class Engine(Learning, Scheduling, Reminding):
         open_: list[tuple[Guess, Question]] = []
         for given in self._tidied(plan.steps, text):
             step, line = steps.clear(given)
+            if step.action == "buka_file" and (likely := work.likely(self.ctx, step.target, self._topic(text))):
+                ready.append(Command("buka_file", text=likely, source=source))
+                continue
             if step.action == "tandai_selesai" and step.where == "coret":
                 ready.append(Command("tandai_selesai", text=step.target, source=source, where="coret"))
                 continue
