@@ -114,6 +114,10 @@ def _files(ctx: Context) -> list[study.File]:
     return list({f.path: f for root in roots for f in study.scan(root) if f.suffix in study.SEEN}.values())
 
 
+def has_file(ctx: Context, name: str) -> bool:
+    return any(f.path.name.lower() == name.lower() for f in _files(ctx))
+
+
 _KINDS = ((r"pdf", (".pdf",)), (r"pptx?|slides?|powerpoint", (".ppt", ".pptx")), (r"docx?|word", (".doc", ".docx")), (r"xlsx?|excel|spreadsheet", (".xls", ".xlsx")))
 _ANY_FILE = re.compile(r"\b(?:file|berkas|dokumen|materi|bahan|semua|apa|apa aja|slides?|pptx?|pdf|docx?|xlsx?|word|excel|powerpoint|nya)\b", re.I)
 
@@ -482,10 +486,13 @@ def check_moved(ctx: Context, cmd: Command, outcome: Outcome) -> Outcome | None:
 
 # Tugas berat
 
+_BY_HAND = "Yang bisa kubantu: bukakan AI di browser (\"buka chatgpt\", \"buka gemini\") atau bukakan bahannya (\"buka file laporan\")."
+
+
 def _claude() -> Path:
     path = Path.home() / ".local/bin/claude.exe"
     if not path.is_file():
-        raise ActionError("Claude Code tidak ditemukan di laptop ini.")
+        raise ActionError(f"Membuatkan isinya belum bisa kulakukan sendiri. Biasanya kuserahkan ke Claude Code, tapi itu belum terpasang di laptop ini. {_BY_HAND}")
     return path
 
 
@@ -498,7 +505,7 @@ def preview_claude(ctx: Context, cmd: Command) -> Preview:
         raise ActionError(f"Kalimatnya memuat {names(kinds)}, jadi tidak kuserahkan ke Claude.")
     project = next((i for i in cmd.items if i.id in ctx.projects), None) or next((Item("proyek", n, n) for n in ctx.projects), None)
     if project is None:
-        raise ActionError("Belum ada proyek yang pernah dibuka di editor.")
+        raise ActionError(f"Claude Code bekerja di dalam folder proyek, dan belum ada proyek yang pernah dibuka di editor laptop ini. {_BY_HAND}")
     return Preview("Buka Claude Code", (f"Folder: {project.label}", f"Yang dikirim: {text}"), "Serahkan ke Claude Code? Ini memakai jatah mingguan Claude-mu.",
                    Command("serahkan_ke_claude", (project,), text, source=cmd.source))
 

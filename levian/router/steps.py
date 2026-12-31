@@ -15,6 +15,7 @@ from typing import Any
 
 from levian.contracts import ACTIONS, Catalog, Command, Guess, Item, Plan, Question
 from levian.routines import addresses
+from levian.sources import study
 
 from . import timeparse
 from .resolve import _HAPUS, _LARANG, PENGISI, SAMBUNG, THRESHOLD, _disebut, match, resolve, through, tokens
@@ -49,7 +50,7 @@ _CODE = re.compile(r"\b(?:kode|coding|fungsi|script|skrip|program|query|website|
 SOUNDS = (("berikutnya", r"\bberikut|\bnext|\bskip|\blewat|\bganti lagu"), ("sebelumnya", r"\bsebelum|\bprev|\bmundur|\bulang"), ("jeda", r"\bjeda|\bpause|\bstop|\bhenti|\bberhenti"),
           ("lanjut", r"\blanjut|\bplay|\bputar|\bresume"), ("bunyikan", r"\bbunyi|\bunmute|\bnyalain suara"), ("senyap", r"\bsenyap|\bmute|\bdiam|\bbisu|\bsilent"),
           ("naik", r"\bnaik|\bgede|\bbesar|\bkeras|\bkenceng|\btambah|\bup\b|\blouder"), ("turun", r"\bturun|\bkecil|\bpelan|\bkurang|\bdown\b|\blower"))
-_FILE_NAME = re.compile(r"((?:[\w-]+\s+){0,4}[\w-]+)\.(pdf|docx?|pptx?|xlsx?|md|txt|csv)\b", re.I)
+_FILE_NAME = re.compile(rf"((?:[\w-]+\s+){{0,4}}[\w-]+)\.({study.NAMED})\b", re.I)
 _REMIND = re.compile(r"\b(?:ing[ae]t\w*|remind\w*|pengingat|alarm|timer|bangun\w*|colek\w*|panggil\w*|catat\w*|catet\w*|note)\b", re.I)
 _LISTED = re.compile(r"\b(?:tugas|kuis|tenggat|deadline|dobel|duplikat|daftar)\w*\b", re.I)
 _DOCUMENT = re.compile(r"\b(?:pdf|file|dokumen|ppt|slide|game)(?:nya)?\b", re.I)
@@ -327,7 +328,7 @@ def _free(step: Guess, text: str, catalog: Catalog) -> Command | Question:
 _OPENER = re.compile(r"\b(?:pakai|pake|pakek|lewat|via|dengan|using|with|di|in)\s+(?:app\s+|aplikasi\s+)?", re.I)
 
 
-def _opened_with(target: str, text: str, catalog: Catalog) -> tuple[str, Item | None]:
+def opened_with(target: str, text: str, catalog: Catalog) -> tuple[str, Item | None]:
     """("logo.ai", Illustrator) dari "buka logo.ai pake illustrator"."""
     for m in _OPENER.finditer(text):
         same = next((e for s, _, e in match(text[m.end():], [("app", a) for a in catalog.app]) if s == 0), None)
@@ -394,7 +395,7 @@ def settle(step: Guess, text: str, scene: Scene, catalog: Catalog, now: datetime
     banned = barred(text, catalog)
     found = resolve(step, own or text, catalog, now)
     if isinstance(found, Command) and found.action == "buka_file":
-        name, app = _opened_with(found.text, text, catalog)
+        name, app = opened_with(found.text, text, catalog)
         return replace(found, text=name, using=app)
     if isinstance(found, Command) and banned & {(i.kind, i.id) for i in found.items}:
         left = tuple(i for i in found.items if (i.kind, i.id) not in banned)

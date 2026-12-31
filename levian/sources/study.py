@@ -27,6 +27,8 @@ OPENABLE = DOCUMENTS | {f".{s}" for s in (
 CODE = {f".{s}" for s in "py js mjs ts tsx jsx css scss vue svelte java kt kts swift dart c cc cpp h hpp cs go rs php rb lua r sql sh bash ps1 bat cmd ini cfg conf env gradle tf ino".split()}
 """Hanya ditampilkan di editor, tidak pernah dijalankan."""
 SEEN = OPENABLE | CODE
+NAMED = "|".join(sorted({s[1:] for s in SEEN} - {"ai", "one", "key", "pages", "numbers", "js", "mjs", "ts", "c", "h", "r", "go"}, key=len, reverse=True))
+"""Akhiran yang di dalam kalimat pasti nama file. Sisanya juga dipakai kata lain, misalnya "node.js" dan "claude.ai"."""
 SLIDES = {".pptx", ".ppt"}
 _SKIP_DIRS = {"node_modules", ".git", "venv", ".venv", "__pycache__", "dataset", "datasets", "build", "dist", "site-packages", ".idea", ".vscode"}
 _CROWDED = 400  # folder berisi ratusan gambar adalah dataset, bukan materi

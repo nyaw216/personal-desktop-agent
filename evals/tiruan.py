@@ -84,6 +84,7 @@ class Laptop:
         if own:
             settings.update(name=own["nama"])
             catalog.situs = [Entry(k, k.upper() if len(k) < 4 else k.capitalize()) for k in settings["sites"]]
+            catalog.nickname({"browser": next((e.label for w in ("chrome", "edge", "firefox", "brave", "opera") for e in catalog.app if w in e.label.lower()), "")})
         else:
             settings.update(name="Raka", sites={**{e.id: f"https://{e.id}.contoh.com/" for e in catalog.situs}, "lms": "https://lms.contoh.ac.id/"})
         if taught:

@@ -27,6 +27,7 @@ from levian.router import steps, timeparse
 from levian.router.classifier import Router, isian
 from levian.router.resolve import THRESHOLD, resolve
 from levian.scheduling import Scheduling
+from levian.sources import study
 from levian.social import ABILITIES, asks_abilities, called, greeting, plainly
 from levian.talk import NO, Talk
 
@@ -574,9 +575,18 @@ class Engine(Learning, Scheduling, Reminding):
 
     # Menjalankan
 
+    def _file_first(self, command: Command, text: str) -> Command:
+        """"Buka logo.ai": file di laptop ini didahulukan daripada alamat situs yang kebetulan sama bentuknya."""
+        name = command.items[0].label if command.action == "buka_situs" and len(command.items) == 1 else ""
+        if Path(name).suffix not in study.SEEN or re.search(r"\b(?:situs|web\w*|https?)\b", text, re.I) or not work.has_file(self.ctx, name):
+            return command
+        name, app = steps.opened_with(name, text, self.ctx.catalog)
+        return Command("buka_file", text=name, using=app, source=command.source)
+
     def _begin(self, job: _Job) -> dict[str, Any]:
         """Satu persetujuan untuk seluruh rencana bila ada langkah yang menutup atau menyerahkan sesuatu."""
         self._turn.source, self._turn.meaning = job.source, job.meaning
+        job = replace(job, commands=tuple(self._file_first(c, job.text) for c in job.commands))
         for command in job.commands:
             if command.action != "jalankan_mode" or self._knows(command):
                 continue

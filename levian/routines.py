@@ -10,6 +10,7 @@ from typing import Any
 from levian.config import safe_url
 from levian.contracts import Catalog, Command, Item
 from levian.router.resolve import PENGISI, SAMBUNG, UMUM, match, tokens
+from levian.sources import study
 
 OPENS = {"app": "buka_app", "situs": "buka_situs", "matkul": "buka_proyek", "proyek": "buka_proyek", "game": "main_game", "folder": "buka_folder"}
 ATTACHABLE = frozenset({*OPENS.values(), "jalankan_mode"})
@@ -30,7 +31,7 @@ _SKIP = r"(?:(?:gak?|gk|nggak|ngga|tidak|tdk)\s*(?:usah|perlu)|jangan|jgn|tanpa)
 _NO_NEED = re.compile(rf"\b{_SKIP}\b(?:\s+(?:di)?(?:buka(?:in|kan)?|nyala(?:in|kan)|jalan(?:in|kan)|pake|pakai))?", re.I)
 _NO_NEED_WHEN = re.compile(rf"^(.+?)(?:nya)?\s+{_SKIP}(?:\s+(?:di)?(?:buka(?:in|kan)?|nyala(?:in|kan)|jalan(?:in|kan)))?(?:\s+(?:lagi|ya|dong|deh))*\s+(?:kalau|kalo|klo|pas|saat|waktu|tiap|setiap)\s+(.+)$", re.I)
 _CLOSE = {"tutup", "tutupin", "close"}
-_FILE = re.compile(r"\.(?:md|py|zip|pdf|docx?|pptx?|xlsx?|txt|csv|js|ts|html?|sh|rs|java|app|mov|mp[34]|png|jpe?g)$", re.I)
+_FILE = re.compile(rf"\.(?:{study.NAMED}|js|ts|app)$", re.I)
 _URL = re.compile(r"(?<!@)\b(?:https?://)?((?:[a-z0-9-]+\.)+[a-z]{2,})(/[\w./-]*)?(?![\w@])", re.I)
 _EMPTY = frozenset("aku gw gue saya kamu mau mo pengen pgn pingin ingin lagi dong donk ya yak nih ni deh yuk ayo sekarang tolong lakuin ngelakuin bentar dulu ah aja waktunya saatnya bisa ada buat untuk".split())
 _GLUE = PENGISI - {"tutup", "close"} | SAMBUNG | UMUM | frozenset("juga terus trus lalu habis abis itu langsung sekalian plus kamu tolong maka situs web website halaman".split())

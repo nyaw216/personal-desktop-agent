@@ -5,9 +5,9 @@ from datetime import datetime, timedelta
 import pytest
 
 from levian.actions import desktop, launch, work
-from levian.contracts import Command, Entry, Guess, Item
+from levian.contracts import Command, Entry, Guess, Item, Plan
 from levian.router import timeparse
-from levian.router.steps import Scene, own_times, settle
+from levian.router.steps import Scene, completed, own_times, settle
 from levian.social import asks_abilities, plainly
 from levian.sources.apps import App
 from levian.sources.win import Window
@@ -238,3 +238,27 @@ def test_an_unfamiliar_noun_elsewhere_in_the_message_is_not_a_missing_app(office
     assert isinstance(found, Command) and found.items[0].id == "chrome"
 
 
+
+
+def test_a_local_file_wins_over_an_address_that_looks_the_same(office, nothing_real):
+    office.catalog.situs = [Entry("chatgpt", "Chatgpt")]
+    (work.study.spot("Documents") / "Klien/logo.ai").write_text("x")
+    e = engine(office, Guess("tanya", confidence=UNSURE))
+    e.brain = planned(("buka_situs", "logo.ai"))
+    assert "logo.ai sudah kubuka" in e.command("bisa tolong buka logo.ai dong buat klien")["message"]
+    assert nothing_real[-1][0] == "startfile"
+    e.command("bisa tolong buka situs logo.ai dong buat klien")
+    assert "https://logo.ai" in nothing_real[-1]
+
+
+@pytest.mark.parametrize("text, name", [("buka brosur_final.psd", "brosur_final.psd"), ("bukain dong video promo.mp4", "video promo.mp4"), ("apa itu node.js", ""), ("buka claude.ai", "")])
+def test_file_names_of_any_kind_are_heard(office, text, name):
+    plan = completed(Plan("", ()), text, office.catalog)
+    assert next((s.target for s in plan.steps if s.action == "buka_file"), "") == name
+
+
+def test_without_claude_code_there_is_still_a_way(office, monkeypatch, tmp_path):
+    office.settings.update(brain_mode="otomatis")
+    monkeypatch.setattr(work.Path, "home", lambda: tmp_path)
+    with pytest.raises(work.ActionError, match="buka chatgpt"):
+        work.preview_claude(office, Command("serahkan_ke_claude", text="bikinin laporan bulanan"))
