@@ -217,18 +217,18 @@ class Memory:
         return {**rows[0], "apps": json.loads(rows[0]["apps"])} if rows else None
 
     # Obrolan
-    def new_chat(self, title: str) -> int:
-        return self._insert("INSERT INTO chats(at,title) VALUES(?,?)", datetime.now().isoformat(timespec="seconds"), scrub(title)[:80])
+    def new_chat(self, title: str, now: datetime | None = None) -> int:
+        return self._insert("INSERT INTO chats(at,title) VALUES(?,?)", (now or datetime.now()).isoformat(timespec="seconds"), scrub(title)[:80])
 
     def chats(self, limit: int = 200) -> list[dict[str, Any]]:
         return self._run("SELECT id,at,title FROM chats ORDER BY at DESC, id DESC LIMIT ?", limit)
 
-    def say(self, chat: int, role: str, text: str, data: dict[str, Any] | None = None) -> int:
+    def say(self, chat: int, role: str, text: str, data: dict[str, Any] | None = None, now: datetime | None = None) -> int:
         """Satu ucapan. Semua teksnya dibersihkan dulu, termasuk yang ada di dalam rinciannya."""
-        now = datetime.now().isoformat(timespec="seconds")
+        at = (now or datetime.now()).isoformat(timespec="seconds")
         with self._lock:
-            row = self._insert("INSERT INTO messages(chat,at,role,text,data) VALUES(?,?,?,?,?)", chat, now, role, scrub(text), json.dumps(_clean(data or {}), ensure_ascii=False))
-            self._run("UPDATE chats SET at=? WHERE id=?", now, chat)
+            row = self._insert("INSERT INTO messages(chat,at,role,text,data) VALUES(?,?,?,?,?)", chat, at, role, scrub(text), json.dumps(_clean(data or {}), ensure_ascii=False))
+            self._run("UPDATE chats SET at=? WHERE id=?", at, chat)
             return row
 
     def messages(self, chat: int, limit: int = 400) -> list[dict[str, Any]]:

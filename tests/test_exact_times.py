@@ -230,6 +230,13 @@ def test_the_same_answer_twice_says_so(desk):
     assert first["message"] in again["message"] and "masih sama" in again["message"]
 
 
+@pytest.mark.parametrize("year", [2020, 2040])
+def test_a_conversation_keeps_one_clock(desk, year):
+    desk.now = lambda: datetime(year, 5, 6, 9, 0)
+    e = levian(desk, say="Laporan itu berkas berisi hasil kerja.")
+    assert e.command("apa itu laporan kas")["chat"] == e.command("apa itu laporan kas")["chat"]
+
+
 @pytest.mark.parametrize("text, only", [
     ("Terima kasih banyak atas bantuan Levian, semoga harinya menyenangkan.", True), ("makasih udah dibantu ya", True), ("thanks buat bantuannya", True),
     ("terima kasih banyak ya, sekarang tolong tutup excel", False), ("terima kasih, besok jam 8 rapat", False), ("makasih, laporan kas gimana?", False),

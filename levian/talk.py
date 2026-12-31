@@ -46,8 +46,8 @@ class Talk:
         rows = self._memory.messages(self.chat, 1) if self.chat else []
         if not rows or datetime.fromisoformat(rows[0]["at"]) < self._now() - timedelta(hours=_QUIET_HOURS):
             self.open(None)
-            self.chat = self._memory.new_chat(text)
-        self._memory.say(self.chat or 0, role, text)
+            self.chat = self._memory.new_chat(text, self._now())
+        self._memory.say(self.chat or 0, role, text, now=self._now())
 
     def remember(self, opened: list[Item], closed: set[str]) -> None:
         """Arti "yang tadi": yang baru saja dibuka, ditambah yang dibuka beberapa menit sebelumnya, dikurangi yang sudah ditutup."""
@@ -58,7 +58,7 @@ class Talk:
 
     def answer(self, reply: dict[str, Any], life: float) -> dict[str, Any]:
         if self.chat:
-            self._memory.say(self.chat, "levian", reply["message"], {k: reply[k] for k in _KEEP if reply.get(k)} | {"opened": [(i.kind, i.id, i.label) for i in self.recent]})
+            self._memory.say(self.chat, "levian", reply["message"], {k: reply[k] for k in _KEEP if reply.get(k)} | {"opened": [(i.kind, i.id, i.label) for i in self.recent]}, self._now())
         self.waiting = reply if reply["confirm"] or reply["options"] else None
         self._deadline = time.monotonic() + life
         return {**reply, "chat": self.chat}
