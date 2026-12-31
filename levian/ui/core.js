@@ -125,6 +125,7 @@ const JALUR = {
   henti: 'M8 8h8v8H8z',
   obrolan: 'M5 5h14v11h-8l-4 4v-4H5z',
   naik: 'M12 19V6M6.500 11.500L12 6l5.500 5.500',
+  turun: 'M12 5v13M6.500 12.500L12 18l5.500-5.500',
   keluar: 'M14 5h5v5M19 5l-8 8M10 6H5v13h13v-5',
 };
 

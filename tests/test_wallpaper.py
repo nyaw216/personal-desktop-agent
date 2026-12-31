@@ -24,6 +24,7 @@ def app(tmp_path, monkeypatch):
     monkeypatch.setattr(autostart, "enabled", lambda: False)
     (tmp_path / "data").mkdir()
     rt = Runtime(tmp_path / "data")
+    rt.settings.update(wallpaper=True)
     yield rt, TestClient(create_app("rahasia-sesi", 5000, rt, "pintu-wallpaper"), base_url="http://127.0.0.1:5000")
     rt.memory.close()
 
@@ -92,6 +93,33 @@ def home(tmp_path, monkeypatch):
     return data
 
 
+@pytest.fixture
+def lively_app(home, monkeypatch):
+    """Lively tiruan: perintah yang datang selagi ia belum hidup diabaikan, seperti aslinya."""
+    class Fake:
+        alive, icons, obeys, ran = True, True, True, []
+
+        def __call__(self, args, **_):
+            order = [str(a) for a in args][1:]
+            self.ran.append(order)
+            if not self.alive:
+                self.alive = True
+            elif self.obeys and order[:1] == ["setwp"]:
+                (home / "WallpaperLayout.json").write_text(json.dumps([{"LivelyInfoPath": order[2]}]), encoding="utf-8")
+            elif order[:1] == ["closewp"]:
+                (home / "WallpaperLayout.json").write_text("[]", encoding="utf-8")
+            elif order[:2] == ["app", "--showIcons"]:
+                self.icons = order[2] == "true"
+    fake = Fake()
+    fake.ran = []
+    monkeypatch.setattr(lively.subprocess, "Popen", fake)
+    monkeypatch.setattr(lively, "_running", lambda: fake.alive)
+    monkeypatch.setattr(lively, "icons_shown", lambda: fake.icons)
+    monkeypatch.setattr(lively, "_PATIENCE", 0.3)
+    monkeypatch.setattr(lively, "_RETRY", 0.05)
+    return fake
+
+
 def test_package_is_complete_and_carries_no_secret_after_goodbye(home):
     wall = lively.Lively()
     folder = wall.install()
@@ -119,12 +147,19 @@ def test_without_lively_nothing_is_written(tmp_path, monkeypatch):
     assert not list(tmp_path.rglob("sesi.json"))
 
 
-def test_showing_uses_lively_itself_and_hides_the_icons_that_would_catch_typing(home, monkeypatch):
-    ran = []
-    monkeypatch.setattr(lively.subprocess, "Popen", lambda args, **_: ran.append([str(a) for a in args]))
-    lively.Lively().show()
-    assert ran[0][1:3] == ["setwp", "--file"] and ran[0][3].endswith("levian")
-    assert ran[1][1:] == ["app", "--showIcons", "false"]
+@pytest.mark.parametrize("alive", [True, False])
+def test_showing_works_whether_or_not_lively_was_running(lively_app, alive):
+    lively_app.alive = alive
+    wall = lively.Lively()
+    wall.show()
+    assert wall.shown and not lively_app.icons  # ikon yang tampil bisa terbuka oleh Enter
+
+
+def test_a_wallpaper_that_never_appears_is_not_called_a_success(lively_app):
+    lively_app.obeys = False
+    with pytest.raises(lively.NotReady):
+        lively.Lively().show()
+    assert lively_app.icons
 
 
 def test_keyboard_forwarding_that_is_off_is_reported(home):
@@ -153,8 +188,9 @@ def test_keys_forwarded_without_shift_state_still_type_what_was_pressed(monkeypa
     script = """
 import { papanTombol } from './tombol.js';
 const papan = papanTombol();
-const tekan = (key, lain = {}) => papan.turun({ key, shiftKey: false, ctrlKey: false, altKey: false, getModifierState: () => false, ...lain });
-const lepas = (key) => papan.naik({ key });
+let jam = 0;
+const tekan = (key, lain = {}) => papan.turun({ key, timeStamp: jam += 100, shiftKey: false, ctrlKey: false, altKey: false, getModifierState: () => false, ...lain });
+const lepas = (key) => papan.naik({ key, timeStamp: jam += 100 });
 const hasil = {};
 hasil.biasa = tekan('b');
 tekan('Shift'); hasil.besar = tekan('b'); hasil.tanya = tekan('/'); hasil.seru = tekan('1'); hasil.kutip = tekan("'"); lepas('Shift');
@@ -166,6 +202,8 @@ hasil.benar = tekan('B', { shiftKey: true });
 tekan('Shift'); papan.lupa(); hasil.lupa = tekan('b');
 tekan('Alt'); hasil.alt = tekan('b'); lepas('Alt');
 hasil.panah = tekan('ArrowLeft');
+tekan('Alt'); jam += 5000; hasil.sepulangAltTab = tekan('b');
+tekan('Shift'); for (let n = 0; n < 40; n++) tekan('Shift'); hasil.shiftDitahan = tekan('b'); lepas('Shift');
 console.log(JSON.stringify(hasil, (k, v) => v ?? 'biarkan'));
 """
     ran = subprocess.run(["node", "--input-type=module", "-e", script], cwd=config.ROOT / "levian/ui", capture_output=True, text=True, encoding="utf-8", timeout=30)
@@ -173,19 +211,39 @@ console.log(JSON.stringify(hasil, (k, v) => v ?? 'biarkan'));
     assert json.loads(ran.stdout) == {
         "biasa": "biarkan", "besar": {"teks": "B"}, "tanya": {"teks": "?"}, "seru": {"teks": "!"}, "kutip": {"teks": '"'}, "sesudah": "biarkan",
         "tempel": {"aksi": "tempel"}, "semua": {"aksi": "semua"}, "salin": {"aksi": "salin"}, "kapital": {"teks": "B"}, "angka": "biarkan", "kapitalShift": "biarkan", "kecil": "biarkan",
-        "benar": "biarkan", "lupa": "biarkan", "alt": {"aksi": "diam"}, "panah": "biarkan"}
+        "benar": "biarkan", "lupa": "biarkan", "alt": {"aksi": "diam"}, "panah": "biarkan",
+        "sepulangAltTab": "biarkan", "shiftDitahan": {"teks": "B"}}
 
 
-def test_turning_it_on_moves_the_chat_from_the_panel_and_explains_when_lively_is_missing(home, app, monkeypatch):
+def test_turning_it_on_moves_the_chat_and_turning_it_off_puts_everything_back(home, app, lively_app):
     rt, client = app
-    good, ran = {"x-levian-token": "rahasia-sesi"}, []
-    monkeypatch.setattr(lively.subprocess, "Popen", lambda args, **_: ran.append([str(a) for a in args]))
+    good = {"x-levian-token": "rahasia-sesi"}
     rt.wall = lively.Lively()
     rt.wall.session = (5000, "pintu-wallpaper")
+    rt.settings.update(wallpaper=False)
     seen = client.put("/api/settings", headers=good, json={"wallpaper": True}).json()
-    assert seen["wallpaper"] == {"on": True, "found": True, "typing": True} and not seen["panel"] and ran[0][1] == "setwp"
-    assert not client.put("/api/settings", headers=good, json={"wallpaper": False}).json()["wallpaper"]["on"]
+    assert seen["wallpaper"] == {"on": True, "found": True, "typing": True} and not seen["panel"] and not lively_app.icons
+    off = client.put("/api/settings", headers=good, json={"wallpaper": False}).json()
+    assert not off["wallpaper"]["on"] and off["panel"] and lively_app.icons
     assert not list(home.rglob("sesi.json"))
     (home.parent / "Programs/Lively Wallpaper/Lively.exe").unlink()
     refused = client.put("/api/settings", headers=good, json={"wallpaper": True})
     assert refused.status_code == 409 and "Lively" in refused.json()["suggested_action"] and not rt.settings["wallpaper"]
+
+
+def test_icons_and_panel_the_user_had_hidden_stay_hidden(app, lively_app):
+    rt, client = app
+    good, lively_app.icons = {"x-levian-token": "rahasia-sesi"}, False
+    rt.wall = lively.Lively()
+    rt.settings.update(wallpaper=False, panel=False)
+    for on in (True, True, False):  # dinyalakan dua kali tidak boleh menimpa catatan keadaan semula
+        seen = client.put("/api/settings", headers=good, json={"wallpaper": on}).json()
+    assert not seen["panel"] and not lively_app.icons
+
+
+def test_the_door_is_shut_while_the_wallpaper_is_off(app):
+    rt, client = app
+    rt.settings.update(wallpaper=False)
+    assert client.get("/api/home", headers=DOOR).status_code == 403
+    rt.settings.update(wallpaper=True)
+    assert client.get("/api/home", headers=DOOR).status_code == 200

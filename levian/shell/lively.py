@@ -6,8 +6,12 @@ import json
 import os
 import shutil
 import subprocess
+import time
+import winreg
 from pathlib import Path
 from typing import Any
+
+import psutil
 
 from levian import config
 
@@ -16,6 +20,10 @@ _SESSION = "sesi.json"
 _PARTS = ("wallpaper.html", "wallpaper.css", "wallpaper.js", "laut.js", "tombol.js", "wallpaper.jpg", "LivelyInfo.json", "app.css", "maskot.css", "core.js", "maskot.js", "pesan.js")
 _KEYBOARD = 2
 """Nilai `InputForward` di Lively untuk mouse dan keyboard."""
+
+_PATIENCE = 45
+"""Detik. Lively yang baru dibuka butuh waktu sebelum mau menerima perintah."""
+_RETRY = 5
 
 
 class NotReady(Exception):
@@ -34,6 +42,18 @@ def clipboard() -> str:
             win32clipboard.CloseClipboard()
     except (win32clipboard.error, TypeError):  # kosong, berisi gambar, atau sedang dipakai app lain
         return ""
+
+
+def icons_shown() -> bool:
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced") as key:
+            return not winreg.QueryValueEx(key, "HideIcons")[0]
+    except OSError:
+        return True
+
+
+def _running() -> bool:
+    return any((p.info["name"] or "").lower() == "lively.exe" for p in psutil.process_iter(["name"]))
 
 
 class Lively:
@@ -98,12 +118,27 @@ class Lively:
         subprocess.Popen([self.exe, *order], cwd=self.exe.parent, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def show(self) -> None:
+        """Selesai hanya bila Lively sendiri mencatat halaman ini sebagai wallpaper."""
         self.open()
-        self._tell("setwp", "--file", str(self.folder))
+        if not _running():
+            self._tell()  # yang pertama dibuka mengabaikan perintah di belakang namanya
+        end = time.monotonic() + _PATIENCE
+        while True:
+            self._tell("setwp", "--file", str(self.folder))
+            again = time.monotonic() + _RETRY
+            while not self.shown and time.monotonic() < again:
+                time.sleep(min(0.2, _RETRY))
+            if self.shown:
+                break
+            if time.monotonic() > end:
+                self.close()
+                raise NotReady("Lively tidak menampilkan halamannya. Buka Lively sampai jendelanya muncul, lalu nyalakan lagi pilihan ini.")
         self._tell("app", "--showIcons", "false")  # ketikan juga sampai ke desktop: ikon yang tampil bisa terpilih lalu terbuka oleh Enter
 
-    def remove(self) -> None:
+    def remove(self, icons: bool = True) -> None:
+        """`icons`: ikon desktop tampil sebelum wallpaper ini dipasang."""
         if self.found and self.shown:
             self._tell("closewp", "--monitor", "-1")
+        if self.found and icons and _running():
             self._tell("app", "--showIcons", "true")
         self.close()

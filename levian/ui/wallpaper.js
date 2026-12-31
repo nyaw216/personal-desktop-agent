@@ -15,6 +15,7 @@ const papan = papanTombol();
 let sesi = null; // {port, token} yang sedang dipakai
 let sibuk = false;
 let tampilan = null; // jawaban terakhir yang tombolnya masih hidup
+let gagal = 0;
 let diam;
 
 const isi = h('ol', { class: 'alir' });
@@ -23,8 +24,10 @@ const muka = h('div', { class: 'muka' });
 const kabar = h('p', { class: 'sr', 'aria-live': 'polite' });
 const input = h('input', { type: 'text', class: 'ketik', name: 'pesan', maxlength: '500', 'aria-label': 'Pesan untuk Levian', autocomplete: 'off', spellcheck: 'false' });
 const tombol = h('button', { type: 'button', class: 'kirim', 'aria-label': 'Kirim', onclick: () => (sibuk ? berhenti() : kirim(input.value)) }, ikon('naik'));
+const geser = (arah) => gulir.scrollBy({ top: arah * 0.8 * gulir.clientHeight, behavior: 'smooth' });
+const panah = h('div', { class: 'panah', hidden: true }, h('button', { type: 'button', 'aria-label': 'Gulir ke atas', onclick: () => geser(-1) }, ikon('naik')), h('button', { type: 'button', 'aria-label': 'Gulir ke bawah', onclick: () => geser(1) }, ikon('turun')));
 const kaki = h('p', { class: 'kaki' });
-const ruang = h('main', { class: 'ruang', 'data-keadaan': 'mati' }, gulir, muka, h('div', { class: 'tulis' }, input, tombol), kaki, kabar);
+const ruang = h('main', { class: 'ruang', 'data-keadaan': 'mati' }, gulir, muka, panah, h('div', { class: 'tulis' }, input, tombol), kaki, kabar);
 document.getElementById('app').replaceChildren(ruang);
 
 const air = laut(document.getElementById('laut'), () => {
@@ -42,7 +45,7 @@ function pindah(ke) {
     { duration: 700, easing: 'cubic-bezier(.16, 1, .3, 1)' });
 }
 
-function keadaan(nama) { ruang.dataset.keadaan = nama; }
+function keadaan(nama) { ruang.dataset.keadaan = nama; panah.hidden = true; }
 
 // Beranda: sapaan, yang penting, dan contoh
 
@@ -119,7 +122,8 @@ async function segarkan() {
     if (sibuk) return;
     keterangan(b);
     if (ruang.dataset.keadaan === 'sepi' && muka.querySelector('h1')?.textContent !== b.greeting) beranda(b);
-  } catch { mati(); periksa(); }
+    gagal = 0;
+  } catch { if (++gagal > 1) { mati(); periksa(); } else setTimeout(segarkan, PERIKSA); } // satu kali gagal belum berarti Levian mati
 }
 
 function jagaSepi() {
@@ -133,7 +137,16 @@ function jagaSepi() {
 
 // Obrolan
 
-function keBawah() { gulir.scrollTop = gulir.scrollHeight; }
+function gulirBisa() { panah.hidden = ruang.dataset.keadaan !== 'ngobrol' || gulir.scrollHeight <= gulir.clientHeight + 4; }
+
+function keBawah() { gulir.scrollTop = gulir.scrollHeight; gulirBisa(); }
+
+/** Jawaban yang lebih tinggi dari layar dibaca dari awalnya, bukan dari ekornya. */
+function keAwal(baris) {
+  keBawah();
+  const lebih = gulir.getBoundingClientRect().top + 0.12 * innerHeight - baris.getBoundingClientRect().top;
+  if (lebih > 0) gulir.scrollTop -= lebih;
+}
 
 function setSibuk(nilai) {
   sibuk = nilai;
@@ -192,7 +205,7 @@ async function minta(path, body) {
   kabar.textContent = hasil.message;
   sosok.rupa(...(RUPA[hasil.status] ?? ['diam']));
   if (hasil.status === 'selesai') air.denyut();
-  keBawah();
+  keAwal(baris);
   input.focus();
 }
 
@@ -232,7 +245,7 @@ document.addEventListener('keydown', (e) => {
     else { input.value = ''; tulisan(); }
   } else if (e.key === 'PageUp' || e.key === 'PageDown') { // roda mouse tidak diteruskan Lively
     e.preventDefault();
-    gulir.scrollBy({ top: (e.key === 'PageUp' ? -0.8 : 0.8) * gulir.clientHeight, behavior: 'smooth' });
+    geser(e.key === 'PageUp' ? -1 : 1);
   } else if (e.key === 'ArrowUp' && !input.value) {
     const semua = isi.querySelectorAll('.milikmu p');
     if (semua.length) { e.preventDefault(); input.value = semua[semua.length - 1].textContent; tulisan(); }
@@ -240,6 +253,7 @@ document.addEventListener('keydown', (e) => {
 });
 document.addEventListener('keyup', (e) => papan.naik(e));
 addEventListener('blur', () => papan.lupa());
+document.addEventListener('pointerdown', () => papan.lupa(), true);
 document.addEventListener('pointerup', (e) => { if (!e.target.closest('button, input, label, summary') && !String(getSelection())) input.focus(); });
 document.addEventListener('visibilitychange', () => { papan.lupa(); if (!document.hidden) { periksa(); segarkan(); } });
 

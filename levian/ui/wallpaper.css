@@ -30,6 +30,10 @@ body { background: linear-gradient(#0a2a3d, #061a28 46%, var(--dasar)); user-sel
 .milikku .jawaban, .milikku .proses { width: 100%; }
 .milikku:not(:last-child), .milikmu:not(:nth-last-child(-n + 2)) { opacity: .62; }
 
+.panah { position: absolute; right: -56px; bottom: max(150px, 16vh); display: grid; gap: var(--j2); }
+.panah button { width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid var(--garis); border-radius: 50%; background: var(--muka); color: var(--redup); }
+.panah button:hover { color: var(--teks); }
+
 /* Mengetik */
 .tulis { position: relative; width: 100%; display: flex; align-items: center; gap: var(--j2); padding: var(--j2) var(--j2) var(--j2) var(--j5); border: 1px solid var(--garis); border-radius: 28px; background: #081c2a; transition: border-color .2s; }
 .tulis:focus-within { border-color: var(--garis-kuat); }

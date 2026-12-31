@@ -102,7 +102,7 @@ def create_app(token: str, port: int, runtime: Runtime, door: str = "") -> FastA
         if request.headers.get("host", "").lower() not in hosts:
             return _error(403, "HOST", "Permintaan ini bukan dari Levian.", "Pakai jendela Levian.")
         origin, mine, extra = request.headers.get("origin"), token, {}
-        if door and origin and _WALLPAPER.fullmatch(origin):
+        if door and runtime.settings["wallpaper"] and origin and _WALLPAPER.fullmatch(origin):
             asking = request.method == "OPTIONS"
             if (request.headers.get("access-control-request-method", "") if asking else request.method, request.url.path) not in _DOOR:
                 return _error(403, "PINTU", "Itu tidak bisa dibuka dari wallpaper.", "Pakai jendela Levian.")
@@ -275,13 +275,16 @@ def create_app(token: str, port: int, runtime: Runtime, door: str = "") -> FastA
         if (on := changes.pop("autostart", None)) is not None:
             autostart.enable(on)
         if changes.get("wallpaper"):
+            before = runtime.settings["before_wallpaper"] if runtime.settings["wallpaper"] else {"panel": runtime.settings["panel"], "icons": lively.icons_shown()}
             try:
                 runtime.wall.show()
             except lively.NotReady as error:
                 return _error(409, "LIVELY", "Wallpapernya belum bisa dipasang.", str(error))
-            changes["panel"] = False  # tempat ngobrolnya pindah ke wallpaper
-        elif changes.get("wallpaper") is False:
-            runtime.wall.remove()
+            changes |= {"panel": False, "before_wallpaper": before}  # tempat ngobrolnya pindah ke wallpaper
+        elif changes.get("wallpaper") is False and runtime.settings["wallpaper"]:
+            before = runtime.settings["before_wallpaper"]
+            runtime.wall.remove(before.get("icons", True))
+            changes |= {"panel": before.get("panel", True), "before_wallpaper": {}}
         if changes.get("learn") is False:
             runtime.memory.clear_opens()
         if "limit_usd" in changes:
