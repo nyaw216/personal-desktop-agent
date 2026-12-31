@@ -37,7 +37,7 @@ def _exact(moment: datetime, now: datetime) -> str:
     """"Jumat 1 Jan 23.59 (besok, 29 jam lagi)": hari dan sisa waktunya sudah dihitung, jadi otak tidak perlu menebak."""
     days, hours = (moment.date() - now.date()).days, (moment - now).total_seconds() / 3600
     left = f"{hours * 60:.0f} menit lagi" if 0 <= hours < 1 else f"{hours:.0f} jam lagi" if 0 <= hours < 48 else f"{days} hari lagi" if hours > 0 else "sudah lewat"
-    return f"{full_day(moment)} {moment:%H.%M} ({'hari ini, ' if days == 0 else 'besok, ' if days == 1 else ''}{left})"
+    return f"{full_day(moment)} {'akhir hari' if f'{moment:%H%M}' == '2359' else f'{moment:%H.%M}'} ({'hari ini, ' if days == 0 else 'besok, ' if days == 1 else ''}{left})"
 
 
 class Talk:

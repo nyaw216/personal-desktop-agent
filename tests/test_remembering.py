@@ -469,9 +469,94 @@ def test_two_nicknames_in_one_memory_are_told_apart(sharp, ctx, nothing_real):
     (("ingat", "User suka kopi"), "", "Kuingat."),
     (("ingat_kegiatan", "gas", {"dengan": "Discord"}), "Siap, 'gas' sudah kuingat.", 'Kuingat: "gas" membuka Discord.')])
 def test_remembering_is_confirmed_once(sharp, ctx, nothing_real, step, say, wanted):
-    assert sharp(([step], say)).command("inget ya, ini penting")["message"] == wanted
+    assert sharp(([step], say)).command("inget ya, gas itu penting")["message"] == wanted
 
 
 def test_a_failed_memory_is_never_covered_by_a_kind_word(sharp, ctx):
     reply = sharp(([("ingat", "PIN ATM user 482913")], "Oke, kuingat.")).command("inget ya pin atm ku 482913")
     assert not _facts(ctx) and "kuingat." not in reply["message"].replace("tidak kuingat.", "")
+
+
+# Rencana yang janggal dikembalikan sekali, dan yang tetap janggal tidak dijalankan
+
+def _two_commands(ctx, sharp, *answers):
+    e = sharp(([("ingat_kegiatan", "nugas", {"dengan": "Steam, Discord"})], ""), ([("ingat_kegiatan", "mode kebut", {"dengan": "Discord, Spotify"})], ""), *answers)
+    e.command("kalau aku bilang nugas, buka steam sama discord")
+    e.command("tiap aku bilang mode kebut tu bukain discord sama spotify")
+    return e
+
+
+def _inside(ctx):
+    return {r["label"]: {s[2] for s in r["steps"]} for r in ctx.memory.routines()}
+
+
+def test_a_revision_without_a_name_changes_the_command_just_used(sharp, ctx, nothing_real):
+    e = _two_commands(ctx, sharp, ([("ingat_kegiatan", "nugas", {"dengan": "Discord, Steam, Google Chrome"})], ""), ([("ingat_kegiatan", "mode kebut", {"dengan": "Discord, Steam"})], ""))
+    e.command("mode kebut")
+    before = _inside(ctx)["nugas"]
+    e.command("mulai skrg spotify ne ganti steam wae")
+    assert "'mode kebut'" in _scene(e) and "spotify diganti steam" in _scene(e)
+    assert _inside(ctx) == {"nugas": before, "mode kebut": {"Discord", "Steam"}}
+
+
+def test_a_command_nobody_named_is_never_stored(sharp, ctx, nothing_real):
+    e = sharp(([("ingat_kegiatan", "nugas", {"dengan": "Discord, Spotify"})], "Oke."))
+    e.command("khusus basdat jelasin agak panjang + contoh ya, sisanya ttp kyk biasa")
+    assert len(e.brain.heard) == 2 and not ctx.memory.routines()
+
+
+def test_replacing_one_person_keeps_the_others(sharp, ctx, nothing_real):
+    ctx.memory.add_fact("Kelompok Manpro: Raka (presentasi), Dimas (WBS), Sekar (slide), Bayu", NOW)
+    e = sharp(([("ingat", "Kelompok Manpro: Raka (presentasi), Laras (WBS), Sekar (slide)")], ""), ([("ingat", "Kelompok Manpro: Raka (presentasi), Dimas (WBS), Sekar (slide), Laras")], ""))
+    e.command("haduh Bayu pindah kelompok, gantine Laras")
+    assert "Dimas (WBS)" in _scene(e)
+    assert _facts(ctx) == ["Kelompok Manpro: Raka (presentasi), Dimas (WBS), Sekar (slide), Laras"]
+
+
+def test_two_nicknames_taught_together_are_both_stored(sharp, ctx, nothing_real):
+    one, two = ("ingat", "'si ijo' = Discord"), ("ingat", "'si kotak' = Spotify")
+    e = sharp(([one], ""), ([one, two], ""))
+    e.command("eh skrg si ijo tu discord ya, spotify tak sebut si kotak wae ben ra ketuker")
+    assert "si kotak" in _scene(e).split("(Catatan:")[-1] and _facts(ctx) == ["'si ijo' = Discord", "'si kotak' = Spotify"]
+
+
+def test_changing_a_command_does_not_close_what_is_open(sharp, ctx, nothing_real):
+    e = _two_commands(ctx, sharp, ([("ingat_kegiatan", "mode kebut", {"dengan": "Discord, Steam"}), ("tutup_app", "Spotify")], ""))
+    reply = e.command("mode kebut skrg spotify-nya ga usah ikut, gantiin steam aja. yg udh kebuka biarin dl")
+    assert not reply["confirm"] and _inside(ctx)["mode kebut"] == {"Discord", "Steam"}
+
+
+@pytest.mark.parametrize("said, offered", [("mumet bgt abis kuis, dolanan sek sedilit ah", True), ("gas mabar", False), ("mode main dong, mumet banget habis kuis tadi", False)])
+def test_a_story_about_playing_gets_an_offer_not_a_launch(sharp, ctx, nothing_real, said, offered):
+    e = sharp(([("jalankan_mode", "main")], "Istirahat dulu."))
+    reply = e.command(said)
+    assert ("Mau kusiapkan" in reply["message"] and len(reply["options"]) == 1 and not nothing_real) is offered, reply
+
+
+def test_studying_for_a_quiz_is_not_taking_it(sharp, ctx, nothing_real):
+    e = sharp(([("jalankan_mode", "kuis")], ""), ([], "Kuisnya soal evaluasi model."))
+    e.command("temenin belajar buat kuis senen, siapin yg perlu")
+    assert len(e.brain.heard) == 2 and "MENGERJAKAN" in _scene(e)
+
+
+def test_a_file_name_is_never_taken_for_a_settings_page(ctx):
+    from levian.router import steps
+    ctx.catalog.app.append(type(ctx.catalog.app[0])("ms-settings:vpn", "Setelan VPN", ("setting vpn",)))
+    assert steps._listed("subnetting.pdf", ctx.catalog)[0] == []
+    assert [i.id for i in steps._listed("setelan vpn", ctx.catalog)[0]] == ["ms-settings:vpn"]
+
+
+def test_my_notes_is_not_a_file_name(ctx, tmp_path, document_at):
+    from levian.actions.base import ActionError
+    from levian.actions.know import read_file
+    from levian.contracts import Command
+    document_at("catatan nlp.md", "Stemming memotong imbuhan.")
+    with pytest.raises(ActionError, match="catatan nlp.md"):
+        read_file(ctx, Command("baca_file", text="catetan gw"))
+
+
+def test_a_date_without_a_clock_is_not_told_as_midnight(sharp, ctx):
+    ctx.memory.add_task("Laporan jarkom", "", datetime(2027, 1, 4, 23, 59))
+    e = sharp(([], "Oke."))
+    e.command("halo lev apa kabarmu hari ini baik baik saja kan")
+    assert "akhir hari" in _scene(e) and "23.59" not in _scene(e)

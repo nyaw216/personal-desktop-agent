@@ -111,7 +111,8 @@ SCOLD = ("(Catatan: jawabanmu barusan berjanji mengerjakan sesuatu padahal langk
          "Bila memang tidak ada aksinya, katakan terus terang di kalimat pertama bahwa kamu tidak bisa, lalu beri jalan lain.)\n")
 
 
-KEEP_IT = ("(Catatan: user meminta sesuatu yang berlaku seterusnya, tetapi rencanamu belum menyimpannya, jadi besok kamu akan lupa. Tulis ulang rencana yang sama, ditambah langkah ingat atau ingat_kegiatan. "
+KEEP_IT = ("(Catatan: user meminta sesuatu yang berlaku seterusnya, tetapi rencanamu belum menyimpannya, jadi besok kamu akan lupa. Tulis ulang rencana yang sama, ditambah langkah ingat (cara menjawab, fakta, aturan) atau ingat_kegiatan (hanya untuk perintah buatan yang disebut di pesan ini). "
+           "Aturan cara menjawab ditulis utuh beserta pengecualiannya, dengan: nomor aturan lamanya. "
            "Bila ternyata memang tidak ada yang perlu disimpan, tulis ulang rencanamu apa adanya.)\n")
 
 
@@ -185,9 +186,11 @@ _MEMORY = (
     "Kelompok orang: tulis SEMUA yang disebut, termasuk user sendiri dan yang belum punya bagian; pengganti seseorang hanya mewarisi bagian orang yang ia gantikan.\n"
     "- Berlaku sementara (\"hari ini aja\") -> isi waktu dengan tanggal terakhir berlakunya, YYYY-MM-DD. \"Kali ini aja\" atau \"malam ini ga usah X\" hanya untuk permintaan itu: turuti, jangan disimpan dan jangan mengubah yang tersimpan.\n"
     f"- Perintah buatan yang isinya hanya app, situs, game, folder, atau file tertentu -> {LESSON}, dengan: SEMUA isinya sesudah perubahan, nama lengkap. Ada app yang harus DITUTUP -> tulis per kelompok, dengan: tutup Steam, Discord; buka Word. Ada isi yang berganti-ganti atau bersyarat (\"file matkul yang diajar\") -> ingat, bentuk: 'kelas online' = buka Zoom, lalu file mata kuliah yang diajar.\n"
-    f"- Merevisi perintah buatan (\"revisi sandi tadi\", \"X ga usah ikut lagi\", \"Y jangan ditutup, sisanya tetap\") mengubah SIMPANANNYA: {LESSON} lagi dengan nama yang sama dan isi baru yang utuh. Bila di [Ingatan] tersimpan sebagai 'nama' = ..., kalimat itulah yang ditulis ulang utuh. Namanya tidak disebut: yang dimaksud perintah yang terakhir dijalankan di [Obrolan], bukan mode lain. App yang sekarang terbuka dibiarkan, kecuali ia minta ditutup sekarang juga.\n"
+    f"- Merevisi perintah buatan (\"revisi sandi tadi\", \"X ga usah ikut lagi\", \"Y jangan ditutup, sisanya tetap\") mengubah SIMPANANNYA: {LESSON} lagi dengan nama yang sama dan isi baru yang utuh. Bila di [Ingatan] tersimpan sebagai 'nama' = ..., kalimat itulah yang ditulis ulang utuh. Namanya tidak disebut: yang dimaksud perintah yang terakhir dijalankan di [Obrolan], bukan mode lain. App yang sekarang terbuka dibiarkan, kecuali ia minta ditutup sekarang juga. "
+    "\"Y ga usah ditutup\" = Y hilang dari bagian tutup, tidak pindah ke bagian buka.\n"
     "- \"Catat di otakmu\", \"inget ya\" -> ingat, bukan catat. catat hanya bila ia ingin tulisannya ada di catatan.\n"
     "- User mengajari perintah: cukup simpan; appnya baru dibuka bila ia juga memintanya. Bila ia mengganti isi perintah yang barusan dijalankan di [Obrolan], penggantinya sekalian dibuka.\n"
+    "- Pesan yang isinya hanya sebuah sebutan (\"catetanku\", \"si ijo\"), walau ditambah omelan -> buka bendanya.\n"
     "- User memanggil perintah buatannya (memanggil bukan mengajari, jadi tidak disimpan lagi), walau salah ketik atau ditambah pesan lain -> kerjakan SEMUA isinya dengan langkah biasa (buka_app untuk seluruh appnya, buka_file untuk filenya), ditambah atau dikurangi menurut pesannya. Pakai isi terbaru di [Ingatan].\n"
     "- \"Siapin kayak biasa\" -> buka app di \"Biasanya sekitar jam ini\"; bila baris itu tidak ada, lihat \"App yang dibuka user sendiri\" dan pilih yang berulang di hari-hari terakhir. Yang muncul sekali bukan kebiasaan. Ditanya apa kebiasaannya atau dari mana kamu tahu: jawab jujur dari catatan app itu, sebut nama app dan harinya.\n"
     "- Tidak disimpan: curhat, suasana hati, rencana sesaat, kata sandi. Bercerita (\"pusing, malam ini mau main sampai subuh\") ditanggapi sebagai teman, langkah kosong: ia tidak minta dibukakan apa pun. Menyiapkan app hanya bila ia meminta (\"siapin\", \"bukain\", \"mode X\", \"mau X nih\").\n"

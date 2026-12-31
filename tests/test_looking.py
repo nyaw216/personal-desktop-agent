@@ -453,7 +453,7 @@ def test_the_brain_knows_the_owner_the_calendar_and_the_notes(sharp, ctx):
     work.note(ctx, Command("catat", text="presentasi manpro, aku kebagian analisis risiko"))
     e.command("aku kebagian ngomong apa di manpro")
     scene = e.brain.heard[-1][1]
-    assert "Raka" in scene and "aku kebagian analisis risiko" in scene and "Jumat 1 Jan 23.59" in scene and "Senin 4 Jan" in scene
+    assert "Raka" in scene and "aku kebagian analisis risiko" in scene and "Jumat 1 Jan akhir hari" in scene and "Senin 4 Jan" in scene
 
 
 def test_the_material_opened_is_the_one_the_nearest_task_needs(ctx, tmp_path, monkeypatch):

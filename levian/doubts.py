@@ -1,0 +1,108 @@
+"""Memeriksa rencana otak tajam sebelum dijalankan. Yang janggal dikembalikan kepadanya sekali, dengan catatan yang menyebut persis apa yang kurang."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterable
+from dataclasses import replace
+from typing import NamedTuple
+
+from levian.contracts import LESSON, Catalog, Guess, Plan
+from levian.router import steps
+
+NAMED = re.compile(r"[\"'“‘]([^\"'”’]{1,40})[\"'”’]\s*(?:=|artinya\b|berarti\b|adalah\b)", re.I)
+"""Ingatan berbentuk 'sebutan' = artinya."""
+_HEAD = re.compile(r"^([^:=\"']{4,60}):\s")
+_SWAP = re.compile(r"\b([\w+#.-]{2,30}?)(?:\s*-?\s*(?:nya|ne|e))?\s+(?:(?:tak|di|mau|tolong)\s*)?ganti(?:in|en|kan|nen|no)?\s+(?:(?:jadi|dadi|sama|sm|karo|pake|pakai|ke|dg|dengan|ambek|mbek)\s+)*([\w+#.-]{2,30})\b", re.I)
+_CALLED = re.compile(r"\b(?:di)?(?:sebut|nyebut|panggil|manggil|juluk\w*)\w*\s+(si\s+\w+)|\b(si\s+\w+)\s+(?:itu|tu|tuh|iku|ki|kuwi|artine|artinya|maksud\w*|=)(?=\s)(?!\s+(?:apa|opo|siapa|sapa|sopo|yang|yg|sing)\b)", re.I)
+_TELLS = re.compile(r"\b(?:bukan|bkn|udu|dudu|maksud\w*|arti\w*|(?:bi|ngomo?)\w*ng|blg|skrg|sekarang|saiki|sebut\w*|nyebut)\b", re.I)
+_QUIZ = re.compile(r"\b(?:kuis|quiz|ujian|uts|uas|tes|test)\w*", re.I)
+_STUDY = re.compile(r"\b(?:belajar|blajar|sinau|latihan|review|materi|catat\w*|catet\w*|persiapan|paham\w*|mudeng)\b", re.I)
+_CLOSES = re.compile(rf"\b{steps._CLOSING}\b", re.I)
+_WANTS = re.compile(r"\b(?:mode|siap(?:in|kan|no)?|gas+|yuk|yok|ayo|kuy|sikat|bukain|buka|jalanin|nyala(?:in|kan))\b", re.I)
+
+
+class Taught(NamedTuple):
+    """Perintah buatan user yang terakhir dibicarakan, dan isinya sekarang."""
+    name: str
+    inside: str
+
+
+def _flat(text: str) -> str:
+    return " ".join(re.findall(r"\w+", text.lower()))
+
+
+def _said(name: str, text: str) -> bool:
+    words = set(re.findall(r"\w+", name.lower())) - {"mode", "perintah", "paket", "kalau", "aku", "dan"}
+    return not words or any(w in text.lower() for w in words)
+
+
+def _saves(step: Guess) -> bool:
+    return step.action == LESSON or step.action == "ingat" and bool(NAMED.search(step.target))
+
+
+def _content(step: Guess) -> str:
+    return step.using if step.action == LESSON else step.target
+
+
+def heading(fact: str) -> str:
+    """"Kelompok Manpro" dari "Kelompok Manpro: Dimas (WBS), ...". Kosong bila bukan daftar."""
+    return m[1].strip().lower() if (m := _HEAD.match(fact)) else ""
+
+
+def _stranger(step: Guess, text: str, last: Taught | None) -> bool:
+    """Perintah yang namanya tidak pernah disebut di pesan ini dan bukan yang sedang dibicarakan."""
+    return step.action == LESSON and not _said(step.target, text) and not (last and _said(step.target, last.name))
+
+
+def _dropped(new: Guess, old: dict[int, str], text: str) -> list[str]:
+    """Bagian daftar lama yang tidak disinggung pesan ini, tetapi hilang atau berubah di isi barunya."""
+    numbers = {int(n) for n in re.findall(r"#(\d+)", new.using)}
+    replaced = [t for n, t in old.items() if n in numbers or heading(t) and heading(t) == heading(new.target)]
+    said, fresh = _flat(text).split(), _flat(new.target)
+    parts = [p.strip(" .") for t in replaced if heading(t) for p in re.split(r"[,;]|\bdan\b", t.split(":", 1)[1])]
+    return [p for p in parts if _flat(p) and _flat(p) not in fresh and not any(len(w) > 2 and any(s.startswith(w) for s in said) for w in _flat(p).split())]
+
+
+def notes(plan: Plan, text: str, facts: dict[int, str], last: Taught | None) -> list[str]:
+    """Catatan untuk otak tentang ajaran, sebutan, dan mode. Kosong bila rencananya wajar."""
+    result, saving = [], [s for s in plan.steps if _saves(s)]
+    swap = next((m for m in _SWAP.finditer(text) if last and m[1].lower() in last.inside.lower()), None)
+    strange = [s for s in saving if _stranger(s, text, last)]
+    if last and (swap or strange) and not any(_said(last.name, _flat(s.target)) and (not swap or swap[2].lower() in _content(s).lower() and swap[1].lower() not in _content(s).lower()) for s in saving):
+        change = f"{swap[1]} diganti {swap[2]}, selebihnya sama. " if swap else ""
+        result.append(f"Yang sedang diubah user adalah perintah buatannya '{last.name}', yang sekarang isinya: {last.inside}. {change}Simpan lagi '{last.name}' dengan isi barunya yang utuh, jangan mengubah perintah atau mode lain.")
+    elif strange:
+        result.append(f"Pesan ini tidak menyebut perintah bernama '{strange[0].target}', jadi jangan disimpan. Kalau yang diminta soal cara menjawab atau fakta lain, pakai langkah ingat dengan aturan utuhnya.")
+    for step in plan.steps:
+        if step.action == "ingat" and (lost := _dropped(step, facts, text)):
+            result.append(f"Bagian ini tidak disinggung user, jadi harus tetap tertulis persis sama di isi barunya: {'; '.join(lost[:6])}. Orang baru hanya mewarisi bagian orang yang ia gantikan.")
+    known = _flat(" ".join((*facts.values(), *(f"{s.target} {s.using}" for s in plan.steps if s.action in ("ingat", LESSON)))))
+    fresh = _flat(" ".join(f"{s.target} {s.using}" for s in plan.steps if s.action in ("ingat", LESSON)))
+    if missing := [n for m in _CALLED.finditer(text) if (m[1] or _TELLS.search(text)) and (n := _flat(m[1] or m[2])) not in (fresh if m[1] else known)]:
+        result.append(f"User memberi tahu arti sebutan yang belum tersimpan: {', '.join(dict.fromkeys(missing))}. Tambahkan satu langkah ingat untuk masing-masing, bentuk: 'sebutannya' = artinya.")
+    if any(s.action == "jalankan_mode" and _QUIZ.search(s.target) for s in plan.steps) and (not _QUIZ.search(text) or _STUDY.search(text)):
+        result.append("Mode kuis hanya untuk saat MENGERJAKAN kuis, bukan ini. Kalau user mau belajar: baca_file catatan mata kuliahnya dan buka materinya. Kalau ia menyebut mata kuliah setelah mengajari atau memanggil sebuah perintah, jalankan isi perintah itu untuk mata kuliah tersebut.")
+    return result
+
+
+def settled(plan: Plan, text: str, last: Taught | None, catalog: Catalog) -> Plan:
+    """Yang tetap janggal sesudah diingatkan tidak dijalankan: menutup yang tidak diminta, dan perintah yang tidak pernah disebut."""
+    revising = any(_saves(s) for s in plan.steps) and not _CLOSES.search(text)
+    kept = tuple(s for s in plan.steps if not (s.action == "tutup_app" and (revising or steps.unasked(s, text, catalog)) or s.action == "jalankan_mode" and not s.target.strip() and plan.say or _stranger(s, text, last)))
+    return plan if len(kept) == len(plan.steps) else replace(plan, steps=kept)
+
+
+def only_a_story(plan: Plan, text: str) -> bool:
+    """"Mumet habis kuis, dolanan sebentar ah": bercerita, belum meminta apa pun. Menyiapkannya cukup ditawarkan."""
+    return bool(plan.steps) and all(s.action == "jalankan_mode" and s.target.strip() for s in plan.steps) and len(text.split()) > 4 and not _WANTS.search(text) and not steps.asked(text)
+
+
+def last_taught(spoken: Iterable[str], known: Iterable[Taught]) -> Taught | None:
+    """Perintah buatan yang paling baru disebut. `spoken`: ucapan user dari yang terbaru."""
+    known = sorted(known, key=lambda k: -len(k.name))
+    for text in spoken:
+        said = f" {_flat(text)} "
+        if hit := next((k for k in known if (bare := " ".join(w for w in _flat(k.name).split() if w != "mode")) and f" {bare} " in said), None):
+            return hit
+    return None

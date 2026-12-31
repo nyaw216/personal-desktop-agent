@@ -264,6 +264,9 @@ def _that_window(piece: str, windows: list[Item]) -> Item | None:
     return hits[-1] if hits else None
 
 
+_SETTING = re.compile(r"\b(?:setel|sett?ing|pengatur|ms-settings)\w*", re.I)
+
+
 def _listed(target: str, catalog: Catalog, recent: tuple[Item, ...] = ()) -> tuple[list[Item], list[str]]:
     """(app yang dikenali, potongan yang tidak dikenali)."""
     found: dict[str, Item] = {}
@@ -280,6 +283,8 @@ def _listed(target: str, catalog: Catalog, recent: tuple[Item, ...] = ()) -> tup
         if not piece.strip() or _ALL.search(piece):
             continue
         hits = _names(piece, catalog, "app") or {(("app", e.id)): Item("app", e.id, e.label) for e in catalog.app if _disebut(piece, e)}
+        if not _SETTING.search(piece):  # "subnetting" bukan "setting": halaman setelan hanya dimaksud bila disebut
+            hits = {k: i for k, i in hits.items() if not i.id.startswith("ms-settings")}
         if hits:
             found |= {i.id: i for i in hits.values()}
         else:

@@ -20,6 +20,11 @@ from .base import ActionError, Context, Outcome, register
 _THAT = re.compile(r"(?:(?:file|berkas|dokumen|isi)(?:nya)?\s*)?(?:yang\s+)?(?:itu|ini|tadi|barusan|tersebut)?", re.I)
 
 
+_NOTE = re.compile(r"cat[ae]t|notes?", re.I)
+_ANY_NOTE = re.compile(r"(?:(?:file|isi|buku|semua)\s+)*(?:cat[ae]t\w*|notes?)(?:\s*(?:ku|nya|ne|gw|gue|gua|aku|saya|user|kuliah|sendiri|itu|tadi))*", re.I)
+"""Menyebut catatannya secara umum, bukan nama berkasnya."""
+
+
 def _nearly(wanted: str, file: study.File) -> bool:
     """Semua kata yang disebut ada di namanya, kecuali paling banyak satu."""
     asked = set(study.words(wanted))
@@ -39,6 +44,8 @@ def read_file(ctx: Context, cmd: Command) -> Outcome:
             found = close  # membaca tidak mengubah apa pun, dan nama aslinya disebut di laporannya
         if not found:
             near = [f.path.name for f in alike]
+            if _ANY_NOTE.fullmatch(wanted) and (mine := sorted((f for f in work._files(ctx) if _NOTE.search(f.path.stem)), key=lambda f: -f.modified)[:8]):
+                raise ActionError(f"\"{wanted}\" bukan nama file. Berkas catatan yang ada: {', '.join(f.path.name for f in mine)}. Pilih yang sesuai topiknya, lalu baca atau buka dengan nama itu.")
             raise ActionError(f"Tidak ada file bernama \"{wanted}\" di Documents, Desktop, atau Downloads.{' Yang namanya mirip: ' + ', '.join(near) + '.' if near else ''}")
         found.sort(key=lambda f: f.suffix not in document.READABLE)
         path, others = found[0].path, [f.path.name for f in found[1:4]]

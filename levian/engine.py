@@ -13,7 +13,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from levian import routines
+from levian import doubts, routines
 from levian.actions import REGISTRY, desktop, know, launch, work
 from levian.actions.base import ActionError, Choice, Context, Preview
 from levian.brain import prompt
@@ -663,9 +663,8 @@ class Engine(Learning, Scheduling, Reminding):
         for source in order:
             try:
                 plan = self.brain.plan(text + found, scene, self._hear, quick=self._turn.hard) if found else self._kept_word(text, scene) if source == "otak" else self.gateway.plan(text, self.ctx.catalog)
-                if source == "otak" and self._sharp and (doubt := self._doubt(plan, text)):
-                    again = self.brain.plan(text + found, scene + doubt, self._hear, quick=self._turn.hard)
-                    plan = plan if prompt.cut_short(again.say) and len(again.say) < len(plan.say) else again
+                if source == "otak" and self._sharp:
+                    plan = self._checked(plan, text, found, scene)
             except (LocalUnavailable, Blocked, Unavailable) as error:
                 log.info("otak %s dilewati: %s", source, type(error).__name__)
                 if source != "otak":
@@ -678,27 +677,49 @@ class Engine(Learning, Scheduling, Reminding):
                 return plan, source
         return None, "lokal"
 
-    def _doubt(self, plan: Plan, text: str) -> str:
-        """Catatan untuk otak bila rencananya jelas keliru: kalimatnya terpotong, atau menutup app yang tidak diminta. Kosong bila wajar."""
-        if prompt.cut_short(plan.say):
-            return prompt.FINISH
-        if _KEPT.search(plan.say) and not any(s.action in ("ingat", LESSON, "catat") for s in plan.steps):
-            return prompt.NOT_KEPT
-        return prompt.NOT_CLOSING if any(steps.unasked(s, text, self.ctx.catalog) for s in plan.steps) else ""
+    def _checked(self, plan: Plan, text: str, found: str, scene: str) -> Plan:
+        """Rencana yang janggal dikembalikan sekali dengan semua catatannya. Yang tetap janggal tidak dijalankan."""
+        last = self._last_taught(text)
+        if doubt := self._doubt(plan, text, found, last):
+            self._turn.meaning = ""
+            self._turn.emit({"type": "pikir"})
+            again = self.brain.plan(text + found, scene + doubt, self._hear, quick=self._turn.hard)
+            plan = plan if prompt.cut_short(again.say) and len(again.say) < len(plan.say) else again
+        return doubts.settled(plan, text, last, self.ctx.catalog)
+
+    def _doubt(self, plan: Plan, text: str, found: str, last: doubts.Taught | None) -> str:
+        """Catatan untuk otak bila rencananya jelas keliru. Kosong bila wajar."""
+        kept = any(s.action in ("ingat", LESSON, "catat") for s in plan.steps)
+        result = [prompt.FINISH] if prompt.cut_short(plan.say) else []
+        if not found and _LASTING.search(text) and not any(s.action in _KEEPS for s in plan.steps):
+            result.append(prompt.IT_MEANS if _MEANS.search(text) else prompt.KEEP_IT)
+        elif _KEPT.search(plan.say) and not kept:
+            result.append(prompt.NOT_KEPT)
+        elif not (found or plan.steps or _undone(plan.say) or not steps.surviving(text)):
+            result.append(prompt.SCOLD)
+        if any(steps.unasked(s, text, self.ctx.catalog) for s in plan.steps):
+            result.append(prompt.NOT_CLOSING)
+        more = doubts.notes(plan, text, {f["id"]: f["text"] for f in self.ctx.memory.facts(self.ctx.now())}, last)
+        return "".join((*result, *(f"(Catatan: {n} Tulis ulang rencananya.)\n" for n in more)))
+
+    def _last_taught(self, text: str = "") -> doubts.Taught | None:
+        """Perintah buatan user yang paling baru disebut di obrolan ini."""
+        spoken = [r["text"] for r in reversed(self.ctx.memory.messages(self.talk.chat, 24)) if r["role"] == "user"] if self.talk.chat else []
+        known = [doubts.Taught(r["label"], ", ".join(s[2] for s in r["steps"])) for r in self.ctx.memory.routines()]
+        known += [doubts.Taught(m[1], f["text"][m.end():].strip()) for f in self.ctx.memory.facts(self.ctx.now()) if (m := doubts.NAMED.match(f["text"]))]
+        return doubts.last_taught([text, *spoken], known)
 
     def _about_user(self) -> list[str]:
         """Baris tentang user yang tidak ada di obrolan: namanya, dan catatan yang pernah ia minta disimpan."""
         name, notes = str(self.ctx.settings["name"]).strip(), work.notes(self.ctx)[-10:]
         return [*([f"Nama user: {name}"] if name else []), *([f"Catatan yang disimpan user{' (bila berbeda dengan [Ingatan], [Ingatan] yang benar)' if self._sharp else ''}: {'; '.join(n[:200] for n in notes)}"] if notes else []),
+                *([f"Perintah buatan yang terakhir dibicarakan: '{last.name}' = {last.inside}"] if self._sharp and (last := self._last_taught()) else []),
                 *([f"Cara user minta dijawab, pakai untuk jawaban ini kecuali pesannya minta lain: {manners}"] if self._sharp and (manners := self._manners()) else [])]
 
     def _kept_word(self, text: str, scene: str) -> Plan:
         """Jawaban yang berjanji mengerjakan sesuatu tanpa satu langkah pun tidak diterima: otak diminta sekali lagi untuk mengisi langkahnya atau mengaku tidak bisa."""
         plan = self.brain.plan(text, scene, self._hear)
-        if self._sharp and _LASTING.search(text) and not any(s.action in _KEEPS for s in plan.steps):
-            self._turn.emit({"type": "pikir"})
-            return self.brain.plan(text, scene + (prompt.IT_MEANS if _MEANS.search(text) else prompt.KEEP_IT), self._hear, quick=self._turn.hard)
-        if plan.steps or self._sharp and _undone(plan.say) or not steps.surviving(text) or not (_promises(plan.say) or steps.asked(text) and not _excused(plan.say)):
+        if self._sharp or plan.steps or not steps.surviving(text) or not (_promises(plan.say) or steps.asked(text) and not _excused(plan.say)):
             return plan
         self._turn.meaning = ""
         self._turn.emit({"type": "pikir"})
@@ -722,7 +743,7 @@ class Engine(Learning, Scheduling, Reminding):
         if lessons := [s for s in plan.steps if s.action == LESSON]:
             return self._besides(lessons, replace(plan, steps=tuple(s for s in plan.steps if s.action != LESSON)), text, source, asks)
         if self._turn.sharp:
-            return self._pinned(plan, text, source)
+            return self._offered(plan, text) or self._pinned(plan, text, source)
         now, scene, alone = self.ctx.now(), self._scene(), len(plan.steps) == 1 and not asks
         ready: list[Command] = []
         open_: list[tuple[Guess, Question]] = []
@@ -797,7 +818,19 @@ class Engine(Learning, Scheduling, Reminding):
         """Nomor ingatan yang isinya sama kecuali satu hal: "di lab 3" dan "di lab 2"."""
         words = lambda text: {w for w, _, _ in tokens(text)}  # noqa: E731
         fresh = words(new)
+        if (head := doubts.heading(new)) and (same := next((f["id"] for f in reversed(self.ctx.memory.facts()) if doubts.heading(f["text"]) == head), None)):
+            return same  # "Kelompok Manpro: ..." yang baru menggantikan daftar lamanya
         return next((f["id"] for f in reversed(self.ctx.memory.facts()) if len(fresh ^ words(f["text"])) <= 2 and len(fresh & words(f["text"])) >= 3), None)
+
+    def _offered(self, plan: Plan, text: str) -> dict[str, Any] | None:
+        """User baru bercerita mau main sebentar: menyiapkannya ditawarkan lewat satu tombol, tidak langsung dibukakan."""
+        if not doubts.only_a_story(plan, text):
+            return None
+        step, line = steps.clear(plan.steps[0])
+        found = steps.settle(step, line, self._scene(), self.ctx.catalog, self.ctx.now(), True)
+        if isinstance(found, Question):
+            return None
+        return self._reply("ngobrol", f"{_undone(plan.say)} Mau kusiapkan {steps.names(found.items)}?".strip(), options=self._offer([(self._label(found), found)], text))
 
     def _pinned(self, plan: Plan, text: str, source: str) -> dict[str, Any]:
         """Langkah otak yang tajam: tiap langkah berdiri sendiri. Yang diperiksa hanya bendanya ada atau tidak; izin tetap diurus `_begin`."""
