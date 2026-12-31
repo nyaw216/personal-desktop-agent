@@ -225,8 +225,15 @@ def finished(text: str) -> bool:
     return bool(_DONE.search(text))
 
 
+_STAYS = re.compile(r"\b(?:(?:yang|yg|sing|sg)\s+)?(?:lain|laen|liyan|sisa)\w*\s+(?:(?:ya|sih|itu|mah)\s+)?(?:tetap|tetep|tetp|ttp|ttep|kayak|kyk|kaya|sama|biar\w*)\b", re.I)
+""""Sisanya tetap": yang lain justru tidak disentuh."""
+
+
 def unasked(step: Guess, text: str, catalog: Catalog) -> bool:
     """Menutup app yang tidak disebut, di pesan yang sama sekali tidak bicara soal menutup."""
+    calm = _STAYS.sub(" ", text)
+    if calm != text and step.action == "tutup_app" and not _SHUTTING.search(calm):
+        return True
     return step.action == "tutup_app" and not (step.exclude or _SHUTTING.search(text) or _WIDE.search(text) or kept(text, catalog)) and not any(_mentioned(i, text, catalog) for i in _listed(step.target, catalog)[0])
 
 

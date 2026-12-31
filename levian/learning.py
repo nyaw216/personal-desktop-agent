@@ -10,6 +10,7 @@ import secrets
 import threading
 import time
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -53,6 +54,17 @@ _QUOTED = re.compile(r"[\"'“‘](\w[\w +-]{1,38}?)[\"'”’]")
 _JUST_NOW = re.compile(r"\b(?:ini|itu|tadi|barusan|tersebut|rangkaian|urutan|semua(?:nya)?|perintah)\b", re.I)
 _HOW_TO_TEACH = re.compile(r"\b(?:cara(?:nya)?|gimana|bagaimana|langkah|(?:pen)?jelas(?:an|kan|in)\w*|ajar(?:i|in|kan)\s+(?:aku|saya|gw|gue))\b.*(?:\brutinitas|\bkegiatan|\bshortcut|\bpintasan|\bsatu\s+perintah|\bsekali\s+(?:perintah|ketik|bilang)|\bnga?jar(?:i|in)\b|\bmengajar(?:i|kan)?\b|\bajar(?:in|i)\s+(?:kamu|levian|lu|lo|anda)\b)", re.I)
 _JUST = 1800  # "yang tadi" paling lama setengah jam
+_CLOSES = re.compile(r"\b(?:tutup|close|matik?|matiin)\w*", re.I)
+_DOES = re.compile(rf"{_CLOSES.pattern}|\b{routines._VERB}\b", re.I)
+"""Arti sebutannya sebuah perintah, bukan nama benda."""
+_BY_NAME = frozenset({*routines.OPENS.values(), "baca_file", "cari_file"})
+_MANNER = re.compile(r"\b(?:(?:men)?(?:di)?jawab\w*|\w*jelas(?:in|kan|an)\w*|kalimat|emoji|singkat|ringkas|bertele\w*|(?:pakai|pake)\s+bahasa)\b", re.I)
+"""Ingatan tentang cara menjawab."""
+
+
+def _bare(label: str) -> set[str]:
+    """"Mode kebut" dan "kebut" itu perintah yang sama."""
+    return set(routines.words(label)) - {"mode", "perintah", "paket"} or set(routines.words(label))
 
 
 class Learning:
@@ -151,13 +163,16 @@ class Learning:
         items = tuple(dict.fromkeys((*found, *self._decoded(unknown))))
         built_in = self._built_in(name)
         whole = items and (not unknown or len(self._decoded(unknown)) == len(unknown.split()))
-        if not whole or not routines.words(name) or red.find(name) or built_in and built_in.action not in routines.ATTACHABLE:
-            return self._start(Command("ingat", text=f"'{name}' = buka {inside}", source="otak"), text)
+        old = next((r for r in self.ctx.memory.routines() if _bare(r["label"]) == _bare(name)), None)
+        closes = _CLOSES.search(inside)  # kegiatan tersimpan hanya bisa membuka; yang juga menutup dijalankan otak, dan menutupnya tetap minta persetujuan
+        if closes or not whole or not routines.words(name) or red.find(name) or built_in and built_in.action not in routines.ATTACHABLE:
+            reply = self._start(Command("ingat", text=f"'{name}' = {inside if closes else f'buka {inside}'}", source="otak"), text)
+            if old and reply["status"] == "selesai":
+                self.ctx.memory.delete_routine(old["id"])  # versi lamanya tidak boleh ikut jalan
+            return reply
         for fact in self.ctx.memory.facts():  # satu sebutan hanya punya satu arti, di mana pun disimpannya
             if fact["text"].lower().startswith(f"'{name.lower()}' ="):
                 self.ctx.memory.delete_fact(fact["id"])
-        bare = lambda label: set(routines.words(label)) - {"mode", "perintah", "paket"} or set(routines.words(label))  # noqa: E731
-        old = next((r for r in self.ctx.memory.routines() if bare(r["label"]) == bare(name)), None)
         mode = built_in.items[0].id if built_in and built_in.action == "jalankan_mode" else name.lower()
         if self.ctx.settings["modes"].get(mode):  # isinya kini persis yang diajarkan
             self.ctx.settings.update(modes={**self.ctx.settings["modes"], mode: {}})
@@ -184,6 +199,23 @@ class Learning:
         if said := memory.said_before(self.talk.chat or 0, now - timedelta(days=7), 14):
             result += ["Ucapan user di obrolan hari-hari lalu (sebagai latar; yang berlaku tetap yang tertulis di atas):", *(f"u{m['id']} ({full_day(datetime.fromisoformat(m['at']))}) {m['text'][:160]}" for m in said)]
         return result
+
+    def _nicknamed(self, step: Guess) -> Guess:
+        """"Buka si otak": julukan yang tersimpan sebagai ingatan diganti artinya, supaya bendanya ketemu."""
+        if step.action not in _BY_NAME or not (name := step.target.strip(" .,!?\"'“”‘’")):
+            return step
+        quoted = rf"[\"'“‘]{re.escape(name)}[\"'”’]"
+        for fact in reversed(self.ctx.memory.facts(self.ctx.now())):
+            said = (re.search(rf"{quoted}\s*(?:=|artinya|berarti|adalah|itu)\s*(.+?)(?:\s*[;,]\s*(?=[\"'“‘])|\.?$)", fact["text"], re.I)
+                    or re.search(rf"^(?:\w+\s+menyebut\s+(.+?)(?:\s+(?:sebagai|dengan))?|(.+?)\s+(?:di)?(?:sebut|panggil|juluk)\w*(?:\s+(?:sebagai|dengan))?)\s+{quoted}", fact["text"], re.I))
+            if said:
+                meant = next(g for g in said.groups() if g)
+                return step if _DOES.search(meant) else replace(step, target=meant)
+        return step
+
+    def _manners(self) -> str:
+        """Caranya ingin dijawab, diulang di dekat pesan. Di tengah ingatan yang panjang otak sering melewatkannya."""
+        return "; ".join(f["text"].rstrip(".") for f in self.ctx.memory.facts(self.ctx.now()) if _MANNER.search(f["text"]))[:600]
 
     def _decoded(self, unknown: str) -> tuple[Item, ...]:
         """"ps ai" menjadi Photoshop dan Illustrator, bila singkatannya hanya cocok dengan satu app di laptop ini."""
@@ -222,7 +254,7 @@ class Learning:
         wanted, said = set(routines.words(step.target)), set(routines.words(text))
         for row in self.ctx.memory.routines():
             name = set(routines.words(row["label"]))
-            if row["key"].startswith("=") and name and (name == wanted or step.action == "jalankan_mode" and (name <= wanted or name <= said and not wanted <= said)):
+            if row["key"].startswith("=") and name and (name == wanted or wanted and _bare(row["label"]) == _bare(step.target) or step.action == "jalankan_mode" and (name <= wanted or name <= said and not wanted <= said)):
                 return routines.commands(Item(*s) for s in row["steps"])
         return []
 

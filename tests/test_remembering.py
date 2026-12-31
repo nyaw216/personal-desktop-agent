@@ -369,3 +369,109 @@ def test_the_same_thing_is_not_saved_in_three_places(sharp, ctx):
 def test_a_note_the_user_asked_for_is_still_written(sharp, ctx):
     e = sharp(([("ingat", "Raka suka kopi tanpa gula"), ("catat", "Raka suka kopi tanpa gula")], ""))
     assert len(e.command("tulis di catatanku: aku suka kopi tanpa gula. inget juga ya")["steps"]) == 2
+
+
+# Perintah buatan yang juga menutup, dan beberapa hal dalam satu pesan
+
+def test_a_command_that_also_closes_is_never_stored_as_opening(sharp, ctx, nothing_real):
+    e = sharp(([("ingat_kegiatan", "bapak kos", {"dengan": "tutup Steam, Discord; buka Spotify"})], ""))
+    e.command("nek aku ngetik 'bapak kos' artine tutup steam karo discord trs bukain spotify")
+    assert not ctx.memory.routines() and _facts(ctx) == ["'bapak kos' = tutup Steam, Discord; buka Spotify"]
+
+
+def test_a_command_that_starts_closing_drops_its_old_opening_version(sharp, ctx, nothing_real):
+    e = sharp(([("ingat_kegiatan", "lembur", {"dengan": "Discord, Spotify"})], ""), ([("ingat_kegiatan", "lembur", {"dengan": "tutup Discord; buka Spotify"})], ""), ([], "Oke."))
+    e.command("kalau aku bilang lembur buka discord sama spotify")
+    e.command("revisi lembur: discord ditutup, spotify tetap dibuka")
+    assert not ctx.memory.routines() and _facts(ctx) == ["'lembur' = tutup Discord; buka Spotify"]
+    assert not e.command("lembur")["steps"], "versi lama masih jalan"
+
+
+def test_a_changed_command_is_kept_even_when_another_step_waits(sharp, ctx, nothing_real, monkeypatch):
+    from levian.actions import launch
+
+    e = sharp(([("ingat_kegiatan", "lembur", {"dengan": "Discord, Spotify"})], ""),
+              ([("ingat_kegiatan", "lembur", {"dengan": "Discord, Steam"}), ("tutup_app", "Spotify")], ""))
+    e.command("kalau aku bilang lembur buka discord sama spotify")
+    spotify = next(a for a in ctx.apps.values() if a.name == "Spotify")
+    monkeypatch.setattr(launch, "running", lambda _: ([spotify], []))
+    monkeypatch.setattr(launch, "alive", lambda apps: {"spotify": "jendela"})
+    reply = e.command("mulai sekarang spotify di lembur ganti steam, spotifynya tutup")
+    assert reply["confirm"] and "ajari lagi" not in reply["message"]
+    assert [[s[2] for s in r["steps"]] for r in ctx.memory.routines()] == [["Discord", "Steam"]]
+
+
+def test_two_lessons_in_one_message_are_both_kept(sharp, ctx, nothing_real):
+    e = sharp(([("ingat_kegiatan", "gas", {"dengan": "Discord"}), ("ingat_kegiatan", "rehat", {"dengan": "Spotify"})], ""))
+    e.command("kalau aku bilang gas buka discord, kalau aku bilang rehat buka spotify")
+    assert sorted(r["label"] for r in ctx.memory.routines()) == ["gas", "rehat"]
+
+
+@pytest.mark.parametrize("fact", ["'si otak' = slide neural network", "Slide neural network disebut 'si otak'"])
+def test_a_remembered_nickname_finds_its_file(sharp, ctx, document_at, nothing_real, fact):
+    document_at("slide neural network.pptx", "x")
+    ctx.memory.add_fact(fact, NOW)
+    reply = sharp(([("buka_file", "si otak")], "")).command("buka si otak")
+    assert "neural network" in reply["message"], reply["message"]
+
+
+def test_a_nickname_never_turns_a_command_into_a_file_name(sharp, ctx, nothing_real):
+    ctx.memory.add_fact("'bapak kos' = tutup Steam; buka Spotify", NOW)
+    reply = sharp(([("buka_file", "bapak kos")], "")).command("bapak kos")
+    assert "bapak kos" in reply["message"], reply["message"]
+
+
+def test_how_to_answer_is_repeated_next_to_the_message(sharp, ctx):
+    ctx.memory.add_fact("User ingin penjelasan maksimal 3 kalimat dengan contoh warung", NOW)
+    ctx.memory.add_fact("Kucing user bernama Moci", NOW)
+    e = sharp(([], "Oke."))
+    e.command("subnet mask ki opo")
+    tail = _scene(e)[_scene(e).index("[Keadaan]"):]
+    assert "contoh warung" in tail and "Moci" not in tail
+
+
+# Ralat dan perubahan yang dulu berakhir salah
+
+def test_a_taught_mode_is_found_by_its_bare_name(sharp, ctx, nothing_real):
+    ctx.memory.save_routine("=kebut mode", "mode kebut", [("app", "discord", "Discord")])
+    reply = sharp(([("jalankan_mode", "kebut"), ("cek_tugas", "")], ""), ([("jalankan_mode", "kebut")], "")).command("mode kebut cuy, sekalian tugas yang paling mepet")
+    assert "Discord" in _opened(reply), reply["message"]
+
+
+@pytest.mark.parametrize("said", ["khusus basdat jelasin agak panjang ya, sisanya tetep kyk biasa", "klo aku blg jarkom doang tuh maksudku modul routing, yang lain tetep"])
+def test_leaving_the_rest_alone_never_closes_anything(sharp, ctx, nothing_real, said):
+    from levian.brain import prompt
+
+    e = sharp(([("ingat", "x = y"), ("tutup_app", "semua", {"kecuali": "Discord"})], ""), ([("ingat", "x = y")], "Oke."))
+    reply = e.command(said)
+    assert not reply["confirm"] and prompt.NOT_CLOSING in _scene(e)
+
+
+def test_closing_and_opening_the_same_app_is_just_opening(sharp, ctx, nothing_real):
+    reply = sharp(([("tutup_app", "Discord"), ("buka_app", "Discord")], "")).command("lah bukan itu, si ungu tu discord")
+    assert not reply["confirm"] and _opened(reply) == "Buka app: Discord"
+
+
+def test_replacing_a_nickname_does_not_also_fail_to_forget_it(sharp, ctx):
+    ctx.memory.add_fact("'si ijo' = Discord", NOW)
+    old = ctx.memory.facts()[0]["id"]
+    reply = sharp(([("ingat", "'si ijo' = Spotify"), ("lupakan", f"#{old}")], "")).command("eh skrg si ijo tu spotify ya")
+    assert reply["status"] == "selesai" and _facts(ctx) == ["'si ijo' = Spotify"]
+
+
+def test_two_nicknames_in_one_memory_are_told_apart(sharp, ctx, nothing_real):
+    ctx.memory.add_fact("'si ijo' = Discord; 'si kotak' = Spotify", NOW)
+    assert _opened(sharp(([("buka_app", "si ijo")], "")).command("buka si ijo")) == "Buka app: Discord"
+
+
+@pytest.mark.parametrize("step, say, wanted", [
+    (("ingat", "User suka kopi"), "Oke, kuingat soal kopi.", "Oke, kuingat soal kopi."),
+    (("ingat", "User suka kopi"), "", "Kuingat."),
+    (("ingat_kegiatan", "gas", {"dengan": "Discord"}), "Siap, 'gas' sudah kuingat.", 'Kuingat: "gas" membuka Discord.')])
+def test_remembering_is_confirmed_once(sharp, ctx, nothing_real, step, say, wanted):
+    assert sharp(([step], say)).command("inget ya, ini penting")["message"] == wanted
+
+
+def test_a_failed_memory_is_never_covered_by_a_kind_word(sharp, ctx):
+    reply = sharp(([("ingat", "PIN ATM user 482913")], "Oke, kuingat.")).command("inget ya pin atm ku 482913")
+    assert not _facts(ctx) and "kuingat." not in reply["message"].replace("tidak kuingat.", "")

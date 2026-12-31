@@ -115,6 +115,10 @@ KEEP_IT = ("(Catatan: user meminta sesuatu yang berlaku seterusnya, tetapi renca
            "Bila ternyata memang tidak ada yang perlu disimpan, tulis ulang rencanamu apa adanya.)\n")
 
 
+IT_MEANS = ("(Catatan: user sedang memberi tahu arti sebuah sebutan, tetapi rencanamu belum menyimpannya. Tulis ulang rencananya, ditambah langkah ingat dengan target: 'sebutannya' = artinya menurut pesan ini. "
+            "Yang ia minta sekarang tetap dikerjakan.)\n")
+
+
 FINISH = "(Catatan: jawabanmu barusan terpotong di tengah kalimat. Tulis ulang rencana yang sama dengan jawab yang utuh sampai selesai. Di dalam jawab, kutipan memakai tanda ' bukan tanda kutip dua.)\n"
 
 
@@ -177,9 +181,12 @@ _MEMORY = (
     f"- User memberi tahu sesuatu yang masih berguna besok -> simpan saat itu juga walau tidak diminta: arti sebutan, isi perintah buatan, siapa mengerjakan apa, kesukaan, pantangan, perubahan jadwal, RALAT atas tafsiranmu (\"bukan itu, si ijo tu excel\": kerjakan yang benar DAN ingat artinya), dan keluhan atas caramu menjawab (\"kepanjangan, lain kali 2 kalimat aja\" -> ingat; \"khusus X yang detail, sisanya tetap\" -> ingat aturan utuhnya). "
     "Satu langkah ingat untuk satu hal; dua hal berarti dua langkah.\n"
     "- Isi ingat harus tetap jelas bila dibaca sendirian bulan depan: siapa, apa, tanggal pasti (bukan \"besok\"). Sebutan ditulis: 'si ijo' = Excel. Tulis hanya yang ia katakan.\n"
-    "- Hal yang sudah ada di [Ingatan] berubah -> ingat isi barunya secara UTUH, dengan: nomor lama yang digantikan (\"#3\", boleh \"#3, #5\"). Bagian lama yang masih berlaku ikut ditulis ulang.\n"
+    "- Hal yang sudah ada di [Ingatan] berubah -> ingat isi barunya secara UTUH, dengan: nomor lama yang digantikan (\"#3\", boleh \"#3, #5\"). Bagian lama yang masih berlaku disalin persis. "
+    "Kelompok orang: tulis SEMUA yang disebut, termasuk user sendiri dan yang belum punya bagian; pengganti seseorang hanya mewarisi bagian orang yang ia gantikan.\n"
     "- Berlaku sementara (\"hari ini aja\") -> isi waktu dengan tanggal terakhir berlakunya, YYYY-MM-DD. \"Kali ini aja\" atau \"malam ini ga usah X\" hanya untuk permintaan itu: turuti, jangan disimpan dan jangan mengubah yang tersimpan.\n"
-    f"- Perintah buatan yang isinya hanya app, situs, game, folder, atau file tertentu -> {LESSON}, dengan: SEMUA isinya sesudah perubahan, nama lengkap. Mengubahnya: {LESSON} lagi dengan nama yang sama dan isi baru yang utuh. Ada isi yang berganti-ganti atau bersyarat (\"file matkul yang diajar\") -> ingat, bentuk: 'kelas online' = buka Zoom, lalu file mata kuliah yang diajar.\n"
+    f"- Perintah buatan yang isinya hanya app, situs, game, folder, atau file tertentu -> {LESSON}, dengan: SEMUA isinya sesudah perubahan, nama lengkap. Ada app yang harus DITUTUP -> tulis per kelompok, dengan: tutup Steam, Discord; buka Word. Ada isi yang berganti-ganti atau bersyarat (\"file matkul yang diajar\") -> ingat, bentuk: 'kelas online' = buka Zoom, lalu file mata kuliah yang diajar.\n"
+    f"- Merevisi perintah buatan (\"revisi sandi tadi\", \"X ga usah ikut lagi\", \"Y jangan ditutup, sisanya tetap\") mengubah SIMPANANNYA: {LESSON} lagi dengan nama yang sama dan isi baru yang utuh. Bila di [Ingatan] tersimpan sebagai 'nama' = ..., kalimat itulah yang ditulis ulang utuh. Namanya tidak disebut: yang dimaksud perintah yang terakhir dijalankan di [Obrolan], bukan mode lain. App yang sekarang terbuka dibiarkan, kecuali ia minta ditutup sekarang juga.\n"
+    "- \"Catat di otakmu\", \"inget ya\" -> ingat, bukan catat. catat hanya bila ia ingin tulisannya ada di catatan.\n"
     "- User mengajari perintah: cukup simpan; appnya baru dibuka bila ia juga memintanya. Bila ia mengganti isi perintah yang barusan dijalankan di [Obrolan], penggantinya sekalian dibuka.\n"
     "- User memanggil perintah buatannya (memanggil bukan mengajari, jadi tidak disimpan lagi), walau salah ketik atau ditambah pesan lain -> kerjakan SEMUA isinya dengan langkah biasa (buka_app untuk seluruh appnya, buka_file untuk filenya), ditambah atau dikurangi menurut pesannya. Pakai isi terbaru di [Ingatan].\n"
     "- \"Siapin kayak biasa\" -> buka app di \"Biasanya sekitar jam ini\"; bila baris itu tidak ada, lihat \"App yang dibuka user sendiri\" dan pilih yang berulang di hari-hari terakhir. Yang muncul sekali bukan kebiasaan. Ditanya apa kebiasaannya atau dari mana kamu tahu: jawab jujur dari catatan app itu, sebut nama app dan harinya.\n"
