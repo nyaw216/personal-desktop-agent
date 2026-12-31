@@ -26,6 +26,10 @@ from levian.sources import laptop
 
 log = logging.getLogger("levian")
 _IDLE_SECONDS = 300
+_IDLE_ROOMY = 1800
+"""Selagi dicas dan RAM masih lega. Bangun dari mati makan waktu sekitar 25 detik, jadi tidak perlu cepat-cepat dilepas."""
+_ROOMY = 4.0
+"""GB yang masih bebas selagi modelnya termuat."""
 _LONGEST = 90
 """Detik. Laptop tanpa GPU menulis pelan, tetapi tidak boleh menggantung."""
 _ROOM = 20_480
@@ -75,6 +79,11 @@ def engine_path() -> Path:
     if (fast := config.data_dir() / "engine-cuda/llama-server.exe").is_file() and laptop.vram_gb():
         return fast
     return next((p for p in (config.ROOT / "engine/llama-server.exe", config.data_dir() / "engine/llama-server.exe") if p.is_file()), config.ROOT / "engine/llama-server.exe")
+
+
+def _plugged() -> bool:
+    battery = psutil.sensors_battery()
+    return battery is None or bool(battery.power_plugged)
 
 
 def _free_ram() -> float:
@@ -257,7 +266,8 @@ class LocalBrain:
         if not self._lock.acquire(blocking=False):
             return  # sedang dimuat atau menjawab, jadi tidak menganggur
         try:
-            if self._process and (self._busy() or time.monotonic() - self._used > _IDLE_SECONDS):
+            patience = _IDLE_ROOMY if self._free() >= _ROOMY and _plugged() else _IDLE_SECONDS
+            if self._process and (self._busy() or time.monotonic() - self._used > patience):
                 self.unload()
         finally:
             self._lock.release()

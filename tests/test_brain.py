@@ -72,7 +72,21 @@ def test_is_released_when_idle(machine, monkeypatch):
     brain.warm()
     brain.rest()
     assert brain.state == "siap"
-    brain._used -= local._IDLE_SECONDS + 1
+    brain._used -= 3600
+    brain.rest()
+    assert brain.state == "mati"
+
+
+@pytest.mark.parametrize("free, plugged, state", [(6, True, "siap"), (2, True, "mati"), (6, False, "mati")])
+def test_stays_ready_longer_only_when_that_costs_the_user_nothing(machine, monkeypatch, free, plugged, state):
+    brain, _, _ = machine
+    monkeypatch.setattr(local, "_plugged", lambda: plugged)
+    brain.warm()
+    brain._free = lambda: free
+    brain._used -= local._IDLE_SECONDS + 60
+    brain.rest()
+    assert brain.state == state
+    brain._used -= 3600
     brain.rest()
     assert brain.state == "mati"
 

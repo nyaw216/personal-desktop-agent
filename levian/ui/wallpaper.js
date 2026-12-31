@@ -227,7 +227,7 @@ const TOMBOL = {
   async tempel() { try { sisipkan((await api('POST', '/api/paste')).text.replace(/\s+/g, ' ')); } catch { /* papan klip sedang dipakai app lain */ } },
 };
 
-input.addEventListener('input', () => { tulisan(); jagaSepi(); if (!sibuk) sosok.rupa(input.value ? 'simak' : 'diam'); });
+input.addEventListener('input', () => { if (sesi && !ruang.hasAttribute('data-terisi')) api('POST', '/api/warm').catch(() => {}); tulisan(); jagaSepi(); if (!sibuk) sosok.rupa(input.value ? 'simak' : 'diam'); });
 document.addEventListener('keydown', (e) => {
   const perintah = papan.turun(e);
   if (!sesi) return;

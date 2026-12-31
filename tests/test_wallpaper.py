@@ -247,3 +247,10 @@ def test_the_door_is_shut_while_the_wallpaper_is_off(app):
     assert client.get("/api/home", headers=DOOR).status_code == 403
     rt.settings.update(wallpaper=True)
     assert client.get("/api/home", headers=DOOR).status_code == 200
+
+
+def test_typing_on_the_wallpaper_wakes_the_brain(app, monkeypatch):
+    rt, client = app
+    woken = []
+    monkeypatch.setattr(rt, "warm", lambda: woken.append(1))
+    assert client.post("/api/warm", headers=DOOR, json={}).status_code == 200 and woken == [1]
