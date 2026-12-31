@@ -1,15 +1,19 @@
 # Levian
 
-Asisten laptop Windows. Tulis satu kalimat, Levian membuka app, menyiapkan game atau tugas kuliah, mencari file, dan mengingatkan tenggat. Bawaannya, tidak ada yang keluar dari laptop.
+Asisten laptop Windows. Ngobrol biasa saja: Levian membuka dan menutup app, membuka folder dan file, menyiapkan game atau tugas kuliah, mengingatkan tenggat, dan menjelaskan apa yang ia kerjakan atau kenapa gagal. Bawaannya, tidak ada yang keluar dari laptop.
 
 ## Memakai
 
+- **Jendela obrolan** terbuka saat Levian dijalankan. Setiap langkah terlihat saat dikerjakan, dan obrolan lama bisa dibuka, dilanjutkan, atau dihapus.
 - **Panel** menempel di desktop, di atas wallpaper. Isinya sapaan, paling banyak tiga hal penting, dan kotak perintah.
 - **Bar cepat** muncul dengan `Alt+Spasi` dari app mana pun. `Esc` menutupnya.
 - **Kartu** muncul untuk pengingat dan tenggat. Selama game berjalan, hanya yang mendesak yang tampil dan klik tembus ke game.
 
 | Tulis | Yang terjadi |
 |---|---|
+| `gak jadi main, tutup lagi yang tadi trus buka folder laporan akhir jarkom pake vscode` | Beberapa langkah sekaligus, dengan satu persetujuan |
+| `tutup semua kecuali chrome` | Daftarnya ditampilkan dulu, dan centangnya bisa dilepas satu per satu |
+| `kenapa tadi gagal?` | Dijawab dari catatan: bagian mana yang gagal dan sebabnya |
 | `buka discord sama spotify` | Dua app dibuka, dan Levian memastikan jendelanya benar-benar muncul |
 | `mau main monhun` | Game Steam dijalankan bersama Discord |
 | `lanjut tugas nlp` | Folder dan file terakhir mata kuliah itu dibuka |
@@ -17,9 +21,11 @@ Asisten laptop Windows. Tulis satu kalimat, Levian membuka app, menyiapkan game 
 | `tubes nlp dikumpul jumat jam 23.59` | Tenggat dicatat dan diingatkan |
 | `ada yang belum disave ga?` | Commit yang belum di-push dan jendela yang belum disimpan |
 | `kok laptopku ngelag` | Suhu, RAM, dan app yang paling membebani |
+| `kecilin suaranya` · `puterin lagu galau` · `buka detik.com` | Volume, pencarian lagu di Spotify, dan situs yang alamatnya kamu tulis |
+| `bikinin pantun buat ultah temen` | Ditulis langsung di obrolan |
 | `rapihin downloads` | Rencana pemindahan ditampilkan dulu dan bisa dibatalkan |
 
-Menutup app dan memindahkan file selalu menunggu satu klik. Levian tidak bisa menghapus file, mengirim pesan, atau membaca email.
+Menutup app dan memindahkan file selalu menunggu satu klik. Levian tidak bisa menghapus file, mengirim pesan, membaca email, melihat isi layar, atau membaca isi dokumen. Kalau diminta, ia bilang terus terang dan memberi jalan lain.
 
 ## Mengajari Levian
 
@@ -44,12 +50,12 @@ Levian menunjukkan dulu apa yang ditangkapnya dan baru mengingat setelah satu kl
 
 ## Cara kerja
 
-1. **Pengenal cepat** (e5-small dan TF-IDF, di prosesor) mengenali perintah dalam hitungan milidetik.
-2. Kalau ragu, **otak lokal** (llama.cpp di GPU) membaca kalimatnya. Model dilepas dari GPU setelah 5 menit menganggur atau saat game berjalan.
-3. Kalau tetap ragu, Levian **bertanya**. Ia tidak menebak.
-4. Setiap aksi **diperiksa hasilnya** sebelum dilaporkan selesai.
+1. **Pengenal cepat** (e5-small dan TF-IDF, di prosesor) mengenali perintah pendek yang jelas dalam hitungan milidetik.
+2. Selain itu, **otak lokal** (llama.cpp di GPU) membaca kalimatnya bersama obrolan sebelumnya dan app yang sedang terbuka, lalu menyusun rencana berisi satu sampai enam langkah. Model dilepas dari GPU setelah 5 menit menganggur atau saat game berjalan.
+3. **Kode memastikan setiap langkah** sebelum jalan: yang disuruh disisakan tidak pernah ditutup, folder dicari di dalam mata kuliah yang disebut, dan benda yang tidak disebut user ditanyakan dulu.
+4. Setiap langkah **diperiksa hasilnya**, lalu dilaporkan satu per satu. Janji atau keterangan karangan model dibuang; yang tampil hanya hasil pemeriksaan.
 
-Model hanya memilih dari daftar 17 aksi. Kodenya yang mencocokkan nama dengan benda yang benar-benar ada di laptop dan menjalankannya.
+Model hanya memilih dari daftar 24 aksi. Kodenya yang mencocokkan nama dengan benda yang benar-benar ada di laptop dan menjalankannya.
 
 Hasil pengukuran dan cara mengulanginya ada di [docs/HASIL_UJI.md](docs/HASIL_UJI.md).
 
@@ -59,6 +65,8 @@ Hasil pengukuran dan cara mengulanginya ada di [docs/HASIL_UJI.md](docs/HASIL_UJ
 - Mode Otomatis dan AI luar (Haiku atau Gemini, dengan kuncimu sendiri) mengirim kalimat yang sudah disamarkan: nama orang, mata kuliah, proyek, dan file diganti kode. Email, NIM, nomor HP, kunci API, dan tautan bertoken membuat kiriman dibatalkan.
 - Di paket gratis Gemini, Google boleh memakai kirimanmu untuk mengembangkan produknya. Isi file tidak pernah dikirim ke sana.
 - Isi persis setiap kiriman bisa dibaca di **Setelan → Yang dikirim hari ini**.
+- Obrolan disimpan hanya di laptop, dibersihkan dari data pribadi seperti email dan nomor HP, dan dihapus otomatis setelah 90 hari. Menghapus obrolan juga menghapus salinannya di riwayat perintah. Obrolan sebelumnya tidak pernah ikut dikirim ke AI luar.
+- `cari di internet`, `puterin lagu`, dan situs dibuka lewat browser atau Spotify milikmu, jadi kata yang dicari terlihat oleh layanan itu.
 - Kunci API disimpan di Windows Credential Manager.
 - Hanya `levian/privacy/` yang boleh menyentuh jaringan, dan ada uji yang menjaganya.
 

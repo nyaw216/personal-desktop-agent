@@ -2,15 +2,20 @@
 
 Semua `/api/*` wajib header `X-Levian-Token`. Mutasi wajib `Content-Type: application/json`. Galat: `{code, friendly_reason, suggested_action}`.
 
-Jembatan: `window.pywebview.api.get_session_config()` → `{token, version}`; `.hide()` menutup bar, kartu, atau setelan; `.resize(tinggi)` menyesuaikan tinggi bar (64–560); `.open_view(name)` membuka `settings`; `.quit()` mematikan Levian; `.open_link(name)` untuk `claude_console` atau `model_license`.
-Halaman: `/?view=panel|bar|card|settings`. Shell memanggil `window.levian.refresh()` (data berubah) dan `window.levian.focus()` (bar dibuka).
+Jembatan: `window.pywebview.api.get_session_config()` → `{token, version}`; `.hide()` menutup bar, kartu, atau setelan; `.resize(tinggi)` menyesuaikan tinggi bar (64–560); `.open_view(name)` membuka `settings` atau `chat`; `.quit()` mematikan Levian; `.open_link(name)` untuk `claude_console` atau `model_license`.
+Halaman: `/?view=panel|bar|card|settings|chat`. Shell memanggil `window.levian.refresh()` (data berubah) dan `window.levian.focus()` (bar dibuka).
 
 | Route | Isi |
 |---|---|
 | `GET /api/home` | `{greeting, date_text, items:[{id, level:"mendesak"\|"info", text, command?:{label,text}}], empty_text, chips:[{label,text}], private, brain:{state:"siap"\|"memuat"\|"mati"\|"belum_ada"\|"mengunduh", label}, first_run}` |
-| `POST /api/command` `{text}` | `Reply` |
-| `POST /api/choose` `{token}` | `Reply`. Token dari `options` atau `confirm`, sekali pakai |
+| `POST /api/command` `{text, skip?:[id]}` | Aliran NDJSON, lihat bawah |
+| `POST /api/choose` `{token, skip?:[id]}` | Aliran NDJSON. `skip`: benda yang centangnya dilepas. Token dari `options` atau `confirm`, sekali pakai |
 | `POST /api/cancel` `{token}` | `Reply` |
+| `POST /api/stop` | `{ok}`. Berhenti berpikir, atau berhenti sebelum langkah berikutnya |
+| `GET /api/chats` | `{chats:[{id, at, title}], current}` |
+| `GET /api/chats/{id}` | `{messages:[{id, at, role:"user"\|"levian", text, data}], waiting: null \| Reply}` |
+| `POST /api/chats` · `POST /api/chats/{id}/open` | `{current}`. Obrolan baru, atau lanjutkan yang lama |
+| `DELETE /api/chats/{id}` · `DELETE /api/chats` | `{deleted, current}` |
 | `POST /api/correct` `{reply_id}` | "Bukan itu": `Reply` berstatus `pilih` |
 | `GET /api/tasks` | `{tasks:[{id,title,course,due_text,due_iso,urgent,overdue}]}` |
 | `POST /api/tasks/{id}/done` | `{ok}` |
@@ -26,4 +31,6 @@ Halaman: `/?view=panel|bar|card|settings`. Shell memanggil `window.levian.refres
 | `GET /api/outbox` | `{entries:[{id, at, purpose, body, usd}]}` isi persis setiap kiriman hari ini |
 | `DELETE /api/outbox` | `{deleted}` |
 
-`Reply`: `{id, status:"selesai"|"gagal"|"konfirmasi"|"pilih"|"ditolak", message, details:[str], options:[{label,token}], confirm:null|{label,token}, source:"lokal"|"otak"|"haiku"|"gemini"|"klik", ms, can_correct}`
+Aliran NDJSON, satu kejadian per baris: `{type:"pikir"}` · `{type:"paham", meaning}` · `{type:"jawab", text}` · `{type:"langkah", steps}` · `{type:"akhir", reply: Reply}`. Baris terakhir selalu `akhir`, kecuali Levian ditutup di tengah jalan.
+
+`Reply`: `{id, status:"selesai"|"gagal"|"konfirmasi"|"pilih"|"ditolak"|"ngobrol", message, details:[str], options:[{label,token}], confirm:null|{label,token}, choices:[{id,label,note,checked}], steps:[{label, state:"menunggu"|"jalan"|"selesai"|"gagal"|"lewat"|"tanya", note}], how:{meaning, source, ms}, source:"lokal"|"otak"|"haiku"|"gemini"|"klik", ms, can_correct, chat}`

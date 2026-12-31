@@ -1,17 +1,20 @@
 # Levian: spesifikasi satu halaman
 
-**Untuk siapa:** satu orang di laptop Windows-nya sendiri, yang ingin mulai main, kuliah, atau ngoding dengan satu kalimat.
+**Untuk siapa:** satu orang di laptop Windows-nya sendiri, yang ingin mulai main, kuliah, atau ngoding dengan ngobrol biasa.
 
-**Alur utama:** login → sapaan dan maksimal tiga hal penting → ketik satu kalimat → aksi jalan, hasilnya dicek, baru dilaporkan.
+**Alur utama:** login → sapaan dan maksimal tiga hal penting → ngobrol → Levian menyusun langkah, meminta satu persetujuan bila ada yang ditutup atau dipindah → tiap langkah jalan, hasilnya dicek, baru dilaporkan beserta sebab yang gagal.
 
 ## Kriteria terima
-1. Perintah yang dikenali mulai dikerjakan < 1 detik setelah Enter, tanpa AI luar.
+1. Perintah pendek yang dikenali mulai dikerjakan < 1 detik setelah Enter, dan rencana beberapa langkah < 4 detik, tanpa AI luar.
 2. "Sudah kubuka" hanya muncul setelah prosesnya terbukti hidup. Bila tidak, Levian berkata gagal.
 3. Kalimat ambigu atau di luar kemampuan tidak menjalankan apa pun.
 4. Aksi kuning (menutup app, memindah file) menampilkan rinciannya dan menunggu satu klik.
 5. Mode Privat: tidak ada satu pun sambungan keluar, seluruh perintah tetap jalan.
 6. Data merah (kunci, email, NIM, nomor HP, tautan bertoken) tidak pernah masuk kiriman, log, atau database kiriman.
 7. Situs lain di browser tidak bisa memanggil API lokal.
+8. App yang disuruh disisakan tidak pernah masuk daftar tutup.
+9. Permintaan yang jelas dijawab dengan tindakan atau alasan, tidak pernah dengan "oke" saja.
+10. Obrolan bisa dibuka lagi, dilanjutkan, dan dihapus tanpa meninggalkan salinan.
 
 **Tidak termasuk:** menghapus file, mengirim pesan, membaca email, LMS, perintah shell bebas.
 
