@@ -312,3 +312,13 @@ def test_the_file_list_for_the_brain_is_never_shown(sharp, ctx, document_at, not
     e = sharp(([("buka_file", "skripsi mbak rani")], ""), ([], ""))
     reply = e.command("bukain skripsi mbak rani dong lev sekarang")
     assert "Berkas yang ada" in e.brain.heard[1][0] and "Berkas yang ada" not in str(reply), reply
+
+
+@pytest.mark.parametrize("said, opens", [("trs bukain tugas erd yg basdat dong lev", "tugas erd.docx"), ("yaudah bukain aja yg itu dong lev", "")])
+def test_the_file_named_in_the_message_wins_over_the_newest_in_the_course(sharp, ctx, nothing_real, said, opens):  # noqa: F811
+    entry = next(e for e in ctx.catalog.matkul if e.id in ctx.courses)
+    ctx.courses[entry.id].mkdir(parents=True, exist_ok=True)
+    for name in ("tugas erd.docx", "normalisasi.pdf"):
+        (ctx.courses[entry.id] / name).write_text("x", encoding="utf-8")
+    reply = sharp(([("buka_proyek", entry.label)], "")).command(said)
+    assert ("Buka file" in _opened(reply) and "normalisasi" not in str(reply)) if opens else "Lanjut kuliah" in _opened(reply), reply

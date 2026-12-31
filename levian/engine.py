@@ -929,7 +929,7 @@ class Engine(Learning, Scheduling, Reminding):
             if step.action == "buka_file" and (likely := work.likely(self.ctx, step.target, self._topic(text))):
                 ready.append(Command("buka_file", text=likely, source=source))
                 continue
-            if step.action == "buka_proyek" and (path := work.told_file(self.ctx, step.target)):
+            if step.action == "buka_proyek" and (path := work.told_file(self.ctx, step.target) or work.likely(self.ctx, f"materi {step.target}", text)):
                 ready.append(Command("buka_file", text=path, source=source))
                 continue
             if step.action == "tandai_selesai" and step.where == "coret":
