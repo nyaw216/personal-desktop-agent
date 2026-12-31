@@ -22,7 +22,7 @@ class Thinker:
     def __init__(self, *answers):
         self.answers, self.heard = list(answers), []
 
-    def plan(self, text, scene="", *_):
+    def plan(self, text, scene="", *_, **__):
         self.heard.append((text, scene))
         steps, say = self.answers[min(len(self.heard), len(self.answers)) - 1]
         return prompt.read({"maksud": "uji", "langkah": [{"aksi": s[0], "target": s[1], **(s[2] if len(s) > 2 else {})} for s in steps], "jawab": say}, "otak")

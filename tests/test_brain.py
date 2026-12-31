@@ -224,7 +224,8 @@ def test_a_many_step_question_is_thought_through_before_it_is_answered(sharp):
     says += [HARD, SURE]
     heard = []
     assert brain.plan("5 bola merah 3 biru, peluang ambil 2 merah?", heard=heard.append).say == "Peluangnya 5/14."
-    assert [a["chat_template_kwargs"]["enable_thinking"] for a in asked] == [False, True]
+    assert asked[0]["thinking_budget_tokens"] == 0 < asked[1]["thinking_budget_tokens"]
+    assert asked[0]["chat_template_kwargs"] == asked[1]["chat_template_kwargs"] and asked[0]["messages"][0] == asked[1]["messages"][0]  # awalnya sama, jadi tidak dibaca ulang
     assert asked[1]["max_tokens"] > asked[0]["max_tokens"] and not any("Ngawur" in h for h in heard)
 
 
@@ -232,7 +233,13 @@ def test_an_ordinary_request_is_answered_without_thinking(sharp):
     brain, _, asked, says = sharp
     says += [('{"maksud": "Buka Spotify.", "rumit": false, "langkah": [{"aksi": "buka_app", "target": "spotify"}], ', '"jawab": "Siap."}')]
     assert brain.plan("buka spotify").steps[0].target == "spotify" and len(asked) == 1
-    assert asked[0]["chat_template_kwargs"]["enable_thinking"] is False
+    assert asked[0]["thinking_budget_tokens"] == 0
+
+
+def test_the_same_turn_never_thinks_twice(sharp):
+    brain, _, asked, says = sharp
+    says += [SURE]
+    assert brain.plan("5 bola merah 3 biru, peluang ambil 2 merah?", quick=True).say == "Peluangnya 5/14." and len(asked) == 1
 
 
 def test_only_a_sharp_brain_is_given_room_to_think(machine):

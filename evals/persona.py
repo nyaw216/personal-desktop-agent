@@ -38,12 +38,12 @@ READS = {"cek_tugas", "cek_laptop", "status_git", "cari_file", "cek_app"}
 class NoCloud:
     provider = PROVIDERS["haiku"]
 
-    def plan(self, *_: Any) -> Any:
+    def plan(self, *_: Any, **__: Any) -> Any:
         raise Blocked("uji lokal")
 
 
 class NoBrain:
-    def plan(self, *_: Any) -> Any:
+    def plan(self, *_: Any, **__: Any) -> Any:
         raise LocalUnavailable("tanpa otak")
 
 

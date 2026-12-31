@@ -31,8 +31,8 @@ _ROOM = 20_480
 """Token. Perintah sistem dan nama benda di laptop sekitar 10 ribu; sisanya untuk obrolan, isi berkas, dan jawaban."""
 _SLACK = 5 * 2**30
 """Ruang disk yang tetap disisakan untuk Windows setelah model terunduh."""
-_DEEP = 800
-"""Token untuk berpikir sebelum menjawab soal bertahap, sekitar 20 detik di GPU laptop."""
+_DEEP = 600
+"""Token untuk berpikir sebelum menjawab soal bertahap, sekitar 15 detik di GPU laptop."""
 _WORDS = 1400
 """Token untuk satu jawaban. Cukup untuk rencana belajar tiga minggu."""
 
@@ -170,25 +170,26 @@ class LocalBrain:
             self.unload()
         return False
 
-    def _ask(self, text: str, timeout: float, heard: Callable[[str], None] = lambda raw: None) -> Plan:
+    def _ask(self, text: str, timeout: float, heard: Callable[[str], None] = lambda raw: None, quick: bool = False) -> Plan:
         if not self.sharp:
             return prompt.read(self._write(text, prompt.LOCAL_SCHEMA, timeout, heard), "otak")
 
         def wary(raw: str) -> None:
             heard(raw)
-            if not self._running.think and prompt.HARD.search(raw):
+            if not quick and not self._running.think and prompt.HARD.search(raw):
                 raise _Hard
         try:
             return prompt.read(self._write(text, prompt.SHARP_SCHEMA, timeout, wary), "otak")
         except _Hard:  # jawaban cepatnya dibuang sebelum sempat ditulis, lalu soal yang sama dipikirkan dulu
-            return prompt.read(self._write(text, prompt.SHARP_SCHEMA, timeout, heard, _DEEP), "otak")
+            return prompt.read(self._write(prompt.worked_out(text), prompt.SHARP_SCHEMA, timeout, heard, _DEEP), "otak")
 
     def _write(self, text: str, schema: dict[str, Any], timeout: float, heard: Callable[[str], None] = lambda raw: None, think: int = 0) -> Any:
         """Perintah sistemnya selalu sama, supaya cache yang sudah hangat tetap terpakai untuk pertanyaan jenis apa pun."""
         raw, deadline, think = "", time.monotonic() + _LONGEST, think or self._running.think
         for piece in egress.loopback_stream(self._port, "/v1/chat/completions", {
             "messages": [{"role": "system", "content": prompt.system(self.sharp) + self.names()}, {"role": "user", "content": text}],
-            "temperature": 0, "max_tokens": _WORDS + think, "cache_prompt": True, "chat_template_kwargs": {"enable_thinking": bool(think)},
+            "temperature": 0, "max_tokens": _WORDS + think, "cache_prompt": True, "chat_template_kwargs": {"enable_thinking": bool(think) or self._running.sharp},
+            "thinking_budget_tokens": think,  # diatur per permintaan: mengganti enable_thinking mengubah awal perintah sistem, dan ribuan tokennya dibaca ulang
             "response_format": {"type": "json_schema", "json_schema": {"name": "rencana", "strict": True, "schema": schema}},
         }, timeout, self._key):
             raw += piece
@@ -197,13 +198,13 @@ class LocalBrain:
                 raise ValueError("terlalu lama")
         return json.loads(re.sub(r"<think>.*?</think>", "", raw, flags=re.DOTALL))
 
-    def plan(self, text: str, scene: str = "", heard: Callable[[str], None] = lambda raw: None, timeout: float = 20) -> Plan:
-        """Susun rencana untuk satu pesan. `heard` menerima JSON yang sudah tertulis sejauh ini."""
+    def plan(self, text: str, scene: str = "", heard: Callable[[str], None] = lambda raw: None, timeout: float = 20, quick: bool = False) -> Plan:
+        """Susun rencana untuk satu pesan. `heard` menerima JSON yang sudah tertulis sejauh ini. `quick`: soalnya sudah dipikirkan di giliran ini, jadi langsung dijawab."""
         with self._lock:
             self._start()
             self._used = time.monotonic()
             try:
-                return self._ask(prompt.message(text, scene), timeout, heard)
+                return self._ask(prompt.message(text, scene), timeout, heard, quick)
             except (OSError, ValueError, KeyError, IndexError, TypeError):
                 raise LocalUnavailable("Otak lokal tidak menjawab dengan benar.") from None
             finally:

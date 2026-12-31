@@ -81,7 +81,7 @@ def test_offers_and_answers_are_not_promises(say):
 
 class Stubborn(Brain):
     """Berjanji dulu, baru mengisi langkah setelah ditegur."""
-    def plan(self, text, scene="", *_):
+    def plan(self, text, scene="", *_, **__):
         self.calls += 1
         self.answer = {"maksud": "Tutup Spotify.", "langkah": [{"aksi": "tutup_app", "target": "Spotify"}] if "Catatan:" in scene else [], "jawab": "Oke, Spotify kututup sekarang."}
         return super().plan(text)

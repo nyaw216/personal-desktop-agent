@@ -24,7 +24,7 @@ class Brain:
     provider = PROVIDERS["haiku"]
 
     def __init__(self, answer=None, source="otak"): self.answer, self.source, self.calls = answer, source, 0
-    def plan(self, text, *_):
+    def plan(self, text, *_, **__):
         self.calls += 1
         if self.answer is None:
             raise LocalUnavailable("mati")
@@ -89,7 +89,7 @@ def test_unsure_router_asks_local_brain_and_private_mode_never_asks_haiku(ctx):
 
 def test_haiku_out_of_credit_falls_back_to_local(ctx):
     class Empty(Brain):
-        def plan(self, *_):
+        def plan(self, *_, **__):
             self.calls += 1
             raise Unavailable("Saldo Haiku habis.")
     e = engine(ctx, Guess("tanya", confidence=UNSURE), local={"aksi": "cek_tugas", "target": "", "waktu": ""})

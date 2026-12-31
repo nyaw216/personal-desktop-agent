@@ -659,9 +659,9 @@ class Engine(Learning, Scheduling, Reminding):
         scene = self.talk.script(self._scene(), self._about_user(), self._memories() if self._sharp else ()) if "otak" in order else ""
         for source in order:
             try:
-                plan = self.brain.plan(text + found, scene, self._hear) if found else self._kept_word(text, scene) if source == "otak" else self.gateway.plan(text, self.ctx.catalog)
+                plan = self.brain.plan(text + found, scene, self._hear, quick=self._turn.hard) if found else self._kept_word(text, scene) if source == "otak" else self.gateway.plan(text, self.ctx.catalog)
                 if source == "otak" and self._sharp and (doubt := self._doubt(plan, text)):
-                    again = self.brain.plan(text + found, scene + doubt, self._hear)
+                    again = self.brain.plan(text + found, scene + doubt, self._hear, quick=self._turn.hard)
                     plan = plan if prompt.cut_short(again.say) and len(again.say) < len(plan.say) else again
             except (LocalUnavailable, Blocked, Unavailable) as error:
                 log.info("otak %s dilewati: %s", source, type(error).__name__)
@@ -693,12 +693,12 @@ class Engine(Learning, Scheduling, Reminding):
         plan = self.brain.plan(text, scene, self._hear)
         if self._sharp and _LASTING.search(text) and not any(s.action in _KEEPS for s in plan.steps):
             self._turn.emit({"type": "pikir"})
-            return self.brain.plan(text, scene + prompt.KEEP_IT, self._hear)
+            return self.brain.plan(text, scene + prompt.KEEP_IT, self._hear, quick=self._turn.hard)
         if plan.steps or self._sharp and _undone(plan.say) or not steps.surviving(text) or not (_promises(plan.say) or steps.asked(text) and not _excused(plan.say)):
             return plan
         self._turn.meaning = ""
         self._turn.emit({"type": "pikir"})
-        return self.brain.plan(text, scene + prompt.SCOLD, self._hear)
+        return self.brain.plan(text, scene + prompt.SCOLD, self._hear, quick=self._turn.hard)
 
     def _hear(self, raw: str) -> None:
         """Pikiran yang sedang ditulis otak, diteruskan ke layar begitu utuh."""

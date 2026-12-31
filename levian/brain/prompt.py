@@ -138,6 +138,12 @@ HARD = re.compile(r'"rumit"\s*:\s*true')
 """Tanda di jawaban yang sedang ditulis bahwa soalnya bertahap. Otak yang langsung menjawab soal begini sering salah di tengah jalan."""
 
 
+def worked_out(text: str) -> str:
+    """Pesan yang sama untuk soal bertahap. Pikirannya dipakai menghitung, bukan membaca ulang aturan."""
+    return (f"{text}\n(Catatan: ini soal bertahap. Pakai waktu berpikirmu hanya untuk mengerjakan soalnya, urut dari awal sampai hasil akhir, lalu periksa sekali lagi. "
+            "Di jawab, tulis hasil akhirnya dulu, baru caranya dengan singkat. Tanpa aksi hitung, kecuali ada angka yang tidak bisa dihitung di kepala.)")
+
+
 _EXACT = (
     "\n\nLangkahmu dijalankan PERSIS seperti yang kamu tulis, tanpa dicocokkan lagi dengan kalimat user:\n"
     "- target: nama lengkap dari daftar, [Keadaan], atau [Hasil]. Semua yang diminta ada, semua yang dibatalkan atau diralat tidak ada.\n"
