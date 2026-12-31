@@ -330,3 +330,42 @@ def test_only_the_tail_changes_between_messages(sharp, ctx):
     before, after = (scene for _, scene in e.brain.heard[-2:])
     shared = os.path.commonprefix([before, after])
     assert len(shared) > before.index("[Keadaan]") - 5 and "Alergi udang" in shared and "nomor 2" in shared
+
+
+# Ralat atas yang barusan disimpan
+
+def test_a_corrected_detail_replaces_the_old_one_even_when_the_brain_forgets_to_say_so(sharp, ctx):
+    e = sharp(([("ingat", "Demo Sisop Raka pada 2027-01-04 jam 13.00 di lab 3")], ""), ([("ingat", "Demo Sisop Raka pada 2027-01-04 jam 13.00 di lab 2")], ""))
+    e.command("inget ya, demo sisop ku hari senin jam 1 siang di lab 3")
+    e.command("eh salah, lab 2 ding. jam e bener")
+    assert [f["text"] for f in ctx.memory.facts()] == ["Demo Sisop Raka pada 2027-01-04 jam 13.00 di lab 2"]
+
+
+def test_two_alike_facts_are_both_kept_when_nothing_is_corrected(sharp, ctx):
+    e = sharp(([("ingat", "Nilai kuis 1 statistika Raka 80")], ""), ([("ingat", "Nilai kuis 2 statistika Raka 85")], ""))
+    e.command("nilai kuis 1 statistikaku 80 nih, inget ya")
+    e.command("terus yang kuis 2 dapet 85")
+    assert len(ctx.memory.facts()) == 2
+
+
+def test_correcting_a_task_is_not_reported_as_finishing_it(sharp, ctx):
+    ctx.memory.add_task("demo sisop", "", datetime(2027, 1, 4, 13, 0))
+    reply = sharp(([("tandai_selesai", "demo sisop"), ("tambah_tugas", "demo sisop", {"waktu": "2027-01-05 13.00"})], "")).command("eh salah, demo sisopnya selasa ding. jamnya bener")
+    assert "selesai" not in reply["message"] and [t["due"][:10] for t in ctx.memory.tasks()] == ["2027-01-05"]
+
+
+def test_a_renamed_task_is_struck_off_not_congratulated(sharp, ctx):
+    ctx.memory.add_task("demo sisop lab 3", "", datetime(2027, 1, 4, 13, 0))
+    reply = sharp(([("tandai_selesai", "demo sisop lab 3"), ("tambah_tugas", "demo sisop lab 2", {"waktu": "2027-01-04 13.00"})], "")).command("eh salah, lab 2 ding")
+    assert "Mantap" not in reply["message"] and [t["title"] for t in ctx.memory.tasks()] == ["demo sisop lab 2"]
+
+
+def test_the_same_thing_is_not_saved_in_three_places(sharp, ctx):
+    e = sharp(([("tambah_tugas", "presentasi manpro", {"waktu": "2027-01-05 10.00"}), ("ingat", "Raka kebagian slide analisis risiko di presentasi manpro kelompok 4"), ("catat", "Presentasi manpro kelompok 4, Raka kebagian slide analisis risiko")], ""))
+    reply = e.command("inget2 ya, presentasi manpro klompok 4 tgl 5 jam 10 pagi, aku kebagian slide analisis risiko. catet sisan")
+    assert len(reply["steps"]) == 2 and ctx.memory.facts() and ctx.memory.tasks()
+
+
+def test_a_note_the_user_asked_for_is_still_written(sharp, ctx):
+    e = sharp(([("ingat", "Raka suka kopi tanpa gula"), ("catat", "Raka suka kopi tanpa gula")], ""))
+    assert len(e.command("tulis di catatanku: aku suka kopi tanpa gula. inget juga ya")["steps"]) == 2

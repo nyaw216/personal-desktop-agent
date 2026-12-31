@@ -220,6 +220,11 @@ def hesitates(text: str, catalog: Catalog) -> bool:
     return text.rstrip().endswith("?") or bool(_LARANG.search(text)) or bool(kept(text, catalog))
 
 
+def finished(text: str) -> bool:
+    """User bilang ada yang sudah beres."""
+    return bool(_DONE.search(text))
+
+
 def unasked(step: Guess, text: str, catalog: Catalog) -> bool:
     """Menutup app yang tidak disebut, di pesan yang sama sekali tidak bicara soal menutup."""
     return step.action == "tutup_app" and not (step.exclude or _SHUTTING.search(text) or _WIDE.search(text) or kept(text, catalog)) and not any(_mentioned(i, text, catalog) for i in _listed(step.target, catalog)[0])

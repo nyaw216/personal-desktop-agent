@@ -113,7 +113,8 @@ def open_work(ctx: Context, cmd: Command) -> Outcome:
             _open_file(ctx, path)
     details = [f"Folder: {folder.name}"] + [f"{label}: {p.name}" for label, p in (("Catatan", note), ("Materi", material)) if p]
     details += [f"Tugas: {t['title']}, {when(datetime.fromisoformat(t['due']), ctx.now())}" for t in ctx.memory.tasks() if t["course"] == item.id][:2]
-    return Outcome(f"{item.label} siap dilanjutkan.", tuple(details), proof=[folder.name, *(p.stem for p in (note, material) if p)])
+    opened = " dan ".join(p.name for p in (note, material) if p)
+    return Outcome(f"Folder {folder.name}{' dan ' if opened and ' dan ' not in opened else ', ' if opened else ''}{opened} sudah kubuka.", tuple(details), proof=[folder.name, *(p.stem for p in (note, material) if p)])
 
 
 def check_titles(ctx: Context, cmd: Command, outcome: Outcome) -> Outcome | None:
@@ -145,6 +146,12 @@ def file_called(ctx: Context, name: str) -> str:
         return ""
     found = [f for f in study.search(name, files) if study.named(name, f) and study.exactly(name, f)]
     return str(found[0].path) if found else ""
+
+
+def only_file(ctx: Context, name: str) -> str:
+    """Lokasi satu-satunya file yang namanya memuat semua kata itu."""
+    found = [f for f in study.search(name, _files(ctx)) if study.named(name, f) and all(study._in(w, f.path.stem.lower()) for w in study.words(name))]
+    return str(found[0].path) if len(found) == 1 else ""
 
 
 _KINDS = ((r"pdf", (".pdf",)), (r"pptx?|slides?|powerpoint", (".ppt", ".pptx")), (r"docx?|word", (".doc", ".docx")), (r"xlsx?|excel|spreadsheet", (".xls", ".xlsx")))

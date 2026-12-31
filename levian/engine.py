@@ -25,7 +25,7 @@ from levian.privacy.providers import ALL as PROVIDERS
 from levian.reminding import Reminding
 from levian.router import steps, timeparse
 from levian.router.classifier import Router, isian
-from levian.router.resolve import THRESHOLD, resolve
+from levian.router.resolve import THRESHOLD, resolve, tokens
 from levian.scheduling import Scheduling
 from levian.sources import document, study
 from levian.social import ABILITIES, asks_abilities, called, grateful, greeting, parting, past_thanks, plainly, spelled
@@ -113,6 +113,9 @@ def _silent(event: dict[str, Any]) -> None:
 
 _LASTING = re.compile(r"\b(?:seterusnya|selanjutnya|mulai\s+(?:sekarang|skrg|skrng|saiki|besok|hari ini)|ke\s?depan(?:nya|ne)?|lain\s?kali|next(?:\s?time)?|selalu|(?:tiap|setiap|kalau|kalo|klo|nek)\s+(?:aku|gw|gue|saya)\s+(?:bilang|blg|ngomong|sebut|nyebut|ketik)|jgn\s+lupa(?:in)?\s+lagi|(?:inget|ingat|catet|catat)\s+(?:ya|lho|loh|yo))\b", re.I)
 """Permintaan yang berlaku lebih lama dari obrolan ini."""
+_AMENDS = re.compile(r"\b(?:salah|slh|ralat|bukan|bkn|udu|dudu|ding|deng|maksud(?:ku|nya|e)|gant(?:i|en|inen)|pindah|diundur|undur|maju(?:in)?|dimajuin|jadinya|ternyata|jebul|eh)\b", re.I)
+_NOTEBOOK = re.compile(r"\b(?:catatan(?:ku|nya)?|catetan(?:ku|e)?|notes?|memo|buku)\b", re.I)
+_FOLDER = re.compile(r"\b(?:folder|direktori|map)\w*", re.I)
 _KEEPS = frozenset({"ingat", LESSON, "lupakan", "catat", "ingatkan", "tambah_tugas"})
 
 
@@ -654,9 +657,9 @@ class Engine(Learning, Scheduling, Reminding):
         for source in order:
             try:
                 plan = self.brain.plan(text + found, scene, self._hear) if found else self._kept_word(text, scene) if source == "otak" else self.gateway.plan(text, self.ctx.catalog)
-                if source == "otak" and self._sharp and prompt.cut_short(plan.say):
-                    whole = self.brain.plan(text + found, scene + prompt.FINISH, self._hear)
-                    plan = plan if prompt.cut_short(whole.say) and len(whole.say) < len(plan.say) else whole
+                if source == "otak" and self._sharp and (doubt := self._doubt(plan, text)):
+                    again = self.brain.plan(text + found, scene + doubt, self._hear)
+                    plan = plan if prompt.cut_short(again.say) and len(again.say) < len(plan.say) else again
             except (LocalUnavailable, Blocked, Unavailable) as error:
                 log.info("otak %s dilewati: %s", source, type(error).__name__)
                 if source != "otak":
@@ -668,6 +671,12 @@ class Engine(Learning, Scheduling, Reminding):
                     self._turn.notice = f"Dijawab otak di laptop. {self._outside_error}"
                 return plan, source
         return None, "lokal"
+
+    def _doubt(self, plan: Plan, text: str) -> str:
+        """Catatan untuk otak bila rencananya jelas keliru: kalimatnya terpotong, atau menutup app yang tidak diminta. Kosong bila wajar."""
+        if prompt.cut_short(plan.say):
+            return prompt.FINISH
+        return prompt.NOT_CLOSING if any(steps.unasked(s, text, self.ctx.catalog) for s in plan.steps) else ""
 
     def _about_user(self) -> list[str]:
         """Baris tentang user yang tidak ada di obrolan: namanya, dan catatan yang pernah ia minta disimpan."""
@@ -744,18 +753,49 @@ class Engine(Learning, Scheduling, Reminding):
                 open_.append((step, found))
         return self._settled(_merged(ready), [*open_, *asks], text, plan, source)
 
+    def _tidied(self, given: Iterable[Guess], text: str) -> list[Guess]:
+        """Ralat dan simpanan ganda. Mengganti isi tugas bukan menyelesaikannya, dan ingatan yang diralat tidak boleh tinggal berdampingan dengan yang baru."""
+        same = lambda a, b: (set(study.words(a)), study._numbers(a)) == (set(study.words(b)), study._numbers(b))  # noqa: E731
+        given = list(given)
+        added = [s.target for s in given if s.action == "tambah_tugas"]
+        saved = {w for s in given if s.action in ("tambah_tugas", "ingat") for w in study.words(s.target)}
+        result = []
+        for step in given:
+            if step.action == "tandai_selesai" and added:
+                if any(same(step.target, a) for a in added):
+                    continue  # tambah_tugas dengan nama yang sama sudah mengganti waktunya
+                if not steps.finished(text):
+                    step = replace(step, where="coret")
+            if step.action == "catat" and saved and not _NOTEBOOK.search(text) and (words := set(study.words(step.target))) and len(words & saved) >= 0.6 * len(words):
+                continue
+            if step.action == "ingat" and "#" not in step.using and _AMENDS.search(text) and (old := self._amended(step.target)):
+                step = replace(step, using=f"#{old}")
+            result.append(step)
+        return result
+
+    def _amended(self, new: str) -> int | None:
+        """Nomor ingatan yang isinya sama kecuali satu hal: "di lab 3" dan "di lab 2"."""
+        words = lambda text: {w for w, _, _ in tokens(text)}  # noqa: E731
+        fresh = words(new)
+        return next((f["id"] for f in reversed(self.ctx.memory.facts()) if len(fresh ^ words(f["text"])) <= 2 and len(fresh & words(f["text"])) >= 3), None)
+
     def _pinned(self, plan: Plan, text: str, source: str) -> dict[str, Any]:
         """Langkah otak yang tajam: tiap langkah berdiri sendiri. Yang diperiksa hanya bendanya ada atau tidak; izin tetap diurus `_begin`."""
         ready: list[Command] = []
         open_: list[tuple[Guess, Question]] = []
-        for given in plan.steps:
+        for given in self._tidied(plan.steps, text):
             step, line = steps.clear(given)
+            if step.action == "tandai_selesai" and step.where == "coret":
+                ready.append(Command("tandai_selesai", text=step.target, source=source, where="coret"))
+                continue
             if step.action in ("jalankan_mode", *routines.OPENS.values()) and (taught := self._taught(step, line)):
                 ready += taught
                 continue
             found = steps.settle(step, line, self._scene(), self.ctx.catalog, self.ctx.now(), True)
             if isinstance(found, Command) and found.action == "buka_folder" and not found.items:
                 found = desktop.locate(self.ctx, found, line)
+            if step.action == "buka_folder" and not _FOLDER.search(text) and (not isinstance(found, Command) or desktop.empty(Path(found.items[0].id))) and (inside := work.only_file(self.ctx, step.target)):
+                found = Command("buka_file", text=inside, source=source)  # yang dimaksud filenya, bukan folder kosong yang kebetulan senama
             if isinstance(found, Question) and found.lost and (path := work.file_called(self.ctx, found.lost)):
                 found = Command("buka_file", text=path, source=source)
             if isinstance(found, Question) and len(found.options) == 1:

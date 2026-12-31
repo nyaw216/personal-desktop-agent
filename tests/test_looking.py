@@ -543,3 +543,30 @@ def test_a_finished_answer_is_not_asked_twice(sharp, ctx, whole):
     e = sharp(([], whole))
     e.command("menurutmu gimana sih enaknya buat aku yang lagi begini")
     assert len(e.brain.heard) == 1
+
+
+def test_closing_everything_unasked_makes_the_brain_read_again(sharp, ctx, document_at, nothing_real):
+    document_at("subnetting.pdf", "x")
+    e = sharp(([("tutup_app", "semua")], ""), ([("buka_file", "subnetting.pdf")], "Host per subnetnya 30."))
+    reply = e.command("lha kuise subnetting jg metu. sing mau tak batalke bukaen sisan. nek /27 ki host e piro")
+    assert "tidak meminta menutup" in e.brain.heard[1][1] and nothing_real and not reply["confirm"]
+
+
+def test_closing_that_was_asked_is_not_questioned(sharp, ctx):
+    e = sharp(([("tutup_app", "semua")], ""))
+    e.command("yowes lah gas. singkirin sing ganggu2")
+    assert len(e.brain.heard) == 1
+
+
+def test_resuming_a_course_names_what_was_opened(ctx, nothing_real):
+    from levian.actions import work
+    from levian.contracts import Item
+    (ctx.courses["NLP"] / "bab 2 tokenisasi.pdf").write_text("x", encoding="utf-8")
+    assert work.open_work(ctx, Command("buka_proyek", (Item("matkul", "NLP", "NLP"),))).message == f"Folder {ctx.courses['NLP'].name} dan bab 2 tokenisasi.pdf sudah kubuka."
+
+
+def test_an_empty_folder_gives_way_to_the_file_of_that_name(sharp, ctx, document_at, nothing_real):
+    (ctx.courses["NLP"] / "WBS dan Gantt").mkdir()
+    document_at("WBS proyek.xlsx", "x")
+    reply = sharp(([("buka_folder", "WBS")], "")).command("oiya sekalian WBSnya jg buka, dosene suka nanya jadwal")
+    assert "WBS proyek.xlsx" in str(nothing_real) and "WBS proyek.xlsx" in reply["message"]

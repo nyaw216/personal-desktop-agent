@@ -118,6 +118,10 @@ KEEP_IT = ("(Catatan: user meminta sesuatu yang berlaku seterusnya, tetapi renca
 FINISH = "(Catatan: jawabanmu barusan terpotong di tengah kalimat. Tulis ulang rencana yang sama dengan jawab yang utuh sampai selesai. Di dalam jawab, kutipan memakai tanda ' bukan tanda kutip dua.)\n"
 
 
+NOT_CLOSING = ("(Catatan: rencanamu barusan menutup app, padahal pesan user tidak meminta menutup apa pun. Baca lagi pesannya pelan-pelan: apa yang sebenarnya ia minta dibuka, dijawab, atau dikerjakan? "
+               "Tulis ulang rencananya tanpa tutup_app.)\n")
+
+
 def cut_short(say: str) -> bool:
     """Tanda kutip dua di tengah kalimat menutup isian JSON lebih awal, jadi kalimatnya berhenti di kata biasa."""
     last = (say.rstrip().splitlines() or [""])[-1]
@@ -148,8 +152,10 @@ _EXACT = (
     "mengko = nanti, meneh = lagi, karo = dan/dengan, nggo = untuk, nek = kalau, lali = lupa, kudu = harus, tak (di depan kata kerja) = aku. Akhiran -e/-ne = -nya, -en/-no/-ke = -kan (bukaen = bukakan, batalke = batalkan). Bukan nama orang atau benda.\n"
     "- Di dalam jawab, kutipan memakai tanda ' bukan tanda kutip dua.\n"
     "- App yang terbuka belum tentu menampilkan file yang diminta: file yang diminta tetap dibuka.\n"
-    "- Meralat isi atau judul tugas yang sudah tercatat: tandai_selesai yang lama, lalu tambah_tugas yang benar.\n"
-    "- Rincian tugas (bagiannya apa, ruangnya di mana, dengan siapa) -> ingat, di samping tambah_tugas untuk tenggatnya.\n"
+    "- Meralat tugas yang sudah tercatat: tambah_tugas dengan nama yang SAMA PERSIS dan waktu yang benar. tandai_selesai hanya untuk tugas yang memang sudah beres.\n"
+    "- Rincian tugas (bagiannya apa, ruangnya di mana, dengan siapa) -> ingat, di samping tambah_tugas untuk tenggatnya. Diralat -> ingat isi barunya, dengan: nomor yang lama. catat tidak perlu lagi.\n"
+    "- Disebut jenis berkasnya (ppt, pdf, slide, excel, catatan, WBS) -> buka_file dengan jenis dan topik atau mata kuliahnya. buka_proyek hanya untuk mulai mengerjakan sebuah mata kuliah.\n"
+    "- \"Yang ganggu\" berarti chat, game, medsos, dan video. App yang sedang dipakai mengerjakan tugasnya (Word, Excel, PowerPoint, VS Code) dan yang ia minta tetap nyala masuk kecuali.\n"
     "- Tulisan yang dikirim atas nama user memakai namanya bila tertulis di [Keadaan]."
 )
 """Tambahan untuk otak yang tajam (`sharp`): tidak ada kode yang menebak ulang nama dan waktunya."""
