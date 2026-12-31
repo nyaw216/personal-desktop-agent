@@ -24,6 +24,8 @@ _LIST = re.compile(r"\b(?:apa (?:aja|saja)|daftar|lihat|liat)\b.*\b(?:rutinitas|
 _WANT = re.compile(r"^(?:(?:aku|gw|gue|saya)\s+)?(?:lagi\s+)?(?:mau|mo|pengen|pgn|pingin|ingin|waktunya|saatnya)\s+(.+)$", re.I)
 _NOT_TEACHING = re.compile(r"\b(?:ingat(?:kan|in)|inget(?:in|kan)|diingat(?:kan|in)|diinget(?:in|kan)|jangan|tanpa|kok|kenapa|knp|gimana)\b", re.I)
 """Pengingat, larangan, dan keluhan yang kebetulan diawali "kalau"."""
+_FALLBACK = re.compile(r"^\W*(?:(?:memang|emang|ternyata|masih|kamu|lu|lo|itu|semisal)\s+)*(?:(?:tidak|tdk|gak?|gk|nggak|ngga|belum|blm)\s*(?:bisa|jadi|mau|nemu|ketemu|jalan|berhasil|sanggup|boleh|kebuka|perlu)|gabisa|gajadi|gagal|error|(?:be)?gitu|bisa)\b", re.I)
+"""Syarat seperti "kalau tidak bisa": lanjutan permintaan, bukan nama kegiatan."""
 _CLOSE = {"tutup", "tutupin", "close"}
 _FILE = re.compile(r"\.(?:md|py|zip|pdf|docx?|pptx?|xlsx?|txt|csv|js|ts|html?|sh|rs|java|app|mov|mp[34]|png|jpe?g)$", re.I)
 _URL = re.compile(r"(?<!@)\b(?:https?://)?((?:[a-z0-9-]+\.)+[a-z]{2,})(/[\w./-]*)?(?![\w@])", re.I)
@@ -76,6 +78,8 @@ def read(text: str, catalog: Catalog) -> Lesson | None:
         phrase, rest = m[1], m[2]
     elif m := _WHEN.match(text):
         body = _LEAD.sub("", m[1])
+        if _FALLBACK.match(body):
+            return None
         # kata "buka" pertama setelah kegiatannya disebut: "minta buka tugas manpro | buka whatsapp juga"
         cut = next((v for v in re.finditer(rf"\b{_VERB}\b", body, re.I) if words(re.sub(rf"\b{_VERB}\b", " ", body[:v.start()], flags=re.I))), None)
         if cut is None:

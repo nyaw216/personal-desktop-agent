@@ -64,6 +64,8 @@ _VERBS = (r"(?:buk[ai]|bukak|tutup|nutup|cari|nyari|cek|ngecek|lihat|liat|list|d
           r"kerja|urus|tampil|coba|ketik|pasti[ik]|bener|ganti|pindah|baca|minimi[sz]e|cop[iy]|salin|upload|kirim|hapus|unduh|sebut)")
 _HANDS_ON = re.compile(rf"\b{_SELF}\s+(?:(?:bakal|bakalan|akan|mau|langsung|baru|lagi|sedang|juga|segera|sudah|udah|telah|barusan|tinggal|coba|bantu|terus|tetap)\s+){{0,3}}{_VERBS}\w*|\bku(?:coba\s+)?{_VERBS}\w*", re.I)
 """Kalimat yang menyatakan Levian sedang, akan, atau sudah mengerjakan sesuatu."""
+_OKAY = re.compile(r"\W*(?:oke?|okay|siap|sip|baik|beres|noted|yap)\b", re.I)
+_PASSIVE = re.compile(rf"(?<!yang )(?<!yg )\bdi{_VERBS}\w*\b(?!\s+(?:pakai|pake|oleh|lewat|dengan|dari|dalam|saat|untuk|supaya|agar|biar)\b)", re.I)
 _WHICH = re.compile(r"\b(?:mana|apa|kapan|berapa|siapa|maksud\w*)\b[^?.!]*\?", re.I)
 _FACT = re.compile(r"\d|\bada\b|\b(?:senin|selasa|rabu|kamis|jum'?at|sabtu|minggu|besok|lusa|nanti malam|hari ini|ram|cpu|disk|suhu|baterai|laptop(?:nya)?)\b|:", re.I)
 """Yang berbau keterangan. Saat ada langkah, keterangan hanya boleh datang dari hasil pemeriksaan."""
@@ -474,7 +476,7 @@ class Engine:
             scene, now = self._scene(), self.ctx.now()
             if again.steps and all(isinstance(steps.settle(s, text, scene, self.ctx.catalog, now, len(again.steps) == 1), Command) for s in again.steps) and (asked or all(s.action != "buka_folder" for s in again.steps)):  # otaknya hanya berjanji, tetapi permintaannya bisa dikenali tanpa otak
                 return self._carry_out(replace(again, meaning=plan.meaning), text, "lokal")
-            return self._reply("ngobrol", say if len(say) > 25 and (not asked or _excused(say)) else "Belum ada yang kukerjakan, karena aku tidak punya cara untuk itu. Yang bisa kubantu: buka atau tutup app, folder, file, dan situs, urusan tugas dan pengingat, serta cek laptop.")
+            return self._reply("ngobrol", say if len(say) > 25 and (not asked or _excused(say)) else "Belum ada yang kukerjakan, karena aku belum yakin langkah mana yang kamu mau. Coba sebut satu per satu, misalnya \"tutup Chrome\". Yang bisa kubantu: buka atau tutup app, folder, file, dan situs, urusan tugas dan pengingat, serta cek laptop.")
         return self._reply("ngobrol", say or "Aku belum yakin maksudnya. Coba ceritakan sedikit lebih lengkap?")
 
     def _plain(self, text: str, guess: Guess) -> dict[str, Any]:
@@ -816,8 +818,11 @@ def _excused(say: str) -> bool:
     return bool(_CANNOT.search(say) or _WHICH.search(say) or len(say.split()) > 12 and not _DONE.search(say) and not re.search(rf"\b(?:di|ter|ku){_VERBS}", say, re.I))
 
 
-def _promises(say: str) -> bool:
-    return any((_HANDS_ON.search(s) or re.search(rf"^\W*{_VERBS}\w*\b.*\bsekarang\W*$", s, re.I)) and not _IF_ASKED.search(s) for s in re.split(r"(?<=[.!?])\s+", say))
+def _promises(say: str, short: bool | None = None) -> bool:
+    """`short`: jawabannya pendek, jadi "Chrome ditutup." adalah pengakuan, bukan penjelasan pengetahuan."""
+    short = len(say.split()) <= 12 if short is None else short
+    return any((_HANDS_ON.search(s) or re.search(rf"^\W*{_VERBS}\w*\b.*\bsekarang\W*$", s, re.I)) and not _IF_ASKED.search(s)
+               or _PASSIVE.search(s) and (short or _OKAY.match(s)) and not _SOFT.search(s) for s in re.split(r"(?<=[.!?])\s+", say))
 
 
 def _honest(say: str, working: bool, doing: tuple[str, ...] = ()) -> tuple[str, bool]:
@@ -830,5 +835,6 @@ def _honest(say: str, working: bool, doing: tuple[str, ...] = ()) -> tuple[str, 
             return limits[0][:200], len(sentences) > 1
         kept = [s for s in sentences if len(s.split()) <= 9 and not _FACT.search(s) and not _DONE.search(s) and not _OWN_DEED.search(s) and (_CHEER.search(s) or not re.search(rf"\b(?:di|ku|ter)?{_VERBS}", s, re.I)) and not s.endswith("?")][:2]
         return " ".join(kept)[:160], len(kept) < len(sentences)
-    kept = [s for s in sentences if not _promises(s) and (not _PROMISE.search(s) or _SOFT.search(s))]
+    short = len(say.split()) <= 12
+    kept = [s for s in sentences if not _promises(s, short) and (not _PROMISE.search(s) or _SOFT.search(s))]
     return (say.strip(), False) if len(kept) == len(sentences) else (" ".join(s.strip() for s in kept), True)

@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, replace
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 from levian.contracts import ACTIONS, Catalog, Command, Guess, Item, Plan, Question
@@ -52,8 +53,8 @@ _FILE_NAME = re.compile(r"((?:[\w-]+\s+){0,4}[\w-]+)\.(pdf|docx?|pptx?|xlsx?|md|
 _REMIND = re.compile(r"\b(?:ing[ae]t\w*|remind\w*|pengingat|alarm|timer|bangun\w*|colek\w*|panggil\w*|catat\w*|catet\w*|note)\b", re.I)
 _LISTED = re.compile(r"\b(?:tugas|kuis|tenggat|deadline|dobel|duplikat|daftar)\w*\b", re.I)
 _DOCUMENT = re.compile(r"\b(?:pdf|file|dokumen|ppt|slide|game)(?:nya)?\b", re.I)
-_FOLDER_WINDOW = re.compile(r"\b(?:folder|direktori|explorer)", re.I)
-_CLOSE_FOLDER = re.compile(rf"\b{_CLOSING}\b(?:(?!\b(?:{_OPENING}|di|ke|dan|{_THEN[2:-2]})\b)[^,.;]){{0,40}}\b(?:folder|direktori|explorer)", re.I)
+_FOLDER_WINDOW = re.compile(r"\b(?:(?:sub)?folder|direktori|explorer)", re.I)
+_CLOSE_FOLDER = re.compile(rf"\b{_CLOSING}\b(?:(?!\b(?:{_OPENING}|di|ke|dan|{_THEN[2:-2]})\b)[^,.;]){{0,40}}\b(?:(?:sub)?folder|direktori|explorer)", re.I)
 _FOLDER = re.compile(r"\b(?:folder|direkt?o?r[iey]*|direketori|directory|dir)(?:nya)?\b", re.I)
 _FOLDER_NOISE = PENGISI | SAMBUNG | set("di ke pake pakai pakek dengan lewat dalam dalem isi namanya bernama folder direktori direketori directory folderku in with using aku mau dong tuh".split())
 
@@ -68,11 +69,35 @@ _PURPOSE = re.compile(r"\b(?:biar|supaya|agar|buat|untuk|soalnya|karena|krn|demi
 _SAFE_TO_LEAVE = re.compile(r"(?=.*\baman\b)(?=.*\b\w*(?:mati(?:in|kan)|cabut|shutdown|sleep)\b)(?=.*\b(?:laptop|komputer|pc)(?:nya|ku)?\b)", re.I | re.S)
 _ASKS_TASKS = re.compile(r"\b(?:cek|list|daftar|li(?:h)?at|tampil\w*|apa|mana|berapa|sisa)\b", re.I)
 _OPEN_A_FILE = re.compile(rf"\b{_OPENING}\s+(?:(?:itu|dong|aja|yang|yg|dulu|satu)\s+)*((?:file|berkas|dokumen|slide|ppt|pptx|powerpoint|pdf|docx?|xlsx?)\b(?!\s+explorer)[^,.;!?]*)", re.I)
+_ANYWAY = re.compile(r"\b(?:ya\s*(?:udah|sudah|wis|wes)|yaudah|yawes)(?:lah|deh)?\b", re.I)
+_PAST = re.compile(r"\b(?:udah|udh|sudah|sdh|telah|tadi|td|kemar[ie]n|kmrn|pas|waktu|habis|abis|makasih|kasih|thanks|trims)\b", re.I)
+_TAIL = re.compile(r"\b(?:aja|saja|deh|dong|yuk)\b", re.I)
+_DENIED = re.compile(r"\bbukan(?:nya)?\b", re.I)
+_SHUT = re.compile(r"\b(?:tut+u?p(?:in|kan|no)?|close)\b", re.I)
+_BARE_FILE = PENGISI | SAMBUNG | set("file berkas dokumen slide ppt pptx powerpoint pdf doc docx xls xlsx nya filenya di".split())
 _EMPTY = (PENGISI | SAMBUNG | set("oke ok eh yaudah yaudahlah ah wes udah jadinya".split())) - set("buka bukain open tutup close app aplikasi tadi itu lagi".split())
 
 
 def clauses(text: str) -> list[str]:
-    return [c.strip(" ,.;!?") for c in _BREAK.split(text) if c and c.strip(" ,.;!?")]
+    parts: list[str] = []
+    for part in _BREAK.split(text):
+        turn = _ANYWAY.search(part or "")
+        if turn and not _PAST.search(part[:turn.start()]):  # keluhan, "ya udah", lalu perintah; "makasih ya udah ..." bukan
+            parts += [part[:turn.start()], part[turn.end():]]
+        else:
+            parts.append(part or "")
+    return [c for part in parts if (c := part.strip(" ,.;!?"))]
+
+
+def orders(text: str) -> list[str]:
+    """Bagian yang menyuruh saja, tanpa yang dibatalkan, dibantah ("bukan ..."), diceritakan ("tadi ..."), atau alasannya ("soalnya ...")."""
+    live = []
+    for part in clauses(surviving(text)):
+        part = _PURPOSE.split(_DENIED.split(part)[0])[0].strip()
+        verb = re.search(rf"\b{_VERB}\b", part, re.I)
+        if part and not (verb and _PAST.search(part[:verb.start()])):
+            live.append(part)
+    return live
 
 
 def _names(text: str, catalog: Catalog, *kinds: str) -> dict[tuple[str, str], Item]:
@@ -110,7 +135,7 @@ def barred(text: str, catalog: Catalog) -> set[tuple[str, str]]:
         if verb and re.fullmatch(_CLOSING, verb[1], re.I):
             continue
         rest = text[ban.end():][verb.end() if verb else 0:]
-        stop = re.search(rf"{_THEN}|[,;.!?]|\b(?:tapi|tp|but)\b|\b{_VERB}\b", rest, re.I)
+        stop = re.search(rf"{_THEN}|[,;.!?]|\b(?:tapi|tp|but)\b|\b{_VERB}\b|{_PURPOSE.pattern}|\b(?:aku|gue|gw|saya)\s+(?:lagi\s+)?(?:mau|mo|pengen|pgn|ingin|butuh)\b", rest, re.I)
         names = _names(rest[:stop.start()] if stop else rest, catalog, "app", "game", "situs")
         if not names and not verb:
             names = _names(re.split(rf"[,;.]|{_THEN}|\b(?:tapi|tp|but)\b", text[:ban.start()], flags=re.I)[-1], catalog, "app", "game", "situs") if re.search(r"\b(?:tapi|tp|but)\b|,", text[:ban.start()]) else {}
@@ -131,7 +156,11 @@ def surviving(text: str) -> str:
             parts.append(part)
             continue
         cancelled = True
-        if not _content(part[:ban.start()] + " " + part[ban.end():]) and parts:
+        order = _ORDER.search(part)
+        ends = [e for e in _TAIL.finditer(part, 0, ban.start()) if order and order.end() <= e.start()]
+        if ends and _content(part[ends[-1].end():ban.start()]):  # "buka chrome aja deh, mabar batalin dulu" walaupun tanpa koma
+            parts.append(part[:ends[-1].end()].strip())
+        elif not _content(part[:ban.start()] + " " + part[ban.end():]) and parts:
             parts.pop()
     rest = ", ".join(p for p in parts if _content(p))
     return rest if cancelled else text
@@ -280,6 +309,8 @@ def settle(step: Guess, text: str, scene: Scene, catalog: Catalog, now: datetime
     if step.source != "lokal" and step.action in ("tambah_tugas", "ingatkan") and not timeparse.find(text) and not _REMIND.search(text):
         return Question("Belum ada yang kucatat, karena tidak ada waktunya di pesanmu. Kalau mau dicatat atau diingatkan, sebut kapan.")  # waktu karangan otak tidak pernah dipakai
     if step.action in FREE:
+        if alone and step.action == "buka_folder" and len(said := _names(text, catalog, "matkul", "proyek")) == 1 and (guessed := _names(step.where, catalog, "matkul", "proyek")) and not set(guessed) & set(said):
+            step = replace(step, where=next(iter(said.values())).label)  # tempat yang disebut user mengalahkan yang diingat otak
         return _free(step, text, catalog)
     own = surviving(text) if alone else " ".join(p for p in (step.target, step.time) if p) or text
     banned = barred(text, catalog)
@@ -303,21 +334,41 @@ def settle(step: Guess, text: str, scene: Scene, catalog: Catalog, now: datetime
     return found
 
 
+def _file(live: list[str], text: str, planned: bool, foldered: bool) -> str:
+    """File yang diminta dibuka: "buka nielsen.pdf", "buka file laporan akhir di folder jarkom" yang oleh otak dikira folder, atau hanya nama berakhiran .pdf."""
+    for part in live:
+        verb = re.search(rf"\b{_OPENING}\b", part, re.I)
+        rest = part[verb.end():] if verb else ""
+        if (name := _FILE_NAME.search(rest)) and not _FOLDER.search(rest[:name.end()]):
+            return _file_name(name)
+        if verb and foldered and (file := _OPEN_A_FILE.search(part)) and not re.search(r"(?:\bsama|\bdan|&|\+)\s+folder", part, re.I) and any(w not in _BARE_FILE for w, _, _ in tokens(file[1])):
+            return file[1].strip()
+    if not planned and len(text.split()) <= 5 and not re.search(rf"\b{_VERB}\b", text, re.I) and (name := _FILE_NAME.search(text)):
+        return _file_name(name)
+    return ""
+
+
+def _file_name(found: re.Match[str]) -> str:
+    return " ".join(w for w, _, _ in tokens(found[0]) if w not in PENGISI | SAMBUNG and w not in ("file", "slide", "dokumen", found[2].lower())) + f".{found[2].lower()}"
+
+
 def completed(plan: Plan, text: str, catalog: Catalog) -> Plan:
     """Permintaan yang jelas tertulis ("... sekalian tutup steam") tetapi terlewat oleh otak ditambahkan kembali."""
     if not plan.steps and _SAFE_TO_LEAVE.search(text):  # soal pekerjaan yang bisa hilang diperiksa, bukan dikira-kira
         return replace(plan, steps=(Guess("status_git", source="otak"),), say="")
     covered = {i for s in plan.steps for field in (s.target, s.exclude, s.using) for _, i in _names(field, catalog, "app")}
-    if (file := _FILE_NAME.search(text)) and not any(s.action in ("buka_file", "cari_file") or file[2].lower() in s.target.lower() for s in plan.steps) and (re.search(rf"\b{_OPENING}\b", text, re.I) or not plan.steps and len(text.split()) <= 5 and not re.search(rf"\b{_VERB}\b", text, re.I)):
-        name = Guess("buka_file", " ".join(w for w, _, _ in tokens(file[0]) if w not in PENGISI | SAMBUNG and w not in ("file", "slide", "dokumen", file[2].lower())) + f".{file[2].lower()}", source=plan.steps[0].source if plan.steps else "otak")
-        plan = replace(plan, steps=(*(s for s in plan.steps if s.action != "buka_folder"), name), say="")  # nama berakhiran .pptx selalu file, walaupun foldernya ikut disebut
-    if (file := _OPEN_A_FILE.search(text)) and not re.search(r"(?:\bsama|\bdan|&|\+)\s+folder", text, re.I) and any(s.action == "buka_folder" for s in plan.steps) and not any(s.action in ("buka_file", "cari_file") for s in plan.steps):
-        plan = replace(plan, steps=tuple(replace(s, action="buka_file", target=file[1].strip(), where="", using="") if s.action == "buka_folder" else s for s in plan.steps))  # "buka file X di folder Y" meminta X
+    live, source = orders(text), plan.steps[0].source if plan.steps else "otak"
+    # bagian yang memang meminta foldernya sendiri dibuka, bukan sekadar menyebut letak file
+    apart = [p for p in live if (verb := re.search(rf"\b{_OPENING}\b", p, re.I)) and (home := _FOLDER.search(p, verb.end())) and not re.search(r"\b(?:di|dalam|dari)\W*$", p[:home.start()], re.I)]
+    if not any(s.action in ("buka_file", "cari_file") for s in plan.steps) and (file := _file(live, text, bool(plan.steps), any(s.action == "buka_folder" for s in plan.steps))) and not any(s.target.lower().endswith(Path(file).suffix or "/") for s in plan.steps):
+        plan = replace(plan, steps=(*(s for s in plan.steps if s.action != "buka_folder" or apart), Guess("buka_file", file, source=source)), say="")  # nama berakhiran .pptx selalu file, walaupun foldernya ikut disebut
+    if not plan.steps and any(_SHUT.search(p) and _CLOSE_FOLDER.search(p) and not _KEEP.search(p) for p in live):
+        plan = replace(plan, steps=(Guess("tutup_app", "folder", source=source),), say="")
     if any(s.action == "tutup_app" and _ALL.search(s.target) for s in plan.steps) or _WHY_ASKED.search(text) and not asked(text):
         return plan
     safe, banned, extra = kept(text, catalog), {i for _, i in barred(text, catalog)}, []
-    for part in clauses(surviving(text)):
-        found = [i for i in _names(_PURPOSE.split(part)[0], catalog, "app").values() if i.id not in covered | safe | banned]
+    for part in live:
+        found = [i for i in _names(part, catalog, "app").values() if i.id not in covered | safe | banned]
         verb = re.match(rf"(?:(?:tolong|tlg|sekalian|juga|terus|trus|sama|dan|coba|abis itu|eh|oke?|langsung)\s+)*({_OPENING}|{_CLOSING})\b", part, re.I)
         if found and verb and not _FOLDER.search(part):
             extra.append(Guess("tutup_app" if re.fullmatch(_CLOSING, verb[1], re.I) else "buka_app", ", ".join(i.label for i in found), source=plan.steps[0].source if plan.steps else "otak"))

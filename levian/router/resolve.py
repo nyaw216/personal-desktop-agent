@@ -21,7 +21,8 @@ juga jg sekalian sekali yang yg itu ini tadi tolong tlg pls plis please bro min 
 tutup close app aplikasi nya the mau pengen pgn lagi lg""".split())
 # Kata sehari-hari yang sendirian tidak pernah dianggap nama, walaupun ada folder atau app yang namanya mirip.
 UMUM = set("""tugas tugasku kuis ujian file file2 berkas dokumen gambar foto riset new baru test tes print lag proyek project
-nonton kuliah kelas kampus catatan laptop komputer folder data kerja game main lagi mana apa""".split())
+nonton kuliah kelas kampus catatan laptop komputer folder data kerja game main lagi mana apa
+kalau kalo klo karena karna krn jika kalian kapan mas mba mbak bang kak pak pintu""".split())
 _KERJA = {"buka", "bukain", "open", "tutup", "close", "matiin", "jalanin", "nyalain"}
 _LARANG = re.compile(r"\b((?:j+a+n+g+a+n+|jgn|jngn|jgan)(?!\s+(?:lupa|lp|sampai|sampe|ampe|smp|smpe|kasih|biarin|lama|nanya|banyak))|(?:ga|gak|g|nggak|ngga|gk)\s?usah|(?:ga|gak|gk)\s?jadi|batal(?:in|kan)?)\b", re.I)
 # Aksi yang kata "jangan"-nya bisa jadi bagian dari isi.
