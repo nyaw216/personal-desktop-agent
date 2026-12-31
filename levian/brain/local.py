@@ -36,8 +36,8 @@ _ROOM = 20_480
 """Token. Perintah sistem dan nama benda di laptop sekitar 10 ribu; sisanya untuk obrolan, isi berkas, dan jawaban."""
 _SLACK = 5 * 2**30
 """Ruang disk yang tetap disisakan untuk Windows setelah model terunduh."""
-_DEEP = 600
-"""Token untuk berpikir sebelum menjawab soal bertahap, sekitar 15 detik di GPU laptop."""
+_DEEP = 900
+"""Token untuk berpikir sebelum menjawab soal bertahap, sekitar 18 detik di GPU laptop."""
 _WORDS = 1400
 """Token untuk satu jawaban. Cukup untuk rencana belajar tiga minggu."""
 
@@ -60,6 +60,9 @@ class Model:
     """RAM yang harus masih bebas sebelum dimuat, supaya app lain tidak ikut tersendat."""
     more: tuple[tuple[str, str, str], ...] = ()
     """Bagian berikutnya (nama berkas, alamat, sidik jari) untuk model yang berkasnya terbagi. Mesinnya menemukan sendiri dari nama berkas pertama."""
+
+    helper: str = ""
+    """Berkas di `more` yang menebak kata berikutnya lebih dulu. Isi jawabannya sama, hanya lebih cepat."""
 
     @property
     def parts(self) -> tuple[tuple[str, str, str], ...]:
@@ -161,7 +164,8 @@ class LocalBrain:
 
     def _launch(self, model: Model, last: bool) -> bool:
         self._key = secrets.token_urlsafe(24)
-        for place in ((), (), *([("--device", "none")] if last else [])):  # port acak bisa kebetulan terpakai; percobaan terakhir tanpa GPU, untuk laptop yang GPU-nya tidak ada atau penuh
+        guess = ("--model-draft", str(self.folder / model.helper), "--spec-type", "draft-mtp", "--spec-draft-n-max", "2") if model.helper else ()
+        for place in (guess, (), *([("--device", "none")] if last else [])):  # port acak bisa kebetulan terpakai; percobaan terakhir tanpa GPU, untuk laptop yang GPU-nya tidak ada atau penuh
             if self._stopping.is_set():
                 break
             self._port, self._running = 20000 + secrets.randbelow(29000), model

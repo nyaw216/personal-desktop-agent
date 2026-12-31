@@ -51,6 +51,15 @@ def test_falls_back_to_the_processor_when_the_gpu_cannot_hold_it(machine):
     assert brain.plan("buka spotify").steps[0].target == "spotify" and started[-1][-2:] == ["--device", "none"]
 
 
+def test_the_helper_that_guesses_ahead_is_optional(machine):
+    """Pendamping yang tidak didukung mesinnya hanya membuat Levian lebih lambat, bukan mati."""
+    brain, started, state = machine
+    brain.model = replace(models.CHOSEN, helper="penebak.gguf")
+    state["works"] = lambda arguments: "--model-draft" not in arguments
+    assert brain.plan("buka spotify").steps
+    assert started[0][started[0].index("--model-draft") + 1].endswith("penebak.gguf") and "--device" not in started[1] and len(started) == 2
+
+
 def test_gives_up_with_a_plain_reason(machine):
     brain, started, state = machine
     state["works"] = lambda arguments: False

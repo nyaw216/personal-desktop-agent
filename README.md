@@ -69,7 +69,7 @@ Levian juga belajar dari pemakaian: app yang berkali-kali dibuka bersamaan ditaw
 
 | Laptop | Yang terjadi |
 |---|---|
-| RAM 32 GB dan GPU 8 GB | Otak besar (Gemma 4 26B) dipilih sendiri: menjawab dalam ±4–6 detik, soal hitungan bertahap sampai ±30 detik. Selama RAM sedang penuh, otak kecil menggantikannya |
+| RAM 32 GB dan GPU 8 GB | Otak besar (Gemma 4 26B) dipilih sendiri: menjawab dalam ±3–5 detik, soal hitungan bertahap ±20–30 detik. Selama RAM sedang penuh, otak kecil menggantikannya |
 | GPU dengan VRAM 4 GB ke atas | Otak lokal memakai ±2,9 GB VRAM dan menjawab dalam ±0,3 detik |
 | Tanpa GPU, RAM 16 GB | Levian pindah sendiri ke prosesor: ±1,4 detik per kalimat, RAM ±4,5 GB, muat pertama ±16 detik (diukur dengan 4 inti Intel laptop kelas gaming; prosesor lebih lama akan lebih lambat) |
 | Lebih kecil dari itu | Tanpa otak lokal, pengenal cepat tetap mengenali perintah umum. AI luar bisa dipasang di Setelan dengan kunci sendiri |
