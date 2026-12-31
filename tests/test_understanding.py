@@ -1,10 +1,13 @@
 """Orang lain, gaya kalimat lain: ajaran yang dipahami otak, singkatan chat, beberapa permintaan sekaligus, dan bantahan."""
 
+from datetime import datetime, timedelta
+
 import pytest
 
 from levian import planner, routines
 from levian.actions import desktop, launch, work
 from levian.brain import prompt
+from levian.engine import _honest
 from levian.contracts import LESSON, Command, Guess, Plan
 from levian.router.steps import Scene, completed, settle, surviving
 from levian.social import plainly, spelled
@@ -196,3 +199,67 @@ def test_a_written_path_opens_exactly_that_folder(office, tmp_path, text):  # no
 def test_a_written_path_never_leaves_the_known_places(office, text):  # noqa: F811
     found = desktop.locate(office, Command("buka_folder", text="zzz"), text)
     assert not isinstance(found, Command)
+
+# Temuan dari dua belas orang keempat
+
+def remembered(ctx, title="Ngerjain pr mtk", hour=20):
+    work.remind(ctx, Command("ingatkan", text=title, when=ctx.now().replace(hour=hour, minute=0) + timedelta(days=1)))
+
+
+@pytest.mark.parametrize("text", [
+    "lo udah dibilangin tadi itu pr mtk hari ini jam 8 malam, jangan ngaco dong. coba cek lagi pengingat yang udah gw set tadi ada ga?",
+    "jangan bohong, pengingat pr mtk mana", "ga usah basa basi, cek pengingat gw"])
+def test_checking_a_reminder_never_cancels_it(office, text):  # noqa: F811
+    remembered(office)
+    reply = levian(office, ("cek_tugas", "")).command(text)
+    assert len(office.memory.reminders(office.now())) == 1 and "batal" not in reply["message"]
+
+
+@pytest.mark.parametrize("text", ["batalin pengingat pr mtk", "ga usah ingetin pr mtk lagi", "jangan ingetin pr mtk"])
+def test_cancelling_a_reminder_still_works(office, text):  # noqa: F811
+    remembered(office)
+    levian(office).command(text)
+    assert not office.memory.reminders(office.now())
+
+
+def test_a_lone_reminder_is_told_not_called_empty(office):  # noqa: F811
+    remembered(office)
+    assert "Ngerjain pr mtk" in work.list_tasks(office, Command("cek_tugas")).message
+
+
+def test_moving_the_day_keeps_the_hour(office):  # noqa: F811
+    monday = office.now().replace(hour=8, minute=0) + timedelta(days=9)
+    office.memory.add_task("rapat mingguan", "", monday)
+    text = f"rapat mingguan itu tanggal {(monday - timedelta(days=5)).day}, bukan tanggal {monday.day}"
+    found = settle(Guess("tambah_tugas", "rapat mingguan", f"tanggal {(monday - timedelta(days=5)).day}", source="otak"), text, Scene(), office.catalog, office.now())
+    outcome = work.add_task(office, found)
+    due = datetime.fromisoformat(office.memory.tasks()[0]["due"])
+    assert due.hour == 8 and due.date() == (monday - timedelta(days=5)).date() and "08.00" in outcome.message and work.check_task(office, found, outcome)
+
+
+def test_an_app_that_is_not_there_is_not_swapped_for_its_sibling(office):  # noqa: F811
+    office.catalog.app = [e for e in office.catalog.app if e.id != "word"]
+    found = settle(Guess("buka_app", "Microsoft Word", source="otak"), "tolong buka aplikasi Microsoft Word sekarang", Scene(), office.catalog, office.now())
+    assert not found.options and "Microsoft Word" in found.message and "terpasang" in found.message
+
+
+def test_rest_is_a_condition_of_the_schedule_not_a_reminder(office):  # noqa: F811
+    office.memory.add_task("jahitan bu ani", "", office.now() + timedelta(days=4))
+    e = levian(office, ("tambah_tugas", "jual kain", {"waktu": "besok jam 10"}), ("ingatkan", "istirahat", {"waktu": "besok malam"}), ("susun_jadwal", ""))
+    reply = e.command("catetin jual kain besok jam 10 pagi, terus jadwalin semua tugas saya yang belum selesai. tapi besok malam saya mau istirahat ya, jangan disuruh kerja.")
+    assert reply["plan"] and reply["confirm"] and not office.memory.reminders(office.now()) and "tidak kujalankan" not in reply["message"]
+
+
+def test_a_forgotten_schedule_request_is_done_not_listed(office):  # noqa: F811
+    office.memory.add_task("jahitan bu ani", "", office.now() + timedelta(days=4))
+    reply = levian(office).command("kok belum dijadwalin ulang semua tugasku? tadi kan saya minta tolong jadwalkan semua tugas biar besok malam bisa istirahat")
+    assert reply["plan"] and reply["confirm"]
+
+
+def test_asking_what_the_schedule_holds(office):  # noqa: F811
+    assert engine(office, Guess("tanya", confidence=UNSURE)).command("oalah ya udah, tolong cek jadwal ada apa aja besok?")["steps"][0]["label"].startswith("Lihat jadwal")
+
+
+@pytest.mark.parametrize("say, broken", [("Teks 'rekap' sudah kubuat di Sticky Notes. Kamu tinggal ketik di sana.", True), ("Sudah kutulis di Word.", True), ("Pantunnya sudah kubuat di bawah ini: beli bakwan di depan kos.", False)])
+def test_writing_into_an_app_is_never_claimed(say, broken):
+    assert _honest(say, False)[1] is broken

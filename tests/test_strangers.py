@@ -323,7 +323,7 @@ def test_reminders_are_shown_with_the_tasks_of_that_day(office, action, text):
     e = engine(office, Guess("tanya", confidence=UNSURE))
     e.brain = planned((action, "", "besok"))
     reply = e.command(text)
-    assert "Pemeriksaan tugas mahasiswa" in str(reply["details"]) + str(reply["plan"]) and "kosong" not in reply["message"]
+    assert "Pemeriksaan tugas mahasiswa" in reply["message"] + str(reply["details"]) + str(reply["plan"]) and "kosong" not in reply["message"]
 
 
 def test_a_complaint_about_a_lost_task_is_repaired(office):

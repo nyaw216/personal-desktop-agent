@@ -30,7 +30,9 @@ _LARANG = re.compile(r"\b((?:j+a+n+g+a+n+|jgn|jngn|jgan)(?!\s+(?:lupa|lp|sampai|
 _ISI_BEBAS = {"catat", "ingatkan", "tambah_tugas", "serahkan_ke_claude"}
 # Menghapus tidak pernah termasuk kemampuan Levian, apa pun tebakan mesinnya.
 _HAPUS = re.compile(r"\b(hapus(in)?|delete|uninstall|format)\b", re.I)
-_HILANG = "Aku tidak menemukan \"{}\" di laptop ini. Cek ejaan namanya."
+_HILANG = "Aku tidak menemukan \"{}\" di laptop ini. Cek ejaan namanya, atau mungkin belum terpasang."
+_PEMBUAT = {"microsoft", "ms", "google", "adobe", "apple", "windows"}
+"""Nama pembuat tidak membedakan app: Microsoft Word bukan Microsoft Excel."""
 _PENYAKIT = re.compile(r"\bgame|gaming|ngegame|mabar", re.I)
 
 
@@ -149,7 +151,7 @@ def resolve(guess: Guess, text: str, catalog: Catalog, now: datetime) -> Command
         text, guess = _ralat(text, guess, catalog)
     if action in ("tambah_tugas", "status_git") and _SUDAH.search(HARUS_JADI.sub(" ", text)):
         action, guess = "tandai_selesai", replace(guess, action="tandai_selesai", target=guess.target or text)
-    if action not in _ISI_BEBAS and _LARANG.search(text) and not (action == "tandai_selesai" and _SUDAH.search(text)):
+    if action not in _ISI_BEBAS | {"susun_jadwal"} and _LARANG.search(text) and not (action == "tandai_selesai" and _SUDAH.search(text)):
         return Question("Oke, tidak kujalankan apa-apa.", refused=True)
     if action not in _ISI_BEBAS | {"tandai_selesai", "buka_file", "cari_file"} and _HAPUS.search(text):
         return Question("Menghapus belum bisa kulakukan.", refused=True)
@@ -209,9 +211,11 @@ def _disebut(text: str, item: Entry) -> bool:
     if match(text, [("app", item)]):
         return True
     kata = [t for t, _, _ in tokens(text) if t not in PENGISI | UMUM]
+    kata = [t for t in kata if t not in _PEMBUAT] or kata
     calon = kata + [a + b for a, b in zip(kata, kata[1:])]
     for alias in {item.label.lower(), *(a.lower() for a in item.aliases)}:
         bagian = _KATA.findall(alias)
+        bagian = [b for b in bagian if b.lower() not in _PEMBUAT] or bagian
         rapat = "".join(bagian)
         for k in calon:
             if len(bagian) > 1 and k == "".join(b[0] for b in bagian):

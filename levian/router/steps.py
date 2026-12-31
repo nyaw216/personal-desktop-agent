@@ -439,6 +439,8 @@ def settle(step: Guess, text: str, scene: Scene, catalog: Catalog, now: datetime
     own = surviving(text) if alone else " ".join(p for p in (step.target, step.time) if p) or text
     banned = barred(text, catalog)
     found = resolve(step, own or text, catalog, now)
+    if isinstance(found, Command) and found.action == "tambah_tugas" and not timeparse.has_clock(f"{step.time} {own or text}"):
+        found = replace(found, where="hari")  # hanya harinya yang disebut
     if isinstance(found, Command) and found.action == "buka_file":
         name, app = opened_with(found.text, text, catalog)
         return replace(found, text=name, using=app)

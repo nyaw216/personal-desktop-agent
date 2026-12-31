@@ -220,7 +220,7 @@ def list_tasks(ctx: Context, cmd: Command) -> Outcome:
         return Outcome(f"{len(reminders)} pengingat menunggu." if reminders else "Belum ada pengingat. Minta saja, misalnya \"ingetin minum obat tiap hari jam 8\".", tuple(t.removeprefix("Pengingat ") for t in told))
     found = _list_tasks(ctx, cmd)
     if told and not ctx.memory.tasks():
-        return Outcome(f"Tidak ada tugas yang tercatat, tapi ada {len(reminders)} pengingat.", told)
+        return Outcome(f"Belum ada tugas bertenggat, tapi ada pengingat {told[0].removeprefix('Pengingat ')}." if len(told) == 1 else f"Belum ada tugas bertenggat, tapi ada {len(reminders)} pengingat ini.", told if len(told) > 1 else ())
     return replace(found, details=(*found.details, *told)) if told else found
 
 
@@ -265,16 +265,18 @@ def add_task(ctx: Context, cmd: Command) -> Outcome:
     course = next((i for i in cmd.items if i.kind == "matkul"), None) or _course_in(ctx, cmd.text)
     same = next((t for t in ctx.memory.tasks() if set(study.words(cmd.text)) and set(study.words(cmd.text)) == set(study.words(t["title"]))), None)
     if same:
-        ctx.memory.move_task(same["id"], cmd.when)
-        return Outcome(f"{same['title']} sudah tercatat, jadi tenggatnya kuganti ke {when(cmd.when, ctx.now())}.", proof=same["id"])
+        old = datetime.fromisoformat(same["due"])
+        due = cmd.when.replace(hour=old.hour, minute=old.minute) if cmd.where == "hari" else cmd.when  # yang diralat harinya, jamnya tetap
+        ctx.memory.move_task(same["id"], due)
+        return Outcome(f"{same['title']} sudah tercatat, jadi {'waktunya' if planner.is_event(same['title'], same['lasts']) else 'tenggatnya'} kuganti ke {when(due, ctx.now())}.", proof=(same["id"], due))
     event = planner.is_event(cmd.text, cmd.lasts)
     task = ctx.memory.add_task(cmd.text.strip(), course.id if course else "", cmd.when, cmd.lasts)
     fit = (("Masukkan ke jadwal", Command("susun_jadwal", source="klik")),) if any(b["end"] > ctx.now().isoformat() for b in ctx.memory.blocks()) else ()
-    return Outcome(f"Dicatat: {cmd.text.strip()}, {'mulai' if event else 'tenggat'} {when(cmd.when, ctx.now())}.", proof=task, options=fit)
+    return Outcome(f"Dicatat: {cmd.text.strip()}, {'mulai' if event else 'tenggat'} {when(cmd.when, ctx.now())}.", proof=(task, cmd.when), options=fit)
 
 
 def check_task(ctx: Context, cmd: Command, outcome: Outcome) -> Outcome | None:
-    return outcome if any(t["id"] == outcome.proof and t["due"] == cmd.when.isoformat(timespec="minutes") for t in ctx.memory.tasks()) else None
+    return outcome if any((t["id"], t["due"]) == (outcome.proof[0], outcome.proof[1].isoformat(timespec="minutes")) for t in ctx.memory.tasks()) else None
 
 
 _DONE_WORDS = set("yang udah sudah dah kelar beres selesai done rampung dikumpul kukumpul kumpul dikumpulin ngumpulin tuntas finish barusan kok tugas".split()) | {""}

@@ -16,7 +16,9 @@ from levian.sources import study
 from levian.talk import Talk
 
 _ALARM = r"(?:pengingat|reminder|alarm)(?:ku|nya)?"
-_STOP = re.compile(rf"\b(?:batal\w*|hapus\w*|stop|ber?hentii?n?|udahan|jangan|jgn|(?:gak?|gk|nggak|ngga|tidak|tdk)\s*(?:usah|perlu)|matiin|matikan|cabut|copot)\b.*\b(?:{_ALARM}|(?:di|ku)?ing[ae]t(?:in|kan)|(?:di|ku)?ingetin)\b", re.I)
+_REMINDING = rf"(?:{_ALARM}|(?:di|ku)?ing[ae]t(?:in|kan))"
+_STOP = re.compile(rf"\b(?:batal\w*|hapus\w*|stop|ber?hentii?n?|udahan|matiin|matikan|cabut|copot)\b[^.?!;]*\b{_REMINDING}\b|\b(?:jangan|jgn|(?:gak?|gk|nggak|ngga|tidak|tdk)\s*(?:usah|perlu))\s+(?:(?!cek|coba|lihat|liat|periksa)\w+\s+){{0,2}}{_REMINDING}\b", re.I)
+"""Pembatalan harus menunjuk pengingatnya di kalimat yang sama: "jangan ngaco dong. coba cek pengingatku" bukan pembatalan."""
 _FORGETTING = re.compile(r"\b(?:jangan|jgn|jan)\s+(?:sampai\s+|sampe\s+)?lupa\b", re.I)
 _SHOW = re.compile(rf"\b{_ALARM}\b.*\b(?:apa|berapa|mana)\b|\b(?:apa|berapa|daftar|list|lihat|liat|cek|tampilkan|tampilin|show)\b.*\b{_ALARM}\b|^{_ALARM}\W*$", re.I)
 _SETS = re.compile(r"\b(?:pasang|buat|bikin|set|tambah|setel|kasih)(?:in|kan)?\b", re.I)
@@ -28,6 +30,8 @@ _NOTE_NOISE = _NOISE | set("cek periksa lihat liat buka bukain baca bacain tampi
                            "ada semua mu ku gue gw biar inget ingat gimana sih lah kok perintah file folder documents".split())
 _SAID_BEFORE = re.compile(r"\b(?:tadi|td|kan|udah|udh|dah|sudah|telah|baru\s+saja|barusan|sebelumnya)\b[^.?!]{0,45}\b(?:di|ku|me|men|mem)?(?:suruh|minta|instruksi\w*|bilang|catat|catet|catetin|catatin|jadwal(?:in|kan)|masuk(?:in|kan)|tambah(?:in|kan)|pesan)\b", re.I)
 _LOST = re.compile(r"\b(?:kok|masa|masak|kenapa|knp|mengapa|mana|ilang|hilang|lupa|kosong|gaada|(?:gak?|nggak|ngga|tidak|tdk|belum|blm)\s+(?:ada|muncul|ke?catat|tercatat|kesimpen|tersimpan|masuk)|(?:cek|periksa|cari|lihat|liat)\w*\s+(?:lagi|kembali|ulang))\b", re.I)
+_PLANNING = re.compile(r"\b(?:belum|blm|gak?|nggak|tidak)\s+(?:di|ke|ter)?jadwal(?:in|kan)\b", re.I)
+"""Yang ditagih penyusunan jadwalnya, bukan catatannya."""
 _KEPT_THING = re.compile(r"\b(?:tugas|jadwal|agenda|acara|pengingat|deadline|tenggat|catat|catet)\w*", re.I)
 _VERB = re.compile(rf"\b{routines._VERB}\b", re.I)
 
@@ -43,7 +47,7 @@ class Reminding:
 
     def _recover(self, text: str) -> dict[str, Any] | None:
         """"Tadi kan udah kusuruh catat, kok kosong?": cari pesan yang dimaksud, akui kalau belum masuk, dan tawarkan mencatatnya. None bila bukan teguran seperti itu."""
-        if not (_SAID_BEFORE.search(text) and _LOST.search(text) and _KEPT_THING.search(text)):
+        if _PLANNING.search(text) or not (_SAID_BEFORE.search(text) and _LOST.search(text) and _KEPT_THING.search(text)):
             return None
         now, memory = self.ctx.now(), self.ctx.memory
         kept = [set(study.words(r["title"])) for r in (*memory.tasks(), *memory.reminders(now))]

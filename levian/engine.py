@@ -56,6 +56,8 @@ _WRONG = re.compile(r"(?:bukan|salah|keliru|wrong)(?:\s+(?:itu|yang|yg|gitu|tang
 _REFERS = re.compile(r"\b(?:tadi|td|barusan|itu|tersebut|lagi|kenapa|knp|gagal|maksud\w*|bukan|sisanya|yang lain(?:nya)?)\b", re.I)
 _ACT = r"(?:buka|tutup|catat|pasang|cari|kecil|kunci|simpan|atur|jalan|siap|cek|naik|turun|matik|nyala|ingat|kirim|hapus|unduh)"
 _PROMISE = re.compile(rf"\b(?:ku|aku\s+){_ACT}\w*|\b(?:sudah|udah|telah|berhasil|barusan)\s+(?:ku|di|ter|aku\s+)?{_ACT}\w*", re.I)
+_WROTE = re.compile(r"\b(?:sudah|udah|telah|berhasil)\s+(?:ku|aku\s+)(?:buat|tulis|ketik|tempel|masuk|salin|isi|edit|ubah|unggah|cetak)\w*\s+(?:\w+\s+){0,3}?(?:di|ke)\s+(?!sini|bawah|atas)", re.I)
+"""Menulis ke dalam app lain tidak pernah bisa, jadi tidak pernah boleh diakui."""
 _OWN_DEED = re.compile(r"\bku[btcjskhmp]\w{3,}", re.I)
 _SOFT = re.compile(r"\b(?:mau|kalau|kalo|bisa|nanti|bilang|belum|tidak|gak|nggak|tadi|jika|perlu|boleh|supaya|masih|jangan|sebut)\b|\?\s*$", re.I)
 _SELF = r"(?:aku|saya|gue|gw|levian|kita)"
@@ -87,6 +89,7 @@ class _Halted(Exception):
 
 _RUN_ALL = re.compile(r"(?:(?:udah|ya|yaudah|oke?|gas|tolong|langsung|cepet|buruan)\s+)*(?:jalan|kerja|laku|eksekusi|gas)(?:in|kan)?(?:\s+(?:aja|saja|dong|deh|ya|langsung|sekarang))*\s+semua(?:nya)?(?:\s+(?:aja|saja|dong|deh|ya|sekarang|langsung|biar\s+\w+))*", re.I)
 _SAME = r"(?:[^.!?]|\.(?=\w))*"  # masih di kalimat yang sama; titik di "rekap.xlsx" bukan akhir kalimat
+_REST = re.compile(r"^\W*(?:(?:mau|waktu|jam|malam|hari)\s+)*(?:istirahat|libur|santai|rebahan|tidur|off|kosong(?:kan|in)?|healing)\b", re.I)
 _PREPARE = re.compile(r"\bmode\b|\b(?:siap|jalan|aktif)(?:in|kan)\b", re.I)
 _UNSEEN = re.compile(r"\b(?:belum|gak?|gk|nggak|ngga|tidak|tak)\b(?!\s*(?:usah|perlu|mau|jadi|boleh))[^.?!]{0,30}?(?:\b(?:ke|ter|di)?buka\b|\b(?:muncul|nongol|tampil|terlihat|ke?lihatan|keliatan)|\b(?:melihat|lihat|liat)\b)", re.I)
 """Yang baru dibuka tidak kelihatan di layar user."""
@@ -516,6 +519,8 @@ class Engine(Learning, Scheduling, Reminding):
         now, scene, alone = self.ctx.now(), self._scene(), len(plan.steps) == 1 and not asks
         ready: list[Command] = []
         open_: list[tuple[Guess, Question]] = []
+        if any(s.action == "susun_jadwal" for s in plan.steps) and not work.REMIND.search(text):  # "besok malam aku mau istirahat" itu syarat jadwalnya
+            plan = replace(plan, steps=tuple(s for s in plan.steps if s.action not in ("ingatkan", "tambah_tugas") or not _REST.search(s.target)))
         wanted = [s for s in plan.steps if not steps.unasked(s, text, self.ctx.catalog)] or plan.steps
         if self._asks_schedule(text) and any(s.action == "tambah_tugas" for s in wanted) and all(s.action != "susun_jadwal" for s in wanted) and not self._one_event(text) and not self._first_event(text):
             wanted = [*wanted, Guess("susun_jadwal", confidence=1.0, source=source)]  # "catat ujiannya, sekalian susun jadwalnya"
@@ -884,5 +889,5 @@ def _honest(say: str, working: bool, doing: tuple[str, ...] = ()) -> tuple[str, 
         kept = [s for s in sentences if len(s.split()) <= 9 and not _FACT.search(s) and not _DONE.search(s) and not _OWN_DEED.search(s) and (_CHEER.search(s) or not re.search(rf"\b(?:di|ku|ter)?{_VERBS}", s, re.I)) and not s.endswith("?")][:2]
         return " ".join(kept)[:160], len(kept) < len(sentences)
     short = len(say.split()) <= 12
-    kept = [s for s in sentences if not _promises(s, short) and (not _PROMISE.search(s) or _SOFT.search(s))]
+    kept = [s for s in sentences if not _WROTE.search(s) and not _promises(s, short) and (not _PROMISE.search(s) or _SOFT.search(s))]
     return (say.strip(), False) if len(kept) == len(sentences) else (" ".join(s.strip() for s in kept), True)
