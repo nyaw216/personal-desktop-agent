@@ -32,13 +32,13 @@ _ACCEPT = re.compile(r"(?:(?:oke?|ya+|sip+|nah|gas|udah)[\s,]+)*(?:pak[ae]i?|sim
 _ADDS = re.compile(r"\b(?:di)?(?:tambah|catat|catet|masuk|tulis|ingat|inget|input)(?:in|kan)?\b|\b(?:buka|tutup)(?:in|kan)?\b", re.I)
 _DUE = re.compile(r"\b(?:deadline|dl|tenggat|due|(?:di|ke)?kumpul\w*|ngumpul\w*)\b", re.I)
 _EXAM = re.compile(r"\b(?:ujian|uts|uas|kuis|quiz|rapat|meeting|sidang)\b", re.I)
-_WHY_SO = re.compile(r"\b(?:kenapa|knp|knapa|napa|kok|why|dari mana)\b.*\b(?:lama|berat|banyak|cepe?t|dikit|segitu|sebentar|jam|duluan|didahulukan)\b", re.I)
-_WHY_THERE = re.compile(r"\b(?:kenapa|knp|knapa|napa|kok|why|alasan\w*)\b.*(?:\b(?:di|ke|na|ku)?taro?h?\b|\b(?:di|ku)?jadwal\w*|\b(?:di)?geser|\bbukan(?:nya)?\b|\b(?:hari|malam|malem|pagi|siang|sore|besok|lusa|senin|selasa|rabu|kamis|jum'?at|sabtu|minggu)\b)", re.I)
+_WHY_SO = re.compile(r"\b(?:kenapa|knp|knapa|napa|kok|why|dari mana)\b[^.?!\n]*\b(?:lama|berat|banyak|cepe?t|dikit|segitu|sebentar|jam|duluan|didahulukan)\b", re.I)
+_WHY_THERE = re.compile(r"\b(?:kenapa|knp|knapa|napa|kok|why|alasan\w*)\b(?![^.?!]*\b(?:judul|nama)(?:nya)?\b)[^.?!\n]*(?:\b(?:di|ke|na|ku)?taro?h?\b|\b(?:di|ku)?jadwal\w*|\b(?:di)?geser|\bbukan(?:nya)?\b|\b(?:hari|malam|malem|pagi|siang|sore|besok|lusa|senin|selasa|rabu|kamis|jum'?at|sabtu|minggu)\b)", re.I)
 _DOING = re.compile(r"\b(?:hari ini|malam ini|malem ini|besok|lusa|sekarang|(?:abis|habis) ini|senin|selasa|rabu|kamis|jum'?at|sabtu|minggu)\b.*\b(?:ngapain|sibuk|ada apa(?:an)?|(?:agenda|acara|kegiatan)(?:ku|nya)? apa|apa (?:aja )?(?:agenda|acara|kegiatan)\w*)\b", re.I)
 _ALL = re.compile(r"\b(?:semua(?:nya)?|tugas(?:ku|nya)?|agenda(?:ku|nya)?|belajar(?:ku)?|kerjaan(?:ku)?|deadline|itu|tadi|ulang)\b", re.I)
 _FRESH = re.compile(r"\b(?:dari (?:nol|awal)|ulang semua(?:nya)?|reset)\b", re.I)
 _NOT_DONE = re.compile(r"\b(?:belum|belom|blm|gak?|nggak|tidak)\s+(?:sempat |sempet |jadi |ke|ku|aku |di)*(?:kerja(?:in|kan)?|sentuh|mulai|garap|belajar)\w*\b|\b(?:skip|kelewat|terlewat|bolong)\b", re.I)
-_OTHER = re.compile(r"\b(?:buka|tutup|cari|main|cek|putar|puter|matiin|kunci)(?:in|kan)?\b|\?\s*$", re.I)
+_OTHER = re.compile(r"\b(?:buka|tutup|cari|main|cek|putar|puter|matiin|kunci|hapus|coret|judul|nama)(?:in|kan|nya)?\b|\?\s*$", re.I)
 
 _ELSE = re.compile(rf"\b(?:kok|kenapa)\s+(?:malah|jadi)\b|\b(?:buka|tutup|cari|main|putar|puter|play|matiin|kunci|catat|simp[ae]n)(?:in|kan)?\b(?!\s+(?:\w+\s+)?{_PLAN_WORD})|\bcek(?:in)?\s+(?:\w+\s+)?tugas", re.I)
 """Permintaan lain di pesan yang sama. Kalau ada, seluruh pesannya dibaca otak, supaya tidak ada yang tertelan."""
@@ -46,6 +46,17 @@ _ELSE = re.compile(rf"\b(?:kok|kenapa)\s+(?:malah|jadi)\b|\b(?:buka|tutup|cari|m
 _NO_NAME = set("semua semuanya agenda agendaku kegiatan kegiatanku aktivitas kerjaan kerjaanku tugasku tugasnya jadwal mulai sampai sampe hari buat bantu bantuannya coba bisa gak nggak bikin oke deh saya anda kamu levian selamat malam pagi "
                "siang sore mohon tolong terima kasih makasih halo hai yaudah belajar ngerjain kerjain ngerjainnya mengerjakan pengerjaan besok lusa apakah melakukannya sekarang nanti ulang lagi lanjut".split())
 """Kata di sekitar permintaan jadwal yang bukan nama acaranya."""
+
+
+_CHATTER = re.compile(r"\b(?:makasih|makasi|terima ?kasih|thanks|thank you|thx|nah|nih|oke?|sip+|mantap|levian|lev|halo|hai|eh|target(?:nya)?|selesai|kelar|beres|harus|udah|sudah|jadi|(?:di)?kumpul\w*|deadline(?:nya)?|tenggat(?:nya)?|dl)\b", re.I)
+
+
+def _subject(text: str) -> str:
+    """Nama pekerjaannya saja: "Nah, sekarang" dan "targetnya besok pagi selesai" tidak menyebut pekerjaan apa pun."""
+    for a, b, *_ in sorted(timeparse.find(text), reverse=True):
+        text = f"{text[:a]} {text[b:]}"
+    left = _CHATTER.sub(" ", _ARRANGE.sub(" ", text))
+    return " ".join(w for w in re.findall(r"[\w'./-]+", left) if w.lower() not in PENGISI | _NO_NAME | {"buat", "untuk", "ya", "itu"})
 
 
 class Scheduling:
@@ -127,7 +138,12 @@ class Scheduling:
                 new = False
             found |= new
             (kept if new or not asks and not planner.read(part, now) else rest).append(part)
-        return (", ".join(kept), ", ".join(rest)) if found else ("", text)
+        if not found:
+            return "", text
+        named = [p for p in kept if _subject(p) or timeparse.find(p)] if any(map(_subject, kept)) else []
+        if not named and (what := next((s for p in rest if _ARRANGE.search(p) and (s := _subject(p))), "")):  # "jadwal buat draf orasi, targetnya besok pagi"
+            named = [what, *(p for p in kept if timeparse.find(p))]
+        return ", ".join(named or kept), ", ".join(rest)
 
     def _without_request(self, text: str) -> str:
         """Tugas baru dan permintaan menjadwalkan di satu pesan: otak cukup membaca tugasnya, jadwalnya diurus di sini."""
@@ -138,7 +154,7 @@ class Scheduling:
         if not self._first_event(text):
             return text
         timed = " ".join(s for s in re.split(r"(?<=[.!?])\s+", text) if timeparse.find(s))  # salam dan terima kasih di sekitarnya bukan bagian acaranya
-        return f"catat acara {' '.join(_ARRANGE.sub(' ', timed if self._first_event(timed) else text).split())}"
+        return f"catat acara {' '.join(re.sub(rf'(?:{_ARRANGE.pattern})(?:\s+(?:buat|untuk)\b)?', ' ', timed if self._first_event(timed) else text, flags=re.I).split())}"
 
     def _first_event(self, text: str) -> bool:
         """"Bikin jadwal besok, jam 9 sampai 12 riset" padahal belum ada tugas: yang dimaksud satu acara, bukan membagi waktu."""

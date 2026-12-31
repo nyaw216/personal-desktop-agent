@@ -117,6 +117,35 @@ def read(text: str, catalog: Catalog, folder: Finder | None = None) -> Lesson | 
     return Lesson(wanted(phrase) or phrase, steps, unknown, bool(re.search(r"\bjuga\b|\bsekalian\b|\btambah", rest, re.I)))
 
 
+_PACKED = re.compile(r"\b(?:paket|mode|rutinitas|shortcut|perintah|kegiatan)\b(?:\s+(?:kerja(?:an)?|app|aplikasi|baru))?\s+(?:(?:pas|buat|untuk|kalau|kalo|namanya|bernama)\s+)*[\"'“‘]?([\w +-]{2,40}?)[\"'”’]?\s*[?.,:;]*\s*(?:yang\s+|yg\s+)?(?:isinya|isi|berisi)\b(?!\s*(?:apa|mana))", re.I)
+
+
+def packed(text: str) -> str:
+    """Nama kegiatan dari "bikin paket pas mau gambar, isinya photoshop sama illustrator"."""
+    m = _PACKED.search(text)
+    return (wanted(m[1]) or m[1]).strip() if m and words(m[1]) else ""
+
+
+_ASKS_INSIDE = re.compile(r"\b(?:isi(?:nya)?|buka|dibuka|bukain|berisi|muat)\b[^.?!]{0,25}\b(?:apa(?:an)?|mana)\b|\b(?:apa(?:an)?)\s+(?:aja\s+|saja\s+)?(?:isi(?:nya)?|yang\s+(?:di)?buka)\b", re.I)
+
+
+def asks_inside(text: str) -> bool:
+    """"Paket ngedit isinya apa aja?": bertanya, bukan menyuruh membuka."""
+    return bool(_ASKS_INSIDE.search(text))
+
+
+def short_for(word: str, label: str) -> bool:
+    """"ps" untuk Photoshop, "ilstr" untuk Illustrator: hurufnya berurutan di salah satu kata namanya, atau inisialnya."""
+    word, parts = word.lower(), re.findall(r"[a-z]+", label.lower())
+    if len(word) < 2 or word in _GLUE:
+        return False
+
+    def runs(part: str) -> bool:
+        left = iter(part)
+        return part[0] == word[0] and all(c in left for c in word)
+    return any(runs(p) for p in parts) or word == "".join(p[0] for p in parts)
+
+
 def without(text: str, catalog: Catalog) -> Lesson | None:
     """"Kalau main ga usah buka spotify" atau "spotify ga usah kalau main": benda yang tidak lagi ikut dibuka."""
     if m := _WHEN.match(text):

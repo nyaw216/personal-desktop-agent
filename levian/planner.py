@@ -31,7 +31,7 @@ EFFORT: tuple[tuple[str, int], ...] = (
     (r"laporan akhir|makalah|paper|jurnal|proposal", 240), (r"prototype|prototipe|aplikasi|coding|ngoding|program|website|desain", 240), (r"laporan|praktikum|modul", 180),
     (r"presentasi|ppt|slide|video|poster", 150), (r"esai|essay|artikel|review|analisis", 150), (r"kuis|quiz", 120), (r"resume|rangkuman|ringkasan|latihan|soal|\bpr\b|forum|diskusi", 75),
 )
-_EVENT = re.compile(r"\b(?:rapat|meeting|acara|kelas|janji(?:an)?|ketemu(?:an)?|kumpul (?:bareng|keluarga|organisasi|himpunan)|nongkrong|konser|nikahan|kondangan|dokter|futsal|badminton|gym|arisan|interview|wawancara|seminar|webinar|sidang|"
+_EVENT = re.compile(r"\b(?:rapat|meeting|acara|kelas|janji(?:an)?|ketemu(?:an)?|kumpul (?:bareng|keluarga|organisasi|himpunan)|nongkrong|konser|nikahan|kondangan|dokter|futsal|badminton|gym|arisan|interview|wawancara|tele?pon|nele?pon|nelfon|video ?call|jemput|nganter(?:in)?|antar(?:in)? (?:adik|kakak|anak|ibu|bapak|mama|papa|istri|suami|temen|teman)|kontrol|cukur|senam|jogging|seminar|webinar|sidang|"
                     r"latihan (?:band|tari|basket|futsal|paduan)|bukber|reuni|pengajian|ibadah|gereja|jadwal|shift|kuliah (?:pengganti|umum|tamu)|bimbingan|asistensi|ujian|uts|uas|kuis|quiz)\b", re.I)
 _EXAM = re.compile(r"\b(?:ujian|uts|uas|kuis|quiz|sidang)\b", re.I)
 _WORK = re.compile(r"\b(?:tugas|laporan|tubes|makalah|proposal|ppt|slide|resume|pr|latihan soal|soal|materi|persiapan|nyiapin|siapin|bikin|buat)\b", re.I)

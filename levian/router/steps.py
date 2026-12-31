@@ -13,13 +13,13 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from levian.contracts import ACTIONS, Catalog, Command, Guess, Item, Plan, Question
+from levian.contracts import ACTIONS, LESSON, Catalog, Command, Guess, Item, Plan, Question
 from levian.planner import begins
-from levian.routines import addresses
+from levian.routines import OPENS, addresses, packed
 from levian.sources import study
 
 from . import timeparse
-from .resolve import _HAPUS, _LARANG, HARUS_JADI, PENGISI, SAMBUNG, THRESHOLD, _disebut, match, resolve, through, tokens
+from .resolve import _BROWSER as _BROWSER_NAME, _HAPUS, _LARANG, HARUS_JADI, PENGISI, SAMBUNG, THRESHOLD, _disebut, match, resolve, through, tokens
 
 
 @dataclass(frozen=True)
@@ -341,8 +341,15 @@ def _free(step: Guess, text: str, catalog: Catalog) -> Command | Question:
         if only and not single:
             return Question("Volume app yang mana? Sebut namanya, misalnya \"kecilin volume spotify\".", needs="isi")
     if step.action == "cari_web":
-        target, single = through(target, catalog)[0].strip() or target, through(text, catalog)[1]
+        target, single = through(target, catalog)[0].strip() or target, through(text, catalog)[1] or _through_step(step, catalog)
     return Command(step.action, text=target, source=step.source, using=single)
+
+
+def _through_step(step: Guess, catalog: Catalog) -> Item | None:
+    """Browser yang diminta dibuka di pesan yang sama: "buka edge dan cari resep"."""
+    if not _BROWSER_NAME.fullmatch(step.using.strip()):
+        return None
+    return next(iter(_names(step.using, catalog, "app").values()), None) or Item("app", "", step.using.strip().title())
 
 
 _OPENER = re.compile(r"\b(?:(?:meng)?gunakan|gunain|memakai|makai|pakai|pake|pakek|lewat|via|dengan|using|with|di|in)\s+(?:app\s+|aplikasi\s+)?", re.I)
@@ -399,6 +406,9 @@ def own_times(wanted: list[Guess], text: str, now: datetime) -> list[Guess]:
 _MAKE = re.compile(r"\b(?:bikin|buat|tulis|susun)(?:in|kan|ken)\b", re.I)
 
 
+_POLITE = re.compile(r"^\W*(?:(?:tolong|mohon|tlg|untuk|please|pls)\s+)+", re.I)
+
+
 def _as_written(target: str, text: str) -> str:
     """Judul seperti ditulis user. Otak kecil kadang menggandakan huruf saat menyalin: "riiset" untuk "riset"."""
     single = lambda w: re.sub(r"(\w)\1+", r"\1", w.lower())  # noqa: E731
@@ -419,9 +429,9 @@ def settle(step: Guess, text: str, scene: Scene, catalog: Catalog, now: datetime
     if step.action == "tandai_selesai" and step.source != "lokal" and not _DONE.search(text):
         return Question("Mengumpulkan tugas harus kamu sendiri. Kalau sudah, bilang saja, nanti kutandai selesai.", refused=True)
     if step.action in ("buka_situs", "buka_app", "cari_web") and (site := _site(step, text)):
-        return Command("buka_situs", (site,), source=step.source, using=through(text, catalog)[1])
+        return Command("buka_situs", (site,), source=step.source, using=through(text, catalog)[1] or _through_step(step, catalog))
     if step.action in ("tambah_tugas", "ingatkan", "catat"):
-        step = replace(step, target=_as_written(step.target, text))
+        step = replace(step, target=_POLITE.sub("", _as_written(step.target, text)) or step.target)
     if step.action in ("tambah_tugas", "ingatkan") and _MAKE.search(text) and not timeparse.find(text) and not timeparse.repeats(text) and not _REMIND.search(text) and not _LISTED.search(text):
         step = replace(step, action="serahkan_ke_claude", target=text.strip(), time="")  # "bikinin laporan bulanan" minta dibuatkan, bukan dicatat
     if step.action == "lihat_jadwal" and step.source != "lokal" and re.search(r"\btugas", text, re.I) and not re.search(r"\bjadwal|\bagenda", text, re.I):
@@ -436,13 +446,19 @@ def settle(step: Guess, text: str, scene: Scene, catalog: Catalog, now: datetime
         if alone and step.action == "buka_folder" and len(said := _names(text, catalog, "matkul", "proyek")) == 1 and (guessed := _names(step.where, catalog, "matkul", "proyek")) and not set(guessed) & set(said):
             step = replace(step, where=next(iter(said.values())).label)  # tempat yang disebut user mengalahkan yang diingat otak
         return _free(step, text, catalog)
+    if step.action == "ingatkan" and step.source != "lokal" and timeparse.has_clock(step.time) and timeparse.parse(text, now) and not timeparse.has_clock(text):
+        step = replace(step, time="")  # harinya disebut, jamnya karangan otak
     own = surviving(text) if alone else " ".join(p for p in (step.target, step.time) if p) or text
     banned = barred(text, catalog)
     found = resolve(step, own or text, catalog, now)
-    if isinstance(found, Command) and found.action == "tambah_tugas" and not timeparse.has_clock(f"{step.time} {own or text}"):
+    if isinstance(found, Command) and found.action in ("tambah_tugas", "ingatkan") and not found.every and not timeparse.has_clock(f"{step.time} {own or text}"):
         found = replace(found, where="hari")  # hanya harinya yang disebut
+    if isinstance(found, Command) and found.action == "catat" and (into := re.search(r"\b(?:di|ke|dalam|pakai|pake)\s+(?:app\s+|aplikasi\s+)?(.{3,30})", text, re.I)):
+        app = next((i for s, _, same in match(into[1], [("app", e) for e in catalog.app]) if s == 0 for i in [Item("app", same[0][1].id, same[0][1].label)]), None)
+        return replace(found, using=app)
     if isinstance(found, Command) and found.action == "buka_file":
         name, app = opened_with(found.text, text, catalog)
+        app = None if app and app.label == "File Explorer" else app  # tempat file, bukan pembukanya
         return replace(found, text=name, using=app)
     if isinstance(found, Command) and banned & {(i.kind, i.id) for i in found.items}:
         left = tuple(i for i in found.items if (i.kind, i.id) not in banned)
@@ -457,7 +473,9 @@ def settle(step: Guess, text: str, scene: Scene, catalog: Catalog, now: datetime
         wanted = step.target if step.target.lower() in text.lower() else " ".join(w for w in _content(own or text) if not re.fullmatch(_VERB, w))
         wanted = " ".join(_POINT.sub(" ", _SITE_WORD.sub(" ", wanted)).split())
         if len(wanted) > 2:
-            return Command("cari_web", text=wanted, source=step.source)  # alamatnya tidak ditulis, jadi dicarikan
+            return Command("cari_web", text=through(wanted, catalog)[0].strip() or wanted, source=step.source, using=through(text, catalog)[1] or _through_step(step, catalog))  # alamatnya tidak ditulis, jadi dicarikan
+    if isinstance(found, Command) and found.action == "buka_situs" and not found.using and (app := _through_step(step, catalog)):
+        found = replace(found, using=app)
     if isinstance(found, Question) and len(found.options) == 1 and found.message == "Maksudmu ini?" and _POINT.search(text) and all(_mentioned(i, scene.said, catalog) for i in found.options[0].items):
         return found.options[0]  # "buka yang tadi": namanya ada di obrolan sebelumnya
     return found
@@ -482,7 +500,8 @@ def _file_name(found: re.Match[str]) -> str:
 
 
 _PLAY = re.compile(r"\b(?:play|(?:di)?(?:puter|putar|setel)(?:in|kan|lah)?)\s+(?!film|video|youtube)(.+)", re.I)
-_PLAY_NOISE = re.compile(r"\b(?:lagu(?:nya)?|musik(?:nya)?|playlist(?:nya)?|dong|donk|ya+|yak|nih|sih|deh|aja|juga|sekarang|yang|di spotify|biar\b.*|buat\b.*|supaya\b.*)\b|[.!?,]+", re.I)
+_LOUDNESS = re.compile("|".join(p for k, p in SOUNDS if k in ("naik", "turun", "senyap", "jeda", "berikutnya", "sebelumnya")) + r"|\bvol|\bsuara|\d\s*(?:%|persen)", re.I)
+_PLAY_NOISE = re.compile(r"\b(?:lagu(?:nya)?|musik(?:nya)?|playlist(?:nya)?|dongs?|donk|ya+|yak|nih|sih|deh|aja|juga|sekarang|yang|di spotify|biar\b.*|buat\b.*|supaya\b.*)\b|[.!?,]+", re.I)
 _ASKED_AT_START = re.compile(r"\b(?:ing[ae]t(?:in|kan)|colek(?:in)?|bangunin|panggil(?:in)?|kabar(?:in|i))\b", re.I)
 _DUE = re.compile(r"\b(?:deadline|tenggat|due|(?:di|ke)?kumpul\w*|ngumpul\w*|submit)\b", re.I)
 
@@ -491,6 +510,8 @@ def completed(plan: Plan, text: str, catalog: Catalog) -> Plan:
     """Permintaan yang jelas tertulis ("... sekalian tutup steam") tetapi terlewat oleh otak ditambahkan kembali."""
     if not plan.steps and _SAFE_TO_LEAVE.search(text):  # soal pekerjaan yang bisa hilang diperiksa, bukan dikira-kira
         return replace(plan, steps=(Guess("status_git", source="otak"),), say="")
+    if plan.steps and all(s.action in OPENS.values() for s in plan.steps) and (name := packed(text)):  # "bikin paket pas mau gambar, isinya X sama Y" mengajari, bukan minta dibukakan
+        return replace(plan, steps=(Guess(LESSON, name, using=", ".join(s.target for s in plan.steps), source=plan.steps[0].source),), say="")
     covered = {i for s in plan.steps for field in (s.target, s.exclude, s.using) for _, i in _names(field, catalog, "app")}
     live, source = orders(text), plan.steps[0].source if plan.steps else "otak"
     # bagian yang memang meminta foldernya sendiri dibuka, bukan sekadar menyebut letak file
@@ -511,6 +532,12 @@ def completed(plan: Plan, text: str, catalog: Catalog) -> Plan:
         plan = replace(plan, steps=tuple(replace(s, action="tambah_tugas", target=untimed(s.target)) if s.action == "catat" and s.source != "lokal" and timeparse.find(s.target if len(plan.steps) > 1 else f"{s.target}, {text}") else s for s in plan.steps))
     if _ASKED_AT_START.search(text) and not _DUE.search(text) and not any(s.action == "ingatkan" for s in plan.steps):  # "jam 8 mau lanjut nulis, ingetin pas waktunya"
         plan = replace(plan, steps=tuple(replace(s, action="ingatkan") if s.action == "tambah_tugas" and begins(s.target) else s for s in plan.steps))
+    plan = _one_browser(plan)
+    if any(s.action == "atur_suara" and s.source != "lokal" for s in plan.steps) and not _LOUDNESS.search(text) and (play := next((m for p in clauses(surviving(text)) if (m := _PLAY.search(p))), None)):
+        song = " ".join(_PLAY_NOISE.sub(" ", play[1]).split())  # "setelin lagu X": menyetel lagu, bukan volumenya
+        player = next((i for i in _names(text, catalog, "app").values()), None)
+        instead = Guess("putar_lagu", song, source="otak") if len(song) > 2 and not _names(song, catalog, "app") else Guess("buka_app", player.label, source="otak") if player and re.search(r"\b(?:lagu|musik|playlist)", text, re.I) else None
+        plan = replace(plan, steps=tuple(instead if instead and s.action == "atur_suara" else s for s in plan.steps))
     if plan.steps and not any(s.action in ("putar_lagu", "atur_suara") for s in plan.steps):
         song = next((" ".join(_PLAY_NOISE.sub(" ", m[1]).split()) for p in clauses(surviving(text)) if (m := _PLAY.search(p))), "")
         if len(song) > 2 and not _names(song, catalog, "app", "game", "situs"):
@@ -520,10 +547,18 @@ def completed(plan: Plan, text: str, catalog: Catalog) -> Plan:
     safe, banned, extra = kept(text, catalog), {i for _, i in barred(text, catalog)}, []
     for part in live:
         found = [i for i in _names(part, catalog, "app").values() if i.id not in covered | safe | banned]
-        verb = re.match(rf"(?:(?:tolong|tlg|sekalian|juga|terus|trus|sama|dan|coba|abis itu|eh|oke?|langsung)\s+)*({_OPENING}|{_CLOSING})\b", part, re.I)
+        verb = re.match(rf"(?:(?:tolong|tlg|sekalian|juga|terus|trus|sama|dan|coba|abis itu|eh|oke?|langsung|woy|woi|oi|hei|hey|hai|halo|lev|levian|bro)\s+)*({_OPENING}|{_CLOSING})\b", part, re.I)
         if found and verb and not _FOLDER.search(part):
             extra.append(Guess("tutup_app" if re.fullmatch(_CLOSING, verb[1], re.I) else "buka_app", ", ".join(i.label for i in found), source=plan.steps[0].source if plan.steps else "otak"))
     return replace(plan, steps=(*plan.steps, *extra), say="") if extra else plan
+
+
+def _one_browser(plan: Plan) -> Plan:
+    """"Buka edge dan cari resep": Edge yang mencarinya, bukan dibuka sendiri lalu dicari di browser lain."""
+    opened = next((s for s in plan.steps if s.action == "buka_app" and s.source != "lokal" and _BROWSER_NAME.fullmatch(s.target.strip()) and s.target.strip().lower() not in ("browser", "web")), None)
+    if not opened or not any(s.action in ("cari_web", "buka_situs") for s in plan.steps):
+        return plan
+    return replace(plan, steps=tuple(replace(s, using=opened.target.strip()) if s.action in ("cari_web", "buka_situs") else s for s in plan.steps if s is not opened))
 
 
 def tangled(text: str) -> bool:

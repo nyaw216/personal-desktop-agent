@@ -178,14 +178,17 @@ _PENUNJUK = re.compile(r"\b(?:kelompok|kemarin|kmrn|kemaren|bab|pertemuan|pert|m
 _SETOR = re.compile(r"\b(?:submit(?:in|kan)|kumpul(?:in|kan)|upload(?:in|kan)|setor(?:in|kan)|serah(?:in|kan))\b", re.I)
 """Bentuk menyuruh. "sudah kukumpul" dan "dah disubmit" tidak termasuk."""
 _BROWSER = re.compile(r"(?:google\s+)?chrome|krom|(?:microsoft\s+)?edge|(?:mozilla\s+)?firefox|mozilla|brave|opera(?:\s+gx)?|vivaldi|browser|web", re.I)
-_LEWAT_BROWSER = re.compile(rf"\b(?:di|lewat|pakai|pake|pakek|via|dengan|in|on|using)\s+({_BROWSER.pattern})(?:nya)?(?:\s+(?:aja|saja))?\b", re.I)
+_LEWAT_BROWSER = re.compile(rf"\b(?:di|lewat|pakai|pake|pakek|gunakan|gunain|menggunakan|via|dengan|in|on|using)\s+(?:(?:browser|app|aplikasi)\s+(?={_BROWSER.pattern}))?({_BROWSER.pattern})(?:nya)?(?:\s+(?:aja|saja))?\b", re.I)
+_BUKAN_ITU = re.compile(r"\b(?:bukan(?:nya)?|jangan|jgn|kenapa|knp|kok|malah|masih|ga|gak|nggak|tidak)\b[^,.;!?]*$", re.I)
+"""Browser yang disebut untuk ditolak: "bukan di chrome", "kenapa buka di chrome"."""
 
 
 def through(text: str, catalog: Catalog) -> tuple[str, Item | None]:
     """("buka youtube", Edge) dari "buka youtube di edge". Item tanpa id: browser itu tidak ada di laptop ini."""
-    kena = _LEWAT_BROWSER.search(text)
-    if not kena:
+    semua = list(_LEWAT_BROWSER.finditer(text))
+    if not semua:
         return text, None
+    kena = next((m for m in reversed(semua) if not _BUKAN_ITU.search(text[:m.start()])), semua[-1])
     nama = kena[1].lower()
     app = next((_item(k, e) for _, _, isi in match(nama, _pool(catalog, "app")) for k, e in isi), None)
     return f"{text[:kena.start()]} {text[kena.end():]}", None if nama in ("browser", "web") else app or Item("app", "", nama.title())

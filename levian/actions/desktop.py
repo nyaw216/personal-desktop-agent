@@ -23,6 +23,9 @@ from levian.sources import study, volume, win
 _EDITORS = re.compile(r"antigravity|visual studio code|cursor|windsurf|vscodium|sublime|webstorm|pycharm|intellij", re.I)
 
 
+_SPOTS = re.compile(r"(?:folder\s+)?(?:(?P<unduhan>downloads?|unduhan)|(?P<meja>desktop)|(?:my\s+)?(?:documents?|dokumen))(?:nya|ku)?", re.I)
+
+
 def _written(text: str, spots: dict[str, Path]) -> Path | None:
     """Folder yang letaknya ditulis lengkap: "Documents/Klien/Kopi Senja". Dicocokkan ke folder yang benar-benar ada, yang paling dalam menang."""
     said = text.lower().replace("\\", "/")
@@ -38,6 +41,8 @@ def locate(ctx: Context, cmd: Command, said: str = "") -> Command | Question:
     desk, downloads, documents = (study.spot(n) for n in ("Desktop", "Downloads", "Documents"))
     if exact := _written(said, {"Desktop": desk, "Downloads": downloads, "Documents": documents}):
         return _one(cmd, [exact])
+    if not cmd.where and (home := _SPOTS.fullmatch(cmd.text.strip())):  # foldernya sendiri: "buka folder downloads"
+        return _one(cmd, [downloads if home["unduhan"] else desk if home["meja"] else documents])
     root, rest = place(ctx, f"{cmd.text} {cmd.where}")
     if root:
         inside = study.folders([(root, 4)])

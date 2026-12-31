@@ -202,6 +202,9 @@ def open_file(ctx: Context, cmd: Command) -> Outcome:
         return _instead(ctx, root, inside, rest)
     if not found:
         raise ActionError(_sealed(cmd.text) or f"Tidak ada file yang cocok dengan \"{cmd.text}\" di Documents, Desktop, atau Downloads.")
+    if not exact and not study.exactly(cmd.text, found[0]):
+        options = tuple((f.path.name, Command("buka_file", text=str(f.path), source="klik", using=cmd.using)) for f in found[:3])
+        return Outcome(f"{cmd.text.strip()[:60]} tidak ada. Yang paling mirip {'ini' if len(options) > 1 else options[0][0]}. Mau kubuka?", tuple(f"{f.path.name}, di {f.path.parent.name}" for f in found[:3]), options, proof=None)
     path = found[0].path
     seen = next((w.title for w in win.windows() if not w.folder and len(path.stem) > 3 and path.stem.lower() in w.title.lower()), "")
     note = _open_file(ctx, path, cmd.using)
@@ -318,6 +321,8 @@ def remind(ctx: Context, cmd: Command) -> Outcome:
     if cmd.when <= ctx.now():
         raise ActionError("Waktu itu sudah lewat. Coba sebut jamnya lagi.")
     text = cmd.text.strip() or "Pengingat"
+    if cmd.where == "hari" and (planned := next((datetime.fromisoformat(t["due"]) for t in ctx.memory.tasks() if (own := set(study.words(t["title"]))) and own <= set(study.words(text)) and t["due"][:10] == cmd.when.date().isoformat()), None)) and planned > ctx.now():
+        cmd = replace(cmd, when=planned)  # "ingetin pas telepon klien": jamnya sudah ada di daftar
     card = ctx.memory.add_card(cmd.when, text[:1].upper() + text[1:], f"Kamu minta diingatkan {how_often(cmd.every, cmd.when)}.", urgent=True, every=cmd.every)
     if cmd.every:
         return Outcome(f"Oke, kuingatkan {how_often(cmd.every, cmd.when)}: {text}. Yang pertama {when(cmd.when, ctx.now())}. Untuk berhenti, bilang \"batalin pengingat {text[:30].lower()}\".", proof=card)
@@ -338,7 +343,7 @@ def reminder_row(ctx: Context, card: dict[str, Any]) -> str:
 
 def check_remind(ctx: Context, cmd: Command, outcome: Outcome) -> Outcome | None:
     card = ctx.memory.card(outcome.proof)
-    return outcome if card and card["state"] == "menunggu" and card["at"] == cmd.when.isoformat(timespec="seconds") else None
+    return outcome if card and card["state"] == "menunggu" and (card["at"] == cmd.when.isoformat(timespec="seconds") or cmd.where == "hari" and card["at"][:10] == cmd.when.date().isoformat()) else None
 
 
 def _notes_file(ctx: Context, course: Item | None) -> Path:
@@ -367,7 +372,10 @@ def note(ctx: Context, cmd: Command) -> Outcome:
         if f.tell() == 0:
             f.write("# Catatan Levian\n\n")
         f.write(line)
-    return Outcome(f"Dicatat di {path.parent.name if course else 'Documents'}.", options=(), proof=(path, line))
+    at = timeparse.parse(text, ctx.now()) if timeparse.find(text) else None
+    remind = ((f"Ingatkan juga {when(at, ctx.now())}", Command("ingatkan", text=text, when=at, source="klik")),) if at and at > ctx.now() else ()
+    into = f" Di {cmd.using.label} harus kamu sendiri yang menulis, karena aku tidak bisa mengetik di app lain." if cmd.using else ""
+    return Outcome(f"Dicatat di {path.parent.name if course else 'Documents'}, file {path.name}.{into}" if into else f"Dicatat di {path.parent.name if course else 'Documents'}.", options=remind, proof=(path, line))
 
 
 def check_note(ctx: Context, cmd: Command, outcome: Outcome) -> Outcome | None:

@@ -27,7 +27,7 @@ _SHORT = {short: full for row in (
     "dgn dengan", "dlu dulu", "dl deadline", "gmn gimana", "gmna gimana", "hrs harus", "ingtin ingetin", "ingtkan ingatkan", "jd jadi", "jdi jadi", "jdwl jadwal", "jdwlin jadwalin", "jdwalin jadwalin", "jgn jangan", "jgan jangan",
     "klo kalau", "klw kalau", "klu kalau", "kmrn kemarin", "knp kenapa", "knpa kenapa", "krjain kerjain", "ngrjain ngerjain", "krn karena", "krna karena", "lgsg langsung", "lgsng langsung", "lngsng langsung", "mlm malam", "mggu minggu",
     "mnta minta", "msh masih", "mksd maksud", "nti nanti", "ntr nanti", "pke pake", "sblm sebelum", "stlh setelah", "sdh sudah", "udh udah", "skrg sekarang", "skrng sekarang", "skg sekarang", "sklian sekalian", "skalian sekalian",
-    "sm sama", "smua semua", "smw semua", "sy saya", "tdk tidak", "td tadi", "tdi tadi", "tgs tugas", "tlg tolong", "tlong tolong", "tp tapi", "tpi tapi", "trs terus", "trus terus", "ttup tutup", "utk untuk", "yg yang", "yng yang",
+    "sm sama", "smua semua", "smw semua", "sy saya", "tdk tidak", "tlp telepon", "telp telepon", "tlpn telepon", "tlpon telepon", "td tadi", "tdi tadi", "tgs tugas", "tlg tolong", "tlong tolong", "tp tapi", "tpi tapi", "trs terus", "trus terus", "ttup tutup", "utk untuk", "yg yang", "yng yang",
 ) for short, full in (row.split(),)}
 _SPELL = re.compile(rf"[\"'“‘][^\"'“”‘’]*[\"'”’]|(?<![\w.@/\\-])(?:{'|'.join(sorted(_SHORT, key=len, reverse=True))})(?![\w@/\\-]|\.\w)", re.I)
 

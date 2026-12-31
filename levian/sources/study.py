@@ -210,18 +210,50 @@ def words(text: str) -> list[str]:
 _STOP = set("dan di ke yang untuk dari pada dengan final fix revisi rev tugas file copy salinan new baru pdf docx pptx the of and bab kelompok kelas dokumen laporan materi".split())
 
 
+def _numbers(text: str) -> set[int]:
+    return {int(n) for n in re.findall(r"\d{1,4}", text)}
+
+
+_SPOTS = {"documents", "desktop", "downloads", "dokumen", "unduhan"}
+
+
+def _above(path: Path) -> str:
+    """Nama folder di atasnya, berhenti di Documents, Desktop, atau Downloads."""
+    outer: list[str] = []
+    for folder in path.parent.parents:
+        if len(outer) == 3 or folder.name.lower() in _SPOTS or path.parent.name.lower() in _SPOTS:
+            break
+        outer.append(folder.name.lower())
+    return " / ".join(outer)
+
+
 def search(query: str, files: list[File], limit: int = 5) -> list[File]:
-    """Semua kata harus cocok dengan nama file atau foldernya; bila tidak ada, yang paling banyak cocok."""
-    wanted = words(query) or query.lower().split()
+    """Semua kata dan nomor harus cocok dengan nama file atau foldernya; bila tidak ada, yang paling banyak cocok. "bab 4 skripsi" bukan Bab_1."""
+    bare = re.sub(rf"\.(?:{NAMED})\b", " ", query, flags=re.I)
+    wanted, numbers = words(bare), _numbers(bare)
+    wanted = wanted or ([] if numbers else query.lower().split())
     scored = []
     for f in files:
-        name, folder = f.path.stem.lower(), f.path.parent.name.lower()
-        hits = sum(2 if w in name else 1 if w in folder else 0 for w in wanted)
-        matched = sum(w in name or w in folder for w in wanted)
-        if matched and matched >= len(wanted) / 2:
+        name, folder, above = f.path.stem.lower(), f.path.parent.name.lower(), _above(f.path)
+        numbered = numbers & _numbers(name) or (numbers & _numbers(folder) if wanted else set())
+        hits = sum(2 if w in name else 1 if w in folder else 0.5 if w in above else 0 for w in wanted) + sum(w in name for w in _plain_words(bare)) + 2 * len(numbered)
+        matched = sum(w in name or w in folder or w in above for w in wanted) + len(numbered)
+        if matched and matched >= (len(wanted) + len(numbers)) / 2:
             scored.append((matched, hits, f.modified, f))
     best = max((s[0] for s in scored), default=0)
     return [s[3] for s in sorted((s for s in scored if s[0] == best), key=lambda s: s[:3], reverse=True)[:limit]]
+
+
+def _plain_words(text: str) -> list[str]:
+    """Kata umum seperti "bab" atau "laporan": tidak menentukan, tetapi memecah nilai seri."""
+    return [w for w in re.findall(r"[a-z]{3,}", text.lower()) if w in _STOP]
+
+
+def exactly(query: str, file: File) -> bool:
+    """Bukan sekadar mirip: nomor dan akhiran yang disebut sama dengan filenya. "bab 4" bukan Bab_1, "data.xlsx" bukan data.docx."""
+    typed = re.search(rf"\.({NAMED})$", query.strip(), re.I)
+    numbers = _numbers(query[:typed.start()] if typed else query)
+    return numbers <= _numbers(f"{_above(file.path)} {file.path.parent.name} {file.path.stem}") and (not typed or file.suffix[:4] == f".{typed[1].lower()}"[:4])
 
 
 def named(query: str, file: File) -> bool:

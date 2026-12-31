@@ -14,7 +14,7 @@ from levian.planner import DAYS
 MAX_STEPS = 6
 DAY_NAMES = ("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu")
 _CHOICES = {k: v.description for k, v in ACTIONS.items()} | {
-    LESSON: "Mengingat isi satu kegiatan supaya nanti cukup disebut namanya. Target: nama kegiatannya. Dengan: app, situs, game, atau folder yang dibuka, pisahkan dengan koma."}
+    LESSON: "Mengingat isi satu kegiatan, paket, atau mode buatan user supaya nanti cukup disebut namanya. Target: nama kegiatannya. Dengan: app, situs, game, atau folder yang dibuka, pisahkan dengan koma."}
 _FIELDS = {"kecuali": "exclude", "di": "where", "dengan": "using", "waktu": "time"}
 SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -62,8 +62,6 @@ _EXAMPLES: tuple[tuple[str, dict[str, Any]], ...] = (
      {"maksud": "Mengulang permintaan membuka folder modul statistika.", "langkah": [{"aksi": "buka_folder", "target": "modul statistika"}], "jawab": "Maaf, ini kucoba lagi."}),
     (_SCENE + "simpen ya, tiap aku bilang lembur itu buka chrome sama spotify. sekarang tutup word dulu",
      {"maksud": "Mengajari kegiatan lembur (Chrome dan Spotify), lalu tutup Word.", "langkah": [{"aksi": LESSON, "target": "lembur", "dengan": "chrome, spotify"}, {"aksi": "tutup_app", "target": "word"}], "jawab": "Siap."}),
-    ("[Keadaan]\nApp terbuka: Google Chrome\nKegiatan yang diajarkan user: rekap kas (Excel, Chrome)\n[Pesan]\nudah waktunya rekap kas nih, tolong jalankan ya",
-     {"maksud": "Menjalankan kegiatan rekap kas yang pernah diajarkan.", "langkah": [{"aksi": "jalankan_mode", "target": "rekap kas"}], "jawab": "Gas."}),
     ("bukain jurnal gizi.pdf trus terjemahin isinya ya", {"maksud": "Buka jurnal gizi.pdf dan terjemahkan isinya.", "langkah": [{"aksi": "buka_file", "target": "jurnal gizi.pdf"}], "jawab": "Isinya tidak bisa kubaca, jadi terjemahannya belum bisa kubantu."}),
     ("bikinin pantun buat ultah temen kos dong", {"maksud": "Minta dibuatkan pantun ulang tahun.", "langkah": [], "jawab": "Beli bakwan di depan kos,\nmakannya sambil main catur.\nSelamat ulang tahun, bos,\nsemoga rezekimu makin lancar mengucur!"}),
     ("matiin notifikasi dong mau fokus", {"maksud": "Ingin notifikasi mati.", "langkah": [{"aksi": "buka_app", "target": "Setelan Jangan Ganggu"}], "jawab": "Biar fokus, ya."}),
@@ -118,7 +116,7 @@ def system() -> str:
         "- Lanjut, kerjain, atau resume tugas suatu mata kuliah -> buka_proyek. Slide, pdf, ppt, atau dokumen tertentu -> buka_file; menanyakan letaknya -> cari_file.\n"
         "- tambah_tugas hanya bila tenggatnya disebut. Menanyakan ada tugas atau deadline apa -> cek_tugas. Tugas udah, kelar, dicoret, disetor, atau minta dihapus dari daftar -> tandai_selesai.\n"
         "- jalankan_mode hanya untuk kegiatan (main, ngoding, nugas); bila nama app disebut -> buka_app; bila judul game disebut -> main_game.\n"
-        f"- Minta diingat bahwa suatu sebutan berarti membuka app tertentu (\"simpan mode X isinya Y\", \"kalau aku bilang X, buka Y\") -> {LESSON}, bukan catat. Nama di \"Kegiatan yang diajarkan user\" -> jalankan_mode dengan nama itu.\n"
+        f"- Minta diingat bahwa suatu sebutan berarti membuka app tertentu (\"simpan mode X isinya Y\", \"bikinin paket app Y, namain X\", \"kalau aku bilang X, buka Y\") -> {LESSON}, bukan catat. Nama di \"Kegiatan yang diajarkan user\" -> jalankan_mode dengan nama itu.\n"
         "- Lemot, patah-patah, panas, berisik -> cek_laptop. Sudah aman di-commit, di-push, disimpan, atau dimatikan belum -> status_git.\n"
         "- Minta dipanggil, dicolek, atau dibangunkan nanti -> ingatkan. Memo atau simpan ide -> catat. Menata layar untuk kuis -> jalankan_mode kuis.\n"
         "- tutup_app hanya bila user menyudahi app itu. Menyetel musik di app tertentu -> buka_app.\n"

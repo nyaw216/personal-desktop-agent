@@ -17,7 +17,7 @@ from levian import habits, routines
 from levian.actions import desktop, launch
 from levian.actions.base import Choice, Context
 from levian.config import DEFAULTS
-from levian.contracts import Command, Guess, Item, Question
+from levian.contracts import LESSON, Command, Guess, Item, Plan, Question
 from levian.privacy import red
 from levian.router import steps
 from levian.router.resolve import THRESHOLD, resolve
@@ -59,6 +59,7 @@ class Learning:
     _turn: Any
     _reply: Callable[..., dict[str, Any]]
     _run_items: Callable[[tuple[Command, ...]], dict[str, Any]]
+    _think: Callable[[str], tuple[Plan | None, str]]
 
     def __init__(self) -> None:
         self._later: dict[str, tuple[float, Deed]] = {}
@@ -104,8 +105,10 @@ class Learning:
             return kept
         if nick := self._nickname(text):
             return nick
+        if told := self._inside(text):
+            return told
         if lesson := routines.read(text, self.ctx.catalog, self._folder):
-            return self._propose(lesson)
+            return lesson.unknown and self._by_brain(text, lesson) or self._propose(lesson)
         if naming and naming[1] > now and (named := self._named(text, naming[0])):
             return named
         if learning and learning[1] > now and (answered := self._answered(text, learning)):
@@ -117,7 +120,8 @@ class Learning:
     def _understood(self, step: Guess, text: str) -> dict[str, Any]:
         """Ajaran yang ditangkap otak dari kalimat bebas. Yang ikut hanya benda yang memang disebut user, dan tetap menunggu satu persetujuan."""
         name = step.target.strip(" .,!?\"'“”‘’")
-        items = tuple(i for i in routines.steps_in(step.using, self.ctx.catalog, self._folder)[0] if i.kind == "folder" or i.id in text.lower() or steps._mentioned(i, text, self.ctx.catalog))
+        spoken = re.findall(r"[a-z]+", text.lower())
+        items = tuple(i for i in routines.steps_in(step.using, self.ctx.catalog, self._folder)[0] if i.kind == "folder" or i.id in text.lower() or steps._mentioned(i, text, self.ctx.catalog) or any(routines.short_for(w, i.label) for w in spoken))
         if not items and _JUST_NOW.search(text):
             items = self._just_opened()
         if routines.words(name) and items:
@@ -126,6 +130,27 @@ class Learning:
             return self._reply("pilih", "Boleh. Nama kegiatannya apa, dan apa saja yang dibuka? Misalnya \"kalau mulai kerja, buka chrome sama word\".")
         self._learning = (name, time.monotonic() + TOKEN_LIFE, self._built_in(name))
         return self._reply("pilih", f"Boleh. Yang dibuka untuk \"{name[:60]}\" apa saja? Sebut app, situs, atau foldernya, nanti kuingat.")
+
+    def _by_brain(self, text: str, lesson: routines.Lesson) -> dict[str, Any] | None:
+        """Ajaran yang nama appnya tidak dikenal aturan, misalnya "ps sama ai". Otak menebak appnya, dan setiap kata asing harus memang singkatan dari salah satunya."""
+        if {"tutup", "tutupin", "close"} & set(lesson.unknown.lower().split()):
+            return None
+        plan, _ = self._think(text)
+        meant = ", ".join(s.using or s.target for s in plan.steps if s.action == LESSON or s.action in routines.OPENS.values()) if plan else ""
+        items = tuple(dict.fromkeys((*lesson.steps, *(i for i in routines.steps_in(meant, self.ctx.catalog, self._folder)[0] if any(routines.short_for(w, i.label) for w in lesson.unknown.split())))))
+        if not items or any(not any(routines.short_for(w, i.label) for i in items) for w in lesson.unknown.split()):
+            return None
+        return self._propose(routines.Lesson(lesson.phrase, items, adds=lesson.adds))
+
+    def _inside(self, text: str) -> dict[str, Any] | None:
+        """"Paket ngedit isinya apa aja?" dijawab, tidak dijalankan."""
+        if not routines.asks_inside(text):
+            return None
+        said = set(routines.words(text))
+        rows = [r for r in self.ctx.memory.routines() if r["key"].startswith("=") and (name := set(routines.words(r["label"]))) and name <= said]
+        if row := max(rows, key=lambda r: len(r["label"]), default=None):
+            return self._reply("selesai", f"\"{row['label']}\" membuka {names([Item(*s) for s in row['steps']])}. Bilang saja \"{row['label']}\" kalau mau dibuka sekarang.")
+        return None
 
     def _familiar(self, text: str) -> bool:
         """Menyebut kegiatan yang sudah punya isi, jadi "makasih, mau main dulu" bisa berarti minta disiapkan."""
