@@ -115,6 +115,7 @@ export function panel(akar) {
       const data = await api('GET', '/api/home');
       if (ini !== urutan) return;
       salam = data.greeting;
+      perintah.sapa(data.name);
       sapaan.textContent = salam;
       tanggal.textContent = `${data.date_text} · `;
       sosok.lentera(LENTERA[data.brain.state] ?? 'padam');

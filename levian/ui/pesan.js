@@ -31,6 +31,67 @@ function jadwal(hari) {
       h('p', {}, i.title, i.note && h('small', { text: i.note }))))))));
 }
 
+const BERNOMOR = /^\s*(\d+)[.)]\s+(.+)/;
+const BERBUTIR = /^\s*[-•*]\s+(.+)/;
+
+/** Ucapan Levian. Baris bernomor dan berbutir menjadi daftar sungguhan, sisanya paragraf. */
+function ucapan(teks) {
+  const blok = [];
+  let akhir = null; // { jenis, el } yang masih bisa ditambah
+  for (const baris of teks.split('\n')) {
+    const nomor = BERNOMOR.exec(baris);
+    const butir = nomor ? null : BERBUTIR.exec(baris);
+    if (nomor || butir) {
+      const jenis = nomor ? 'ol' : 'ul';
+      if (akhir?.jenis !== jenis) blok.push((akhir = { jenis, el: h(jenis, { start: nomor?.[1] }) }).el);
+      akhir.el.append(h('li', { text: nomor ? nomor[2] : butir[1] }));
+    } else if (!baris.trim()) {
+      if (akhir?.jenis === 'p') akhir = null;
+    } else if (akhir?.jenis === 'p') akhir.el.append(`\n${baris}`);
+    else blok.push((akhir = { jenis: 'p', el: h('p', { text: baris }) }).el);
+  }
+  return h('div', { class: 'ucap' }, blok);
+}
+
+/** Yang disalin dari sebuah jawaban: drafnya saja bila jawabannya mengutip draf, selain itu semuanya. */
+function yangDisalin(teks) {
+  const [pembuka, ...sisa] = teks.split(/\n\s*\n/);
+  if (sisa.length && /:\s*$/.test(pembuka) && /salin|draf|kirim|teks|pesan/i.test(pembuka)) {
+    const isi = sisa.join('\n\n').trim();
+    return /^(["'“])([\s\S]+)["'”]/.exec(isi)?.[2].trim() ?? isi;
+  }
+  const kutipan = [...teks.matchAll(/["“]([^"“”]{40,})["”]/g)].map((k) => k[1].trim());
+  return kutipan.length === 1 ? kutipan[0] : teks;
+}
+
+const kaki = (...isi) => (isi.some(Boolean) ? h('div', { class: 'kaki-jawaban' }, isi) : null);
+
+/** Untuk ucapan yang layak dibawa ke app lain. `usai` mengembalikan fokus ke kotak ketik. */
+function tombolSalin(teks, usai) {
+  const isi = yangDisalin(teks);
+  if (teks.length <= 90 && isi === teks) return null;
+  const label = isi === teks ? 'Salin' : 'Salin drafnya';
+  const el = h('button', {
+    type: 'button', class: 'tombol polos salin', text: label,
+    onclick: () => {
+      el.textContent = salin(isi) ? 'Tersalin' : 'Tidak bisa menyalin';
+      setTimeout(() => { el.textContent = label; }, 2000);
+      usai?.();
+    },
+  });
+  return el;
+}
+
+function salin(teks) {
+  const bantu = h('textarea', { class: 'sr', 'aria-hidden': 'true', tabindex: '-1' });
+  bantu.value = teks;
+  document.body.append(bantu);
+  bantu.select();
+  const jadi = document.execCommand('copy');
+  bantu.remove();
+  return jadi;
+}
+
 /** Yang tampak selama Levian bekerja. `kejadian()` dipanggil untuk tiap kabar dari server. */
 export function proses() {
   const kabar = h('p', { class: 'proses-kabar', text: 'Sebentar, kubaca dulu.' });
@@ -45,7 +106,7 @@ export function proses() {
       else if (k.type === 'langkah') isi.replaceChildren(langkah(k.steps));
       else if (k.type === 'jawab') {
         kabar.hidden = true;
-        isi.replaceChildren(h('p', { class: 'ucap', text: k.text }));
+        isi.replaceChildren(ucapan(k.text));
       }
     },
     selesai() { clearTimeout(lama); },
@@ -67,9 +128,10 @@ function alasan(b, salahTangkap) {
 
 /**
  * `lakukan(path, body)` menjalankan tombolnya. Tanpa `lakukan` (obrolan lama), hanya isinya yang tampil.
+ * `usai()` dipanggil setelah tombol Salin, untuk mengembalikan fokus.
  * `lepas()` mengembalikan id yang centangnya dilepas user.
  */
-export function jawaban(b, lakukan) {
+export function jawaban(b, lakukan, usai) {
   const kotak = new Map();
   const lepas = () => [...kotak].filter(([, el]) => !el.checked).map(([id]) => id);
   const rencana = b.status === 'konfirmasi';
@@ -84,7 +146,7 @@ export function jawaban(b, lakukan) {
 
   const rincian = (b.details ?? []).filter((d) => !b.message.includes(d));
   const el = h('div', { class: 'jawaban', 'data-status': b.status },
-    h('p', { class: 'ucap', text: b.message }),
+    ucapan(b.message),
     b.notice ? h('p', { class: 'redup', text: b.notice }) : null,
     b.plan?.length ? jadwal(b.plan) : null,
     rincian.length ? (b.plan?.length
@@ -97,7 +159,7 @@ export function jawaban(b, lakukan) {
         h('kbd', { text: String(i + 1) }), h('span', { text: o.label }))))) : null,
     setuju && h('div', { class: 'aksi' }, setuju,
       h('button', { type: 'button', class: 'tombol', text: 'Batal', onclick: () => lakukan('/api/cancel', { token: b.confirm.token }) })),
-    alasan(b, lakukan && (() => lakukan('/api/correct', { reply_id: b.id }))));
+    kaki(alasan(b, lakukan && (() => lakukan('/api/correct', { reply_id: b.id }))), !b.confirm && tombolSalin(b.message, usai)));
   return { el, lepas, berpilihan: banyak };
 }
 

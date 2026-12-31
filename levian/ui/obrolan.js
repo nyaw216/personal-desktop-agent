@@ -18,6 +18,9 @@ export function obrolan(akar) {
   let tampilan = null; // jawaban terakhir yang tombolnya masih hidup
   let terakhir = 0; // id pesan terakhir, untuk tahu ada pesan baru dari panel atau bar
   let beranda = null;
+  let sambutan = ''; // isi sambutan yang sedang tampil, supaya tidak digambar ulang tanpa perubahan
+  const antre = []; // pesan yang diketik selagi Levian bekerja: { teks, baris }
+  const repot = () => sibuk || antre.length > 0;
 
   // Daftar obrolan
   const daftar = h('div', { class: 'riwayat-daftar' });
@@ -36,16 +39,19 @@ export function obrolan(akar) {
   const gulir = h('div', { class: 'gulir', tabindex: '-1' }, isi);
   const kabar = h('p', { class: 'sr', 'aria-live': 'polite' });
   const input = h('textarea', {
-    class: 'ketik', rows: '1', name: 'pesan', maxlength: '2000', 'aria-label': 'Pesan untuk Levian', placeholder: 'Ketik seperti ngobrol…',
+    class: 'ketik', rows: '1', name: 'pesan', maxlength: '2000', 'aria-label': 'Pesan untuk Levian', placeholder: 'Mau ngapain?',
     autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'send',
   });
   const tombol = h('button', { type: 'button', class: 'kirim', 'aria-label': 'Kirim', title: 'Kirim (Enter)', onclick: () => (sibuk ? berhenti() : kirim(input.value)) }, ikon('naik'));
+  const kotak = h('div', { class: 'komposer' }, input, tombol);
+  const sambut = h('div', { class: 'sambut' }); // di atas dan di bawah kotak ketik, hanya selama obrolan masih kosong
+  const bawah = h('div', { class: 'bawah' });
   const wadah = h('div', { class: 'obrolan' }, riwayat,
     h('div', { class: 'tirai', onclick: () => tutupRiwayat() }),
     h('main', { class: 'percakapan' },
       h('header', { class: 'percakapan-atas' }, tombolRiwayat, judul, privat),
       gulir, kabar,
-      h('div', { class: 'tulis' }, h('div', { class: 'komposer' }, input, tombol))));
+      h('div', { class: 'tulis' }, h('div', { class: 'tulis-isi' }, sambut, kotak, bawah))));
   akar.replaceChildren(wadah);
 
   function geserRiwayat(buka = !wadah.hasAttribute('data-riwayat')) {
@@ -65,6 +71,36 @@ export function obrolan(akar) {
     if (paksa || gulir.scrollHeight - gulir.scrollTop - gulir.clientHeight < 160) gulir.scrollTop = gulir.scrollHeight;
   }
 
+  /** Isi kotak ketik yang kosong mengikuti apa yang sedang ditunggu Levian. */
+  function ajak(b) {
+    const nama = beranda?.name;
+    input.placeholder = sibuk ? 'Lagi kukerjakan. Ketik saja lanjutannya…'
+      : b?.confirm ? 'Ketik “ya”, “batal”, atau yang mau diubah…'
+        : b?.options?.length || b?.status === 'pilih' ? 'Jawab di sini…'
+          : wadah.hasAttribute('data-kosong') ? (nama ? `Mau ngapain, ${nama}?` : 'Mau ngapain?') : 'Balas Levian…';
+  }
+
+  const tenang = matchMedia('(prefers-reduced-motion: reduce)');
+  /** Dari tempatnya semula, tiap elemen meluncur ke tempatnya yang baru. */
+  function luncurkan(semula) {
+    if (tenang.matches || document.hidden) return;
+    for (const [el, a] of semula) {
+      const b = el.getBoundingClientRect();
+      if (!a.width || !b.width) continue;
+      el.animate([{ transformOrigin: '0 0', transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width})` }, { transformOrigin: '0 0', transform: 'none' }],
+        { duration: 260, easing: 'cubic-bezier(.16, 1, .3, 1)' });
+    }
+  }
+  const letak = (...el) => el.map((e) => [e, e.getBoundingClientRect()]);
+
+  function isiObrolan(...baris) {
+    wadah.removeAttribute('data-kosong');
+    sambutan = '';
+    sambut.replaceChildren();
+    bawah.replaceChildren();
+    isi.replaceChildren(...baris);
+  }
+
   /** Levian duduk di samping ucapannya yang terbaru. */
   function duduk(baris) {
     baris.querySelector('.sisi').replaceChildren(sosok.el);
@@ -75,19 +111,25 @@ export function obrolan(akar) {
   const barisLevian = (el) => h('li', { class: 'pesan' }, h('div', { class: 'sisi' }), h('div', { class: 'badan' }, el));
 
   function kosong() {
-    const nama = beranda?.greeting ?? 'Halo.';
+    const tampak = JSON.stringify([beranda?.greeting, beranda?.items, beranda?.chips, beranda?.examples]);
+    if (tampak === sambutan) return;
     const penting = (beranda?.items ?? []).slice(0, 3);
-    const hal = penting.length ? h('ul', { class: 'penting' }, penting.map((b) => h('li', { class: b.level === 'mendesak' ? 'mendesak' : '' },
-      ikon(b.level === 'mendesak' ? 'awas' : 'info'), h('p', { text: b.text }),
-      b.command && h('button', { type: 'button', class: 'tombol', text: b.command.label, onclick: () => kirim(b.command.text) })))) : null;
-    const awal = h('li', { class: 'sambutan' }, sosok.el,
-      h('h2', { text: nama }),
-      h('p', { class: 'redup', text: penting.length ? 'Ini yang perlu kamu tahu dulu.' : 'Mau ngapain hari ini? Cerita saja, nanti kubantu kerjakan.' }),
-      hal,
-      h('div', { class: 'contoh', role: 'group', 'aria-label': 'Contoh yang bisa dicoba' }, (beranda?.examples ?? ['kamu bisa apa aja?']).map((c) => h('button', { type: 'button', class: 'chip', text: c, onclick: () => kirim(c) }))));
-    isi.replaceChildren(awal);
+    const contoh = [...(beranda?.chips ?? []), ...(beranda?.examples ?? ['kamu bisa apa aja?']).map((t) => ({ label: t, text: t }))].slice(0, 5);
+    isiObrolan();
+    sambutan = tampak;
+    wadah.setAttribute('data-kosong', '');
+    sambut.replaceChildren(sosok.el, h('div', { class: 'sambut-kata' },
+      h('h2', { text: beranda?.greeting ?? 'Halo.' }),
+      h('p', { class: 'redup', text: penting.length ? `${beranda.date_text}. Ini yang perlu kamu tahu dulu.` : 'Ceritakan saja maumu, nanti kubantu kerjakan.' })));
+    bawah.replaceChildren(
+      ...(penting.length ? [h('ul', { class: 'penting', 'aria-label': 'Hal penting' }, penting.map((b) => h('li', { class: b.level === 'mendesak' ? 'mendesak' : '' },
+        ikon(b.level === 'mendesak' ? 'awas' : 'info'), h('p', { text: b.text }),
+        b.command && h('button', { type: 'button', class: 'tombol', text: b.command.label, onclick: () => kirim(b.command.text) }))))] : []),
+      h('div', { class: 'contoh', role: 'group', 'aria-label': 'Yang bisa langsung dicoba' }, contoh.map((c) => h('button', { type: 'button', class: 'chip', text: c.label, title: c.text, onclick: () => kirim(c.text) }))));
     judul.textContent = 'Obrolan baru';
-    sosok.rupa('diam');
+    judul.removeAttribute('title');
+    sosok.rupa(input.value ? 'simak' : 'diam');
+    ajak();
   }
 
   function gambarSemua(pesan, menunggu) {
@@ -101,11 +143,12 @@ export function obrolan(akar) {
       if (iniHari !== hari) { hari = iniHari; baris.push(h('li', { class: 'hari' }, h('time', { datetime: p.at, text: `${iniHari}, ${JAM.format(new Date(p.at))}` }))); }
       if (p.role === 'user') { baris.push(barisUser(p.text, p.at)); return; }
       const hidup = menunggu && i === pesan.length - 1;
-      const j = jawaban(hidup ? menunggu : { ...p.data, message: p.text }, hidup ? minta : null);
+      const j = jawaban(hidup ? menunggu : { ...p.data, message: p.text }, hidup ? minta : null, () => input.focus());
       if (hidup) tampilan = j;
       baris.push(barisLevian(j.el));
     });
-    isi.replaceChildren(...baris);
+    isiObrolan(...baris);
+    ajak(menunggu);
     const punya = isi.querySelectorAll('.pesan:not(.milikmu)');
     if (punya.length) duduk(punya[punya.length - 1]);
     keBawah(true);
@@ -134,7 +177,7 @@ export function obrolan(akar) {
   }
 
   async function hapus(id) {
-    if (sibuk) return;
+    if (repot()) return;
     try {
       await api('DELETE', `/api/chats/${id}`);
       if (id === kini) { kini = null; terakhir = 0; tampilan = null; kosong(); }
@@ -155,22 +198,22 @@ export function obrolan(akar) {
   }
 
   async function buka(id) {
-    if (sibuk || id === kini) return;
+    if (repot() || id === kini) return;
     try {
       const { current } = await api('POST', `/api/chats/${id}/open`);
       await muat(current);
       await gambarDaftar();
       input.focus();
-    } catch (err) { isi.replaceChildren(h('li', {}, galatKotak(err, () => buka(id)))); }
+    } catch (err) { isiObrolan(h('li', {}, galatKotak(err, () => buka(id)))); }
   }
 
   async function baru() {
-    if (sibuk) return;
+    if (repot()) return;
     try {
       await api('POST', '/api/chats');
       await muat(null);
       await gambarDaftar();
-    } catch (err) { isi.replaceChildren(h('li', {}, galatKotak(err, baru))); }
+    } catch (err) { isiObrolan(h('li', {}, galatKotak(err, baru))); }
     input.focus();
   }
 
@@ -182,27 +225,58 @@ export function obrolan(akar) {
     tombol.replaceChildren(ikon(nilai ? 'henti' : 'naik'));
     tombol.setAttribute('aria-label', nilai ? 'Berhenti' : 'Kirim');
     tombol.title = nilai ? 'Berhenti (Esc)' : 'Kirim (Enter)';
+    if (nilai) ajak();
   }
 
-  function berhenti() { api('POST', '/api/stop').catch(() => {}); }
+  function berhenti() { urungkanAntrean(); api('POST', '/api/stop').catch(() => {}); }
+
+  /** Yang belum sempat dikirim kembali ke kotak ketik, jadi tidak ada ketikan yang hilang. */
+  function urungkanAntrean() {
+    if (!antre.length) return;
+    input.value = [...antre.map((a) => a.teks), input.value].filter(Boolean).join(' ');
+    for (const a of antre.splice(0)) a.baris.remove();
+    tinggi();
+  }
+
+  /** Pesan berikutnya jalan sendiri, kecuali jawaban tadi menunggu keputusan: jangan sampai ia dikira jawabannya. */
+  function lanjutkan(hasil) {
+    if (!antre.length || sibuk) return;
+    if (!hasil || hasil.confirm || hasil.options?.length || hasil.status === 'pilih') { urungkanAntrean(); return; }
+    const { teks, baris } = antre.shift();
+    baris.classList.remove('antre');
+    baris.querySelector('small').remove();
+    minta('/api/command', { text: teks, skip: null }, baris);
+  }
 
   function kirim(teks) {
     teks = teks.trim().replace(/\s+/g, ' ');
-    if (!teks || sibuk) return;
+    if (!teks) return;
     input.value = '';
     tinggi();
-    if (isi.querySelector('.sambutan')) isi.replaceChildren();
-    isi.append(barisUser(teks));
+    const baris = barisUser(teks);
+    if (repot()) {
+      baris.classList.add('antre');
+      baris.append(h('small', { text: 'Menunggu giliran' }));
+      antre.push({ teks, baris });
+      isi.append(baris);
+      keBawah(true);
+      return;
+    }
+    const semula = letak(kotak, sosok.el);
+    if (wadah.hasAttribute('data-kosong')) isiObrolan();
+    isi.append(baris);
     minta('/api/command', { text: teks, skip: tampilan?.berpilihan ? tampilan.lepas() : null });
+    luncurkan(semula);
   }
 
-  async function minta(path, body) {
+  /** `sesudah`: baris pesan yang dijawab, bila ada pesan lain yang masih antre di bawahnya. */
+  async function minta(path, body, sesudah) {
     if (sibuk) return;
     setSibuk(true);
-    for (const b of isi.querySelectorAll('.jawaban :is(button, input)')) b.disabled = true;
+    for (const b of isi.querySelectorAll('.jawaban :is(button:not(.salin), input)')) b.disabled = true;
     const jalan = proses();
     const baris = duduk(barisLevian(jalan.el));
-    isi.append(baris);
+    if (sesudah) sesudah.after(baris); else isi.append(baris);
     keBawah(true);
     sosok.rupa(path === '/api/choose' ? 'kerja' : 'pikir');
     input.focus();
@@ -217,14 +291,17 @@ export function obrolan(akar) {
     } catch (err) {
       sosok.rupa('maaf');
       baris.querySelector('.badan').replaceChildren(galatKotak(err, () => { baris.remove(); minta(path, body); }));
+      urungkanAntrean();
       return;
     } finally {
       jalan.selesai();
       setSibuk(false);
+      ajak();
       for (const mati of isi.querySelectorAll('.jawaban :is(.opsi, .aksi)')) mati.remove(); // tombol lama sudah tidak berlaku
     }
-    tampilan = jawaban(hasil, minta);
+    tampilan = jawaban(hasil, minta, () => input.focus());
     baris.querySelector('.badan').replaceChildren(tampilan.el);
+    ajak(hasil);
     kabar.textContent = hasil.message;
     sosok.rupa(...(RUPA[hasil.status] ?? ['diam']));
     kini = hasil.chat;
@@ -234,6 +311,7 @@ export function obrolan(akar) {
       await gambarDaftar();
       if (judul.textContent === 'Obrolan baru') judul.textContent = isi.querySelector('.milikmu')?.textContent ?? 'Obrolan baru';
     } catch { /* daftar diperbarui di kesempatan berikutnya */ }
+    lanjutkan(hasil);
   }
 
   function tinggi() {
@@ -265,18 +343,18 @@ export function obrolan(akar) {
       otak.textContent = beranda.brain.label;
       otak.title = `${beranda.brain.label}. Buka setelan`;
       privat.hidden = !beranda.private;
-      if (sibuk) return;
+      if (repot()) return;
       const saatIni = await gambarDaftar();
-      if (sibuk) return;
+      if (repot()) return;
       if (pertama || saatIni !== kini) { pertama = false; await muat(saatIni); await gambarDaftar(); }
       else if (kini === null) kosong();
       else {
         const { messages, waiting } = await api('GET', `/api/chats/${kini}`);
-        if (!sibuk && (messages.at(-1)?.id ?? 0) !== terakhir) { terakhir = messages.at(-1)?.id ?? 0; gambarSemua(messages, waiting); }
+        if (!repot() && (messages.at(-1)?.id ?? 0) !== terakhir) { terakhir = messages.at(-1)?.id ?? 0; gambarSemua(messages, waiting); }
       }
     } catch (err) {
       sosok.lentera('padam');
-      if (pertama) isi.replaceChildren(h('li', {}, galatKotak(err, refresh)));
+      if (pertama) isiObrolan(h('li', {}, galatKotak(err, refresh)));
     }
   }
 

@@ -271,7 +271,7 @@ class Runtime:
             chips.append({"label": "Seperti kemarin", "text": "seperti kemarin"})
         state = self.brain.state
         label = {"siap": "Otak lokal siap", "mati": "Otak lokal istirahat", "belum_ada": "Otak lokal belum diunduh (opsional)", "mengunduh": f"Mengunduh otak lokal {self.brain.percent}%"}[state]
-        return {"greeting": greeting(now, self.settings["name"]), "date_text": f"{_DAYS[now.weekday()]}, {now.day} {_MONTHS[now.month - 1]}", "items": items[:3],
+        return {"greeting": greeting(now, self.settings["name"]), "name": self.settings["name"], "date_text": f"{_DAYS[now.weekday()]}, {now.day} {_MONTHS[now.month - 1]}", "items": items[:3],
                 "empty_text": "Tidak ada yang mendesak.", "chips": chips[:4], "private": self.ctx.private(), "brain": {"state": state, "label": label}, "first_run": self.settings["first_run"], "examples": self._examples()}
 
     def _ready(self, mode: str) -> bool:

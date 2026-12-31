@@ -25,8 +25,8 @@ from levian.shell.lively import NotReady
 
 SIZES = {"panel": (460, 470), "bar": (640, 64), "card": (360, 112), "settings": (720, 640), "chat": (1000, 720)}
 _TITLES = {"settings": "Setelan Levian", "chat": "Levian"}
-_LINKS = {"google_ai_studio": "https://aistudio.google.com/apikey", "claude_console": "https://platform.claude.com/settings/keys", "model_license": "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF"}
-_BACK = "#171412"
+_LINKS = {"google_ai_studio": "https://aistudio.google.com/apikey", "claude_console": "https://platform.claude.com/settings/keys"}
+_BACK = "#08151f"
 log = logging.getLogger("levian")
 
 
@@ -70,8 +70,9 @@ class Bridge:
 
     def open_link(self, name: str) -> None:
         self._ours()
-        if name in _LINKS:
-            webbrowser.open(_LINKS[name])
+        links = {**_LINKS, "model_license": self._shell.runtime.brain.model.url.partition("/resolve/")[0]}  # halaman model yang sedang ditawarkan
+        if name in links:
+            webbrowser.open(links[name])
 
 
 class Shell:

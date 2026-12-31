@@ -13,6 +13,7 @@ export function buatPerintah({ input, keluaran, wadah, onUbah, sosok }) {
   let tunda;
   const riwayat = [];
   let posisi = 0;
+  let ajakan = AJAKAN;
 
   // Bar yang kehilangan fokus memasang petunjuknya sendiri (`lepas`); ajakan ini menunggu sampai fokus kembali.
   function ajak(teks) {
@@ -50,7 +51,7 @@ export function buatPerintah({ input, keluaran, wadah, onUbah, sosok }) {
       balasan = hasil;
       sosok?.rupa(...(RUPA[hasil.status] ?? ['diam']));
       if (hasil.status === 'ditolak' && !input.value) { input.value = teksTerakhir; input.select(); } else input.value = '';
-      ajak(hasil.confirm ? 'Ketik "ya" atau "batal"' : hasil.options?.length ? 'Ketik nomornya, atau balas saja' : hasil.status === 'pilih' ? 'Balas di sini' : AJAKAN);
+      ajak(hasil.confirm ? 'Ketik "ya" atau "batal"' : hasil.options?.length ? 'Ketik nomornya, atau balas saja' : hasil.status === 'pilih' ? 'Balas di sini' : ajakan);
       clearTimeout(tunda);
       setSibuk(false);
       tampil(gambar(hasil));
@@ -79,7 +80,7 @@ export function buatPerintah({ input, keluaran, wadah, onUbah, sosok }) {
   function bersih() {
     balasan = tampilan = null;
     sosok?.rupa('diam');
-    ajak(AJAKAN);
+    ajak(ajakan);
     tampil(null);
   }
 
@@ -91,7 +92,7 @@ export function buatPerintah({ input, keluaran, wadah, onUbah, sosok }) {
   }
 
   function gambar(b) {
-    tampilan = jawaban(b, (path, body) => { input.focus(); minta(path, body); });
+    tampilan = jawaban(b, (path, body) => { input.focus(); minta(path, body); }, () => input.focus());
     const [label, gambarIkon] = KEPALA[b.status] ?? [];
     return h('section', { class: 'balasan', 'data-status': b.status },
       h('div', { class: label ? 'balasan-kepala' : 'balasan-kepala sunyi' },
@@ -113,8 +114,15 @@ export function buatPerintah({ input, keluaran, wadah, onUbah, sosok }) {
     }
   });
 
+  /** Menyapa dengan nama user, begitu diketahui. */
+  function sapa(nama) {
+    ajakan = nama ? `Mau ngapain, ${nama}?` : AJAKAN;
+    if (!balasan) ajak(ajakan);
+  }
+
   return {
     kirim,
+    sapa,
     bersih,
     tutup,
     get balasan() { return balasan; },
@@ -124,7 +132,7 @@ export function buatPerintah({ input, keluaran, wadah, onUbah, sosok }) {
 
 export function komposer(labelKirim = 'Kirim') {
   const input = h('input', {
-    type: 'text', name: 'perintah', class: 'ketik', placeholder: AJAKAN, 'aria-label': 'Mau ngapain?',
+    type: 'text', name: 'perintah', class: 'ketik', placeholder: AJAKAN, 'aria-label': 'Perintah untuk Levian',
     autocomplete: 'off', spellcheck: 'false', maxlength: '500', enterkeyhint: 'send',
   });
   const tombol = h('button', { type: 'button', class: 'tombol-ikon', tabindex: '-1', 'aria-label': labelKirim, title: `${labelKirim} (Enter)` }, ikon('kirim'));

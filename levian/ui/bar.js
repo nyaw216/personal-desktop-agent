@@ -65,6 +65,7 @@ export function bar(akar) {
       const data = await api('GET', '/api/home');
       sosok.lentera(LENTERA[data.brain.state] ?? 'padam');
       privat.hidden = !data.private;
+      perintah.sapa(data.name);
     } catch {
       sosok.lentera('padam');
     }

@@ -158,7 +158,7 @@ async function minta(path, body) {
   if (sibuk) return;
   setSibuk(true);
   jagaSepi();
-  for (const b of isi.querySelectorAll('.jawaban :is(button, input)')) b.disabled = true;
+  for (const b of isi.querySelectorAll('.jawaban :is(button:not(.salin), input)')) b.disabled = true;
   const jalan = proses();
   const sisi = h('div', { class: 'sisi' });
   const badan = h('div', { class: 'badan' }, jalan.el);
@@ -187,30 +187,13 @@ async function minta(path, body) {
     setSibuk(false);
     for (const lama of isi.querySelectorAll('.jawaban :is(.opsi, .aksi)')) lama.remove(); // tombol lama sudah tidak berlaku
   }
-  tampilan = { ...jawaban(hasil, minta), token: hasil.confirm?.token };
+  tampilan = { ...jawaban(hasil, minta, () => input.focus()), token: hasil.confirm?.token };
   badan.replaceChildren(tampilan.el);
-  if (hasil.message.length > 90 && !hasil.confirm) badan.append(tombolSalin(hasil.message));
   kabar.textContent = hasil.message;
   sosok.rupa(...(RUPA[hasil.status] ?? ['diam']));
   if (hasil.status === 'selesai') air.denyut();
   keBawah();
   input.focus();
-}
-
-function tombolSalin(teks) {
-  const el = h('button', { type: 'button', class: 'tombol polos', text: 'Salin', onclick: () => { el.textContent = salin(teks) ? 'Tersalin' : 'Tidak bisa menyalin'; setTimeout(() => { el.textContent = 'Salin'; }, 2000); } });
-  return el;
-}
-
-function salin(teks) {
-  const bantu = h('textarea', { class: 'sr', 'aria-hidden': 'true', tabindex: '-1' });
-  bantu.value = teks;
-  document.body.append(bantu);
-  bantu.select();
-  const jadi = document.execCommand('copy');
-  bantu.remove();
-  input.focus();
-  return jadi;
 }
 
 // Mengetik
