@@ -38,8 +38,8 @@ _WANTS = re.compile(r"\b(?:mode|siap(?:in|kan|no)?|gas+|yuk|yok|ayo|kuy|sikat|bu
 _HOPES = re.compile(r"\b(?:mau|mo|pengen|pgn|pingin|ingin|arep|dong)\b", re.I)
 _DAYS = ("senin", "selasa", "rabu", "kamis", "jumat", "sabtu", "minggu")
 _MONTHS = ("jan", "feb", "mar", "apr", "mei", "jun", "jul", "agu", "sep", "okt", "nov", "des")
-_DATED = re.compile(rf"\b({'|'.join(_DAYS)})(?:,|\s+tanggal)?\s+(\d{{1,2}})\s+({'|'.join(_MONTHS)})\w*", re.I)
-_BEFORE = re.compile(r"\b(?:sebelum|sblm|sesudah|setelah|durung\w*|h\s?-\s?\d)\b", re.I)
+_DATED = re.compile(rf"\b({'|'.join(_DAYS)})(?:,|\s+tanggal)?\s+(\d{{1,2}})\s+({'|'.join(_MONTHS)})\w*(?:\s+(\d{{4}}))?", re.I)
+_BEFORE = re.compile(r"\b(?:sebelum\w*|sblm\w*|sesudah\w*|setelah\w*|durung\w*|kemarin\w*|lebih awal|h\s?(?:-|min(?:us)?)\s?\d)\b", re.I)
 _MIDNIGHT = re.compile(r"\b(?:tengah malam|tengah malem|midnight|0?0[.:]00|24[.:]00|jam 12|jam 24)\b", re.I)
 _TEACHES = re.compile(r"\b(?:art(?:i|ine|inya)|maksud(?:e|nya)|(?:kalau|kalo|klo|nek|tiap|setiap)\s+(?:aku|gw|gue|saya)?\s*(?:blg|bilang|ngomong|ngetik|nulis))\b", re.I)
 _LEFT_OPEN = re.compile(r"\b(?:jangan|jgn|ojo|(?:ga|gak|gk|nggak|ora|ra)\s?(?:usah|perlu|jadi|sido))\s+(?:di)?tutup\w*|\btutup\w*\s+(?:jangan|jgn)\b", re.I)
@@ -118,7 +118,7 @@ def asks(text: str) -> bool:
 
 
 _LEAVES = re.compile(r"\b(\w{3,})\s+(?:\w+\s+){0,2}?(?:(?:di)?pindah\w*|keluar|cabut|mundur|ngilang|(?:di)?ganti\w*|resign|ora melu|ga(?:k)? ikut)\b", re.I)
-_QUOTED = re.compile(r"\b(?:tak|ku|aku|di|gw|gue|kita)?\s*(?:sebut|nyebut|panggil|manggil|juluk\w*|namain|tak\s?jenengi)\w*\s+[\"'“‘]([^\"'”’]{2,30})[\"'”’]", re.I)
+_QUOTED = re.compile(r"\b(?:(?:tak|ku|aku|saya|gw|gue|kita)\s*(?:sebut|nyebut|panggil|manggil)\w*|(?:sebut|panggil)\s+(?:aja|saja|ae|wae)|(?:di)?juluk\w*|(?:di)?namain|tak\s?jenengi)\s+[\"'“‘]([^\"'”’]{2,30})[\"'”’]", re.I)
 _SKIPPED = re.compile(r"([\w.]{3,})(?:\s?-?\s?(?:nya|ne|e))?\s+(?:(?:di)?skip|(?:di)?lewat(?:i|in|kan)|(?:ga|gak|gk|nggak|ora|ra)\s?usah|jangan|jgn|ojo)(?:\s+(?:dulu|dl|dlu|sek|sik|ya|yo|aja|wae|deh))*\s*(?=$|[,.;!?]|\b(?:lg|lagi|soal\w*|mergo|karena|krn)\b)|\b(?:tanpa|kecuali|skip)\s+([\w.]{3,})", re.I)
 """Nama yang diminta tidak ikut dibuka: "spotify ne skip", "tanpa spotify"."""
 
@@ -177,9 +177,16 @@ def on_its_day(step: Guess, text: str, now: datetime) -> Guess:
         return step
     clock = "" if re.fullmatch(r"[T\s]*00[.:]00(?::00)?", m[2]) and not _MIDNIGHT.search(text) else m[2]
     said = timeparse.days(timeparse.NAMED_NOT.sub(" ", text), now)
-    near = [d for d in said if abs((d - wrote).days) == 1]
+    near = [d for d in said if abs((d - wrote).days) == 1 and (step.action != "ingatkan" or d < wrote)]  # diingatkan sehari sebelumnya itu wajar, sesudahnya tidak
     day = near[0] if wrote not in said and len(near) == 1 and not _BEFORE.search(text) else wrote
     return step if day == wrote and clock == m[2] else replace(step, time=f"{day}{clock}")
+
+
+def _date(year: int, month: int, day: int) -> date | None:
+    try:
+        return date(year, month, day)
+    except ValueError:
+        return None
 
 
 def misdated(plan: Plan, text: str, now: datetime) -> list[str]:
@@ -187,12 +194,8 @@ def misdated(plan: Plan, text: str, now: datetime) -> list[str]:
     shown = lambda d: f"{_DAYS[d.weekday()].title()} = {d.day} {_MONTHS[d.month - 1].title()}"  # noqa: E731
     result = [f"{shown(date.fromisoformat(fixed.time[:10]))}, bukan {s.time[8:10].lstrip('0')}" for s in plan.steps if (fixed := on_its_day(s, text, now)).time[:10] != s.time.strip()[:10]]
     for m in _DATED.finditer(plan.say):
-        try:
-            day = date(now.year, _MONTHS.index(m[3].lower()) + 1, int(m[2]))
-        except ValueError:
-            continue
-        day = day.replace(year=now.year + 1) if day < now.date() - timedelta(days=180) and (day.month, day.day) != (2, 29) else day
-        if _DAYS[day.weekday()] != m[1].lower() and m[0].lower() not in text.lower():
+        day = next((d for y in ((int(m[4]),) if m[4] else (now.year - 1, now.year, now.year + 1)) if (d := _date(y, _MONTHS.index(m[3].lower()) + 1, int(m[2]))) and (m[4] or d >= now.date() - timedelta(days=60))), None)
+        if day and _DAYS[day.weekday()] != m[1].lower() and m[0].lower() not in text.lower():
             result.append(f"{shown(day)}, jadi \"{m[0]}\" keliru")
     return list(dict.fromkeys(result))
 
@@ -204,7 +207,7 @@ def same_again(say: str, before: str, text: str) -> bool:
 
 
 _GO = re.compile(r"\W*(?:(?:iy[aoe]+|y[ao]+h?|ok[ei]*|sip+|siap|mantap|gas+|lanjut|yuk|yok|ayo|kuy|cus+|lev|levian)\W*)+", re.I)
-_ABOUT_IT = re.compile(r"\b(?:conto\w*|catat\w*|catet\w*|isi(?:nya|ne)?|bagian\w*|poin\w*|nomor|rumus\w*|itung\w*|hitung\w*|jelas\w*|jelentreh\w*|rinci\w*|detail\w*|maksud\w*|ringkas\w*|halaman|bab|soal\w*)\b", re.I)
+_ABOUT_IT = re.compile(r"\b(?:conto\w*|cat[ae]tan\w*|isi(?:nya|ne)?|bagian\w*|poin\w*|nomor|rumus\w*|itung\w*|hitung\w*|jelas\w*|jelentreh\w*|rinci\w*|detail\w*|maksud\w*|ringkas\w*|halaman|bab|soal\w*)\b", re.I)
 
 
 def cheer(text: str) -> bool:
@@ -214,11 +217,12 @@ def cheer(text: str) -> bool:
 
 def about_the_file(text: str) -> bool:
     """Menyambung berkas yang barusan dibaca: contohnya, rumusnya, nomor duanya."""
-    return bool(_ABOUT_IT.search(text)) and not _OPEN_IT.search(text) and not _OTHER_NAME.search(text)
+    return bool(_ABOUT_IT.search(text)) and not any(p.search(text) for p in (_OPEN_IT, _OTHER_NAME, _NOTES_IT))
 
 
 _OTHER_NAME = re.compile(r"\.\w{2,4}\b|\b(?:file|berkas|catatan|catetan|slide|modul|ppt|pdf)\s+(?!itu|tadi|nya|ini|kui|iku|mau)\w{3,}", re.I)
 """Menyebut berkas lain."""
+_NOTES_IT = re.compile(r"\b(?:(?:ku|di)?ing[ae]t(?:in|kan|no)|cat[ae]t(?:in|kan|en|no)?)\b", re.I)
 
 
 def _closes_something(text: str) -> bool:
@@ -238,7 +242,9 @@ def calm(plan: Plan, text: str) -> Plan:
     kept = []
     for step in plan.steps:
         if step.action == "tutup_app":
-            step = replace(step, target=", ".join(n for n in (p.strip() for p in step.target.split(",")) if _FUN.search(n)))
+            apps, said = [p.strip() for p in step.target.split(",")], set(_flat(text).split())
+            named = [n for n in apps if not _LEFT_OPEN.search(text) and set(_flat(n).split()) - {"microsoft", "google", "code"} & said]
+            step = replace(step, target=", ".join(n for n in (p.strip() for p in step.target.split(",")) if _FUN.search(n) and not named or n in named))
             if not step.target:
                 continue
         kept.append(step)
@@ -270,7 +276,7 @@ def notes(plan: Plan, text: str, facts: dict[int, str], last: Taught | None, rea
     if not _ASKS.search(text) and (missing := [n for m in _CALLED.finditer(text) if (m[1] or _TELLS.search(text)) and (n := _flat(m[1] or m[2])) not in (fresh if m[1] else known)]):
         result.append(f"User memberi tahu arti sebutan yang belum tersimpan: {', '.join(dict.fromkeys(missing))}. Tambahkan satu langkah ingat untuk masing-masing, bentuk: 'sebutannya' = artinya.")
     named = {m[1].strip().lower(): m[0] for t in facts.values() if (m := NAMED.match(t))}
-    renamed = [m[1] for m in _QUOTED.finditer(text)] + [n for n in named if re.search(rf"\b{re.escape(n)}\b(?:\s+(?:itu|tu|ki))?\s+(?:skrg|sekarang|saiki)\s+(?:buat|untuk|utk|jadi|jd|dadi|nggo|artinya|=)\b", text, re.I)]
+    renamed = [m[1] for m in _QUOTED.finditer(text) if not _ASKS.search(text)] + [n for n in named if re.search(rf"\b{re.escape(n)}\b(?:\s+(?:itu|tu|ki))?\s+(?:skrg|sekarang|saiki)\s+(?:buat|untuk|utk|jadi|jd|dadi|nggo|artinya|=)\b", text, re.I)]
     if left := [n for n in dict.fromkeys(renamed) if not any(s.action in ("ingat", LESSON) and n.lower() in f"{s.target} {s.using}".lower() for s in plan.steps)]:
         result.append(f"User memberi arti untuk sebutan '{left[0]}', tetapi belum tersimpan. Pakai langkah ingat (bukan catat), bentuk: '{left[0]}' = nama lengkap bendanya. Jangan membukanya bila tidak diminta.")
     if _OPEN_IT.search(_NO_OPEN.sub(" ", text)) and not saving and plan.say and "?" not in plan.say and not _NONE.search(plan.say) and not any(s.action in _OPENS for s in plan.steps):

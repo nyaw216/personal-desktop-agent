@@ -165,7 +165,7 @@ def test_a_restyled_draft_must_really_change(said, new, same):
 
 @pytest.mark.parametrize("said, wrong", [
     ("Subnet increment: 256 - 192 = 32. ", True), ("Host: 2^6 - 2 = 62. ", False), ("TF = 3 / 60 = 0,05\\n", False), ("w = 0.5 + 0.2 = 0.7. ", False), ("20/3 = 6,67ms. ", False),
-    ("7 x 8 = 54. ", True), ("Total 1.500 + 250 = 1.750 rupiah", False), ("Rp1.500 + 250 = 1.850 rupiah", True), ("2x + 3 = 7 ", False), ("biner 11 + 01 = 100 ", False),
+    ("7 x 8 = 54. ", True), ("Total 1.500 + 250 = 1.750 rupiah", False), ("Rp1.500 + 250 = 1.850 rupiah.", True), ("2x + 3 = 7 ", False), ("biner 11 + 01 = 100 ", False),
     ("(0.5 * 2 - 2) * 2 = -2 ", False), ("jam 8 - 10 = 2 jam ", False), ("256 - 192 = 6", False), ("17 / 5 = 3 sisa 2", False), ("11.00 - 08.30 = 2,5 jam", False),
     ("192.168.10.0 - 192.168.10.63 = satu subnet", False), ("log10(1000 / 10) = 2 ", False), ("50 / 200 = 25% ", False), ("3 + 4 = 7 x 2 = 14 ", False)])
 def test_written_sums_are_checked(said, wrong):

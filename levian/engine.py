@@ -505,7 +505,7 @@ class Engine(Learning, Scheduling, Reminding):
             self._turn.sharp = True
             return self._look_first(Plan(steps=(Guess("baca_file", self._read[0], confidence=1.0, source="otak"),)), text)  # isinya sudah pasti dibutuhkan, jadi tidak perlu ditanyakan dulu
         plan, source = self._think(self._without_request(text))
-        if plan is not None and plan.steps and self._turn.sharp and doubts.cheer(text) and not self._offering():
+        if plan is not None and plan.steps and self._turn.sharp and doubts.cheer(text) and not self._offering() and not doubts.called(text, self._commands()):
             plan = replace(plan, steps=(), say=_undone(plan.say) or "Gas! Semangat, ya.")
         if plan is None:
             return self._plain(text, guess)
@@ -535,7 +535,7 @@ class Engine(Learning, Scheduling, Reminding):
 
     def _offering(self) -> bool:
         """Jawaban terakhir berisi tawaran atau pertanyaan, jadi "gas" menyetujuinya."""
-        return "?" in self._before().get("text", "") or bool(re.search(r"\bbilang\b|\bnanti\s+ku", self._before().get("text", ""), re.I))
+        return "?" in self._before().get("text", "") or bool(re.search(r"\b(?:bilang|balas|ketik|jawab|tinggal|kalau\s+mau)\b|\bnanti\s+ku", self._before().get("text", ""), re.I))
 
     def _completed(self, plan: Plan, text: str) -> Plan:
         return replace(plan, steps=tuple(self._nicknamed(s) for s in plan.steps)) if self._turn.sharp else steps.completed(plan, text, self.ctx.catalog)
@@ -554,13 +554,13 @@ class Engine(Learning, Scheduling, Reminding):
         done: set[tuple[str, str]] = set()
         planned: set[tuple[str, str]] = set()
         waiting: tuple[Guess, ...] = ()
-        written = tuple(s for s in plan.steps if s.action in ("tambah_tugas", "tandai_selesai")) if self._turn.sharp and any(s.action in ("cek_tugas", "lihat_jadwal") for s in plan.steps) and not doubts.CONDITION.search(text) else ()
+        written = tuple(s for s in plan.steps if s.action == "tambah_tugas" or s.action == "tandai_selesai" and set(study.words(s.target)) & set(study.words(text))) if self._turn.sharp and any(s.action in ("cek_tugas", "lihat_jadwal") for s in plan.steps) and not doubts.CONDITION.search(text) else ()
         noted: dict[str, Any] | None = None
         if written:  # "catet X, trs tugasku apa aja": daftarnya harus sudah memuat X
             noted = self._carry_out(replace(plan, steps=written, say=""), text, "otak")
             plan = replace(plan, steps=tuple(s for s in plan.steps if s not in written))
             seen += [_Seen(s.action, dict(row), noted["message"] if n == 0 else "") for n, (s, row) in enumerate(zip(written, noted["steps"] or [_row(self._label_of(s), "tanya") for s in written]))]
-        fresh = lambda s: not any(s.action == w.action and set(study.words(s.target)) == set(study.words(w.target)) for w in written)  # noqa: E731
+        fresh = lambda s: not any(s.action == w.action and (a <= b or b <= a) for w in written for a, b in [(set(study.words(s.target)), set(study.words(w.target)))])  # noqa: E731
         for _ in range(_ROUNDS):
             looks = [s for s in plan.steps if s.action in _READS and _key(s) not in done]
             if not looks:

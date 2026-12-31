@@ -294,6 +294,12 @@ def test_a_wrong_sum_is_stopped_and_written_again(sharp):
     assert brain.plan("loncatan /26 berapa").say == "256 - 192 = 64." and len(asked) == 2 and "64" in asked[1]["messages"][1]["content"]
 
 
+def test_a_wrong_sum_at_the_start_of_a_line_is_stopped_too(sharp):
+    brain, _, asked, says = sharp
+    says += [(r'{"maksud": "Hitung.", "rumit": false, "langkah": [], "jawab": "Loncatannya:\n256 - 192 = 32\n', 'Jadi 32."}'), ('{"maksud": "Hitung.", "rumit": false, "langkah": [], "jawab": "256 - 192 = 64."}',)]
+    assert brain.plan("loncatan /26 berapa").say == "256 - 192 = 64." and len(asked) == 2
+
+
 def test_a_sum_the_user_wrote_himself_may_be_quoted(sharp):
     brain, _, asked, says = sharp
     says += [('{"maksud": "Menilai.", "rumit": false, "langkah": [], "jawab": "7 x 8 = 54 itu keliru."}',)]

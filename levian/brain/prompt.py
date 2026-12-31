@@ -187,6 +187,7 @@ _EXACT = (
     "- Meralat tugas yang sudah tercatat: tambah_tugas dengan nama yang SAMA PERSIS dan waktu yang benar. tandai_selesai hanya untuk tugas yang memang sudah beres.\n"
     "- Rincian tugas (bagiannya apa, ruangnya di mana, dengan siapa) -> ingat, di samping tambah_tugas untuk tenggatnya. Diralat -> ingat isi barunya, dengan: nomor yang lama. catat tidak perlu lagi.\n"
     "- Disebut jenis berkasnya (ppt, pdf, slide, excel, catatan, WBS) -> buka_file dengan jenis dan topik atau mata kuliahnya. buka_proyek hanya untuk mulai mengerjakan sebuah mata kuliah.\n"
+    "- \"Cariin materi, catatan, atau tugas X\" -> cari_file dulu, bukan cari_web. \"Nugas <mata kuliah>\" -> buka_proyek mata kuliah itu, bukan jalankan_mode. Sisa RAM atau disk, FPS turun -> cek_laptop.\n"
     "- \"Yang ganggu\" berarti chat, game, medsos, dan video. App yang sedang dipakai mengerjakan tugasnya (Word, Excel, PowerPoint, VS Code) dan yang ia minta tetap nyala masuk kecuali.\n"
     "- Tulisan yang dikirim atas nama user memakai namanya bila tertulis di [Keadaan]."
 )

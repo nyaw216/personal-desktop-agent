@@ -77,6 +77,10 @@ class _Hard(Exception):
     """Otak menandai soalnya bertahap."""
 
 
+_LINE = re.compile(r"(?<!\\)\\n")
+"""Baris baru di dalam JSON mentah. Dibiarkan, huruf n-nya menempel ke angka sesudahnya."""
+
+
 class _Slip(Exception):
     """Otak menulis hitungan yang salah. Isinya hitungan yang benar."""
 
@@ -197,7 +201,7 @@ class LocalBrain:
 
         def careful(raw: str) -> None:
             heard(raw)
-            if slip := sums.wrong(raw, text):
+            if slip := sums.wrong(_LINE.sub("\n", raw), text):
                 raise _Slip(slip)
 
         def wary(raw: str) -> None:
