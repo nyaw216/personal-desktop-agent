@@ -407,3 +407,19 @@ def test_an_abbreviation_without_vowels_is_understood(office):
     office.catalog.app.append(Entry("cmd", "Command Prompt"))
     found = settle(Guess("buka_app", "Microsoft Excel, Command Prompt", source="otak"), "lev, buka excel & cmd. mau cek suhu", Scene(), office.catalog, NOW)
     assert isinstance(found, Command) and {i.id for i in found.items} == {"excel", "cmd"}
+
+
+@pytest.mark.parametrize("name, app, exe", [
+    ("hapus_semua.py", "Python 3.13", r"c:\py\python.exe"), ("hapus_semua.py", "IDLE", r"c:\py\pythonw.exe"), ("hapus.ps1", "Windows PowerShell", r"c:\w\powershell.exe"),
+    ("hapus.bat", "Command Prompt", r"c:\w\cmd.exe"), ("paket.zip", "Python 3.13", r"c:\py\python.exe"), ("hapus.js", "Google Chrome", r"c:\chrome.exe"), ("hapus.sh", "Git Bash", r"c:\git\git-bash.exe"),
+])
+def test_code_is_never_run_by_naming_an_interpreter(office, nothing_real, name, app, exe):
+    (work.study.spot("Documents") / name).write_text("x")
+    office.apps["jalan"] = App("jalan", app, exe, r"c:\x")
+    office.catalog.app = [e for e in office.catalog.app if e.label != app] + [Entry("jalan", app)]
+    done = open_file(office, f"{name} pake {app.lower()}")
+    assert nothing_real[-1][0] != exe and "tidak kupakai" in done.message
+    office.apps["jalan"] = App("jalan", "Visual Studio Code", r"c:\code.exe", r"c:\x")
+    office.catalog.app = [Entry("jalan", "Visual Studio Code", ("vscode",))]
+    open_file(office, f"{name} pake vscode")
+    assert nothing_real[-1][0] == r"c:\code.exe"

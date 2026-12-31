@@ -51,15 +51,27 @@ _PAGES = {".html", ".htm", ".svg"}
 """Berisi skrip bila dibuka di browser."""
 
 
+_RUNNERS = re.compile(r"(?:python|py|node|deno|bun|cmd|powershell|pwsh|wt|windowsterminal|conhost|openconsole|bash|git-bash|git-cmd|sh|mintty|wsl|ubuntu|debian|[wc]script|mshta|ruby|irb|perl|php|java|r(?:script|term|gui)?|lua|julia|msiexec|rundll32|regsvr32|regedit)[\w.-]*", re.I)
+_CODE_EDITORS = re.compile(r"\b(?:vs ?code|visual studio|cursor|windsurf|antigravity|notepad\+*|sublime|atom|vim|neovim|zed|pycharm|intellij|webstorm|phpstorm|clion|rider|goland|datagrip|android studio|rstudio|spyder|arduino|eclipse|netbeans|brackets|dreamweaver|wordpad)(?!\w)", re.I)
+
+
+def _may_open(app: Any, suffix: str) -> bool:
+    """App yang menjalankan berkas yang diberikan kepadanya tidak pernah dipakai. Kode hanya boleh masuk ke editor yang dikenal."""
+    return not _RUNNERS.fullmatch(Path(app.exe.replace("\\", "/")).stem) and (suffix not in study.CODE or bool(_CODE_EDITORS.search(app.name)))
+
+
 def _open_file(ctx: Context, path: Path, using: Item | None = None) -> str:
     """Catatan untuk user bila dibuka dengan cara lain. Kode selalu ditampilkan di editor, tidak pernah dijalankan."""
     suffix = path.suffix.lower()
     if suffix not in study.SEEN or not path.is_file():
         raise ActionError(f"Jenis file {suffix or 'itu'} tidak kubuka, karena bisa menjalankan sesuatu. Buka sendiri dari foldernya, ya.")
-    app = ctx.apps.get(using.id) if using else None
+    app, note = ctx.apps.get(using.id) if using else None, ""
+    if app and app.exe and not _may_open(app, suffix):
+        app, note = None, f" {app.name} tidak kupakai karena bisa menjalankan isinya, jadi kubuka dengan app lain."
+    elif using and not (app and app.exe):
+        note = f" {using.label} tidak bisa kupakai untuk itu, jadi kubuka dengan app bawaannya."
     if suffix in _PAGES and study.spot("Downloads") in path.parents and (not (app and app.exe) or launch.is_browser(app)):
         raise ActionError(f"{path.name} dari Downloads akan terbuka di browser, dan bisa saja menyamar jadi halaman login, jadi tidak kubuka. Sebut app lain untuk membukanya, atau buka sendiri dari foldernya kalau kamu yakin.")
-    note = f" {using.label} tidak bisa kupakai untuk itu, jadi kubuka dengan app bawaannya." if using and not (app and app.exe) else ""
     if not (app and app.exe) and suffix in study.CODE:
         app = launch._editor(ctx)
         if not (app and app.exe):

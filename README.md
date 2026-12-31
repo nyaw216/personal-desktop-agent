@@ -24,7 +24,10 @@ Levian yang baru dipasang belum tahu apa pun tentang pemiliknya. Isi "mulai kerj
 | `ingetin minum obat tiap hari jam 8 pagi` | Diingatkan berulang sampai kamu bilang `batalin pengingat minum obat` |
 | `ada yang belum disave ga?` | Commit yang belum di-push dan jendela yang belum disimpan |
 | `kok laptopku ngelag` | Suhu, RAM, dan app yang paling membebani |
-| `kecilin suaranya` · `puterin lagu galau` · `buka detik.com` | Volume, pencarian lagu di Spotify, dan situs yang alamatnya kamu tulis |
+| `kecilin suaranya` · `kecilin volume spotify` | Volume laptop, atau volume satu app saja |
+| `puterin lagu galau` · `buka detik.com` | Pencarian lagu di Spotify, dan situs yang alamatnya kamu tulis |
+| `catat ide lomba: aplikasi kasir` · `lihat catatanku` | Disimpan di `Documents\Catatan Levian.md` dan bisa dibaca lagi |
+| `buka logo.ai pake illustrator` | File dibuka dengan app yang kamu sebut. Berkas kode selalu dibuka di editor, tidak pernah dijalankan |
 | `bikinin pantun buat ultah temen` | Ditulis langsung di obrolan |
 | `rapihin downloads` | Rencana pemindahan ditampilkan dulu dan bisa dibatalkan |
 
