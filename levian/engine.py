@@ -691,7 +691,7 @@ class Engine(Learning, Scheduling, Reminding):
             self._turn.emit({"type": "pikir"})
             again = self.brain.plan(text + found, scene + doubt, self._hear, quick=self._turn.hard)
             plan = plan if prompt.cut_short(again.say) and len(again.say) < len(plan.say) else again
-            if not found and _LASTING.search(text) and doubts.claims(plan.say) and not any(s.action in _KEEPS for s in plan.steps):
+            if not found and _LASTING.search(text) and not doubts.asks(text) and doubts.claims(plan.say) and not any(s.action in _KEEPS for s in plan.steps):
                 plan = self.brain.plan(text, scene + prompt.STILL_NOT + doubt, self._hear, quick=self._turn.hard)
         return doubts.settled(plan, text, last, self.ctx.catalog)
 
@@ -699,9 +699,9 @@ class Engine(Learning, Scheduling, Reminding):
         """Catatan untuk otak bila rencananya jelas keliru. Kosong bila wajar."""
         kept = any(s.action in ("ingat", LESSON, "catat") for s in plan.steps)
         result = [prompt.FINISH] if prompt.cut_short(plan.say) else []
-        if not found and _LASTING.search(text) and not any(s.action in _KEEPS for s in plan.steps):
+        if not found and _LASTING.search(text) and not doubts.asks(text) and not any(s.action in _KEEPS for s in plan.steps):
             result.append(prompt.IT_MEANS if _MEANS.search(text) else prompt.KEEP_MANNER if _MANNERS.search(text) else prompt.KEEP_IT)
-        elif _KEPT.search(plan.say) and not kept:
+        elif _KEPT.search(plan.say) and not kept and not doubts.asks(text):
             result.append(prompt.NOT_KEPT)
         elif not (found or plan.steps or _undone(plan.say) or not steps.surviving(text)):
             result.append(prompt.SCOLD)
@@ -797,7 +797,7 @@ class Engine(Learning, Scheduling, Reminding):
 
     def _tidied(self, given: Iterable[Guess], text: str) -> list[Guess]:
         """Ralat dan simpanan ganda. Mengganti isi tugas bukan menyelesaikannya, dan ingatan yang diralat tidak boleh tinggal berdampingan dengan yang baru."""
-        same = lambda a, b: (set(study.words(a)), study._numbers(a)) == (set(study.words(b)), study._numbers(b))  # noqa: E731
+        same = lambda a, b: (set(study.words(a)), study._numbers(a)) == (set(study.words(b)), study._numbers(b)) and not work.other_kind(a, b)  # noqa: E731
         given = [replace(s, target=self._own_title(s.target, text)) if s.action in ("tambah_tugas", "tandai_selesai", "ingatkan") else s for s in given]
         added = [s.target for s in given if s.action == "tambah_tugas"]
         saved = {w for s in given if s.action in ("tambah_tugas", "ingat") for w in study.words(s.target)}
@@ -829,11 +829,11 @@ class Engine(Learning, Scheduling, Reminding):
 
     def _own_title(self, name: str, text: str) -> str:
         """Judul tugas yang sudah tercatat. Otak sering ikut menyalin mata kuliahnya, "Presentasi (manpro)", sehingga ralatnya menjadi tugas kedua."""
-        words = lambda title: set(study.words(title))  # noqa: E731
+        words = lambda title: set(re.findall(r"\w+", title.lower()))  # noqa: E731  # "tugas" dan "laporan" di sini justru pembedanya
         tasks, wanted = self.ctx.memory.tasks(), words(name)
         if exact := next((t["title"] for t in tasks if t["course"] and name.strip().lower() == f"{t['title']} ({t['course']})".lower()), None):
             return exact
-        near = [t["title"] for t in tasks if (have := words(t["title"])) and wanted - words(t["course"] or "") == have - words(t["course"] or "") and have & wanted and study._numbers(name) == study._numbers(t["title"])]
+        near = [t["title"] for t in tasks if (have := words(t["title"]) - words(t["course"] or "")) and wanted - words(t["course"] or "") == have]
         return near[0] if len(near) == 1 and _AMENDS.search(text) else name
 
     def _task_called(self, name: str) -> str:
@@ -851,7 +851,7 @@ class Engine(Learning, Scheduling, Reminding):
         """Nomor ingatan yang isinya sama kecuali satu hal: "di lab 3" dan "di lab 2"."""
         words = lambda text: {w for w, _, _ in tokens(text)}  # noqa: E731
         fresh = words(know.spelled(new))
-        if (head := doubts.heading(new)) and (same := next((f["id"] for f in reversed(self.ctx.memory.facts()) if doubts.heading(f["text"]) == head), None)):
+        if (same := next((f["id"] for f in reversed(self.ctx.memory.facts()) if doubts.same_list(f["text"], new)), None)):
             return same  # "Kelompok Manpro: ..." yang baru menggantikan daftar lamanya
         return next((f["id"] for f in reversed(self.ctx.memory.facts()) if len(fresh ^ words(f["text"])) <= 2 and len(fresh & words(f["text"])) >= 3), None)
 

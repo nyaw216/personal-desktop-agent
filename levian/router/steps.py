@@ -225,6 +225,8 @@ def finished(text: str) -> bool:
     return bool(_DONE.search(text))
 
 
+CLOSE_IT = re.compile(r"\b(?:(?:me)?nutup\w*|tutup(?:en|ono)|paten(?:i|ono|ana))\b|(?:^|[.,;!?]\s*)ttp\s+(?!ka?ya?k?\b|sama\b|biar)\w", re.I)
+"""Menutup dalam bentuk yang tidak dikenal `_CLOSING`: "nutup steam", "pateni discord", "ttp discord"."""
 _STAYS = re.compile(r"\b(?:(?:yang|yg|sing|sg)\s+)?(?:lain|laen|liyan|sisa)\w*\s+(?:(?:ya|sih|itu|mah)\s+)?(?:tetap|tetep|tetp|ttp|ttep|kayak|kyk|kaya|sama|biar\w*)\b", re.I)
 """"Sisanya tetap": yang lain justru tidak disentuh."""
 
@@ -232,6 +234,8 @@ _STAYS = re.compile(r"\b(?:(?:yang|yg|sing|sg)\s+)?(?:lain|laen|liyan|sisa)\w*\s
 def unasked(step: Guess, text: str, catalog: Catalog) -> bool:
     """Menutup app yang tidak disebut, di pesan yang sama sekali tidak bicara soal menutup."""
     calm = _STAYS.sub(" ", text)
+    if CLOSE_IT.search(calm):
+        return False
     if calm != text and step.action == "tutup_app" and not _SHUTTING.search(calm):
         return True
     return step.action == "tutup_app" and not (step.exclude or _SHUTTING.search(text) or _WIDE.search(text) or kept(text, catalog)) and not any(_mentioned(i, text, catalog) for i in _listed(step.target, catalog)[0])

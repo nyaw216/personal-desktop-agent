@@ -19,7 +19,7 @@ from levian.actions.base import ActionError, Context, Outcome, Preview, names, p
 from levian.contracts import Command, Item
 from levian.privacy import red
 from levian.router import timeparse
-from levian.router.resolve import PENGISI
+from levian.router.resolve import PENGISI, SAMBUNG
 from levian.sources import document, laptop, study, win
 
 _DAYS = ("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu")
@@ -246,10 +246,14 @@ def _sealed(text: str) -> str:
 _RUNS = {f".{s}" for s in "exe msi bat cmd com scr lnk pif ps1 vbs vbe js jse wsf wsh hta jar reg cpl msc dll sys appx msix url inf chm application gadget".split()}
 
 
+_JUST_KIND = re.compile(rf"(?:{_ANY_FILE.pattern})|\b(?:materi|bahan|file|berkas|dokumen|slides?|pptx?|pdf|docx?|xlsx?|word|excel|powerpoint)(?:nya|ne|ku|e)\b|\b(?:ne|e|ku|skalian|sekalian|sisan|tadi|itu)\b", re.I)
+
+
 def likely(ctx: Context, name: str, said: str) -> str:
     """"Bukain ppt-nya", "materi sisop": hanya jenis atau mata kuliahnya yang disebut. Lokasi satu file yang paling cocok dengan yang sedang dibicarakan; kosong bila tidak pasti."""
     root, rest = place(ctx, name)
-    if any(len(w) > 2 for w in study.words(_ANY_FILE.sub(" ", rest if root else name))) or re.search(r"\d", name):
+    left = re.findall(r"\w+", _JUST_KIND.sub(" ", (rest if root else name).lower()))
+    if re.search(r"\.\w{2,5}\b|\d", name) or any(w not in PENGISI | SAMBUNG for w in left):  # ada nama lainnya, walau sependek "cv" atau "AI"
         return ""
     kinds = _kinds(name)
     pool = [f for f in _files(ctx) if (not kinds or f.suffix in kinds) and (root is None or root in f.path.parents)]
@@ -346,6 +350,12 @@ def span(moment: datetime, lasts: int, now: datetime) -> str:
     return when(moment, now) + (f" sampai {moment + timedelta(minutes=lasts):%H.%M}" if lasts else "")
 
 
+def other_kind(a: str, b: str) -> bool:
+    """"Laporan jarkom" dan "tugas jarkom" itu dua hal, walau kata khasnya sama. Bila salah satunya tidak menyebut jenisnya, dianggap sama."""
+    kinds = [set(re.findall(r"\b(?:tugas|laporan|dokumen|materi|revisi|slide|presentasi|kuis|ujian)\b", t.lower())) for t in (a, b)]
+    return bool(kinds[0] and kinds[1]) and not kinds[0] & kinds[1]
+
+
 def add_task(ctx: Context, cmd: Command) -> Outcome:
     if cmd.when is None or not cmd.text.strip():
         raise ActionError("Tugas apa dan kapan tenggatnya? Misalnya \"laporan dikumpul Jumat jam 23.59\".")
@@ -357,7 +367,7 @@ def add_task(ctx: Context, cmd: Command) -> Outcome:
     course = next((i for i in cmd.items if i.kind == "matkul"), None) or _course_in(ctx, cmd.text)
     aside = f" Tanggal yang kamu tulis bukan hari {_DAYS[cmd.when.weekday()]}, melainkan {_DAYS[(cmd.when + timedelta(days=int(gap[1]))).weekday()]}; kuikuti nama harinya." if (gap := re.search(r"nama (-?\d)", cmd.where)) else ""
     count = study._numbers(cmd.text)  # "praktikum 3" dan "praktikum 4" dua tugas
-    same = next((t for t in ctx.memory.tasks() if set(study.words(cmd.text)) and set(study.words(cmd.text)) == set(study.words(t["title"])) and (not count or study._numbers(t["title"]) in (count, set()))), None)
+    same = next((t for t in ctx.memory.tasks() if set(study.words(cmd.text)) and set(study.words(cmd.text)) == set(study.words(t["title"])) and not other_kind(cmd.text, t["title"]) and (not count or study._numbers(t["title"]) in (count, set()))), None)
     if same:
         old = datetime.fromisoformat(same["due"])
         due = cmd.when.replace(hour=old.hour, minute=old.minute) if cmd.where.startswith("hari") else cmd.when  # yang diralat harinya, jamnya tetap

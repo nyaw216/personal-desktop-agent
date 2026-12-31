@@ -207,7 +207,7 @@ class Learning:
             return step
         quoted = rf"[\"'“‘]{re.escape(name)}[\"'”’]"
         for fact in reversed(self.ctx.memory.facts(self.ctx.now())):
-            said = (re.search(rf"{quoted}\s*(?:=|artinya|berarti|adalah|itu)\s*(.+?)(?:\s*[;,]\s*(?=[\"'“‘])|\.?$)", fact["text"], re.I)
+            said = (re.search(rf"{quoted}\s*(?:=|artinya|berarti|adalah)\s*(.+?)(?:\s*[;,]\s*(?=[\"'“‘])|\.?$)", fact["text"], re.I)
                     or re.search(rf"^(?:\w+\s+menyebut\s+(.+?)(?:\s+(?:sebagai|dengan))?|(.+?)\s+(?:di)?(?:sebut|panggil|juluk)\w*(?:\s+(?:sebagai|dengan))?)\s+{quoted}", fact["text"], re.I))
             if said:
                 meant = next(g for g in said.groups() if g)

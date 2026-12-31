@@ -23,9 +23,14 @@ _CLAIMS = re.compile(r"\b(?:sudah|udah|barusan)?\s*ku(?:update|perbarui|ubah|gan
 _OPEN_IT = re.compile(r"\bbuk(?:a(?:in|kan|en|no)?|akin)\b", re.I)
 _NO_OPEN = re.compile(r"\b(?:jangan|jgn|ojo|(?:ga|gak|gk|nggak|ora|ra)\s?(?:usah|perlu|jadi|sido)|cara(?:nya)?|gimana|piye|(?:aku|gw|gue|saya|udah|udh|sudah|wis|tadi|kalau|kalo|klo|nek)\s+(?:\w+\s+){0,3})\s*buk\w*", re.I)
 _OPENS = frozenset({"buka_app", "buka_file", "buka_folder", "buka_situs", "buka_proyek", "jalankan_mode", "main_game", "putar_lagu", "cari_file", "baca_file", "cari_web"})
+_LISTS = frozenset({"tambah_tugas", "ingatkan", "tandai_selesai", "catat"})
+_COMMAND = re.compile(r"\b(?:sandi|perintah|mode|paket|kode|sebutan|rutinitas)\w*", re.I)
+_ASKS = re.compile(r"\?|\b(?:apa|opo|siapa|sapa|sopo|ngapain|kenapa|gimana|piye)\b", re.I)
 _MISSING = re.compile(r"\b(?:tidak|nggak|gak|ga|enggak)\s+(?:ada|nemu\w*|menemukan|ketemu|kutemukan|tercantum|disebut\w*)\b[^.!?]*\b(?:catat\w*|berkas|file\w*|dokumen|materi|pdf)|\b(?:catat\w*|berkas|file\w*|dokumen|materi|pdf)\b[^.!?]*\b(?:tidak|nggak|gak|ga|enggak)\s+(?:ada|nemu\w*|menemukan|tercantum|disebut\w*)", re.I)
-_CLOSES = re.compile(rf"\b{steps._CLOSING}\b", re.I)
+_CLOSES = re.compile(rf"\b{steps._CLOSING}\b|{steps.CLOSE_IT.pattern}", re.I)
 _WANTS = re.compile(r"\b(?:mode|siap(?:in|kan|no)?|gas+|yuk|yok|ayo|kuy|sikat|bukain|buka|jalanin|nyala(?:in|kan))\b", re.I)
+_HOPES = re.compile(r"\b(?:mau|mo|pengen|pgn|pingin|ingin|arep|dong)\b", re.I)
+_VENTS = re.compile(r"\b(?:pusing|mumet|cape[kq]?|capai|suntuk|bosen|bosan|stres+|kesel|lelah|penat)\b", re.I)
 
 
 class Taught(NamedTuple):
@@ -56,6 +61,12 @@ def heading(fact: str) -> str:
     return m[1].strip().lower() if (m := _HEAD.match(fact)) else ""
 
 
+def same_list(old: str, new: str) -> bool:
+    """Daftar yang sama dalam versi baru: judulnya sama dan isinya masih berbagi. "Preferensi: ..." yang isinya hal lain adalah ingatan lain."""
+    body = lambda fact: {w for w in _flat(fact.split(":", 1)[1]).split() if len(w) > 2}  # noqa: E731
+    return bool(heading(old)) and heading(old) == heading(new) and len(body(old) & body(new)) >= 2
+
+
 def _stranger(step: Guess, text: str, last: Taught | None) -> bool:
     """Perintah yang namanya tidak pernah disebut di pesan ini dan bukan yang sedang dibicarakan."""
     return step.action == LESSON and not _said(step.target, text) and not (last and _said(step.target, last.name))
@@ -64,10 +75,21 @@ def _stranger(step: Guess, text: str, last: Taught | None) -> bool:
 def _dropped(new: Guess, old: dict[int, str], text: str) -> list[str]:
     """Bagian daftar lama yang tidak disinggung pesan ini, tetapi hilang atau berubah di isi barunya."""
     numbers = {int(n) for n in re.findall(r"#(\d+)", new.using)}
-    replaced = [t for n, t in old.items() if n in numbers or heading(t) and heading(t) == heading(new.target)]
+    replaced = [t for n, t in old.items() if n in numbers or same_list(t, new.target)]
     said, fresh = _flat(text).split(), _flat(new.target)
     parts = [p.strip(" .") for t in replaced if heading(t) for p in re.split(r"[,;]|\bdan\b", t.split(":", 1)[1])]
     return [p for p in parts if _flat(p) and _flat(p) not in fresh and not any(len(w) > 2 and any(s.startswith(w) for s in said) for w in _flat(p).split())]
+
+
+def asks(text: str) -> bool:
+    """Bertanya tentang ajarannya, bukan mengajari: "kalau aku bilang kebut, biasanya kamu ngapain?"."""
+    return bool(re.search(r"\bngapain\b|\b(?:apa|opo)(?:\s+(?:aja|saja|sih|to|ya|yang|yg))?\s*\?*\s*$|\bisi(?:nya|ne)\s+(?:apa|opo)\b", text, re.I))
+
+
+def _about(last: Taught, text: str) -> bool:
+    """Yang direvisi memang perintah buatan itu, bukan tugas atau hal lain."""
+    said = set(_flat(text).split())
+    return bool(_COMMAND.search(text)) or _said(last.name, text) or any(set(_flat(i).split()) & said for i in re.split(r"[,;]", last.inside))
 
 
 def claims(say: str) -> bool:
@@ -80,7 +102,7 @@ def notes(plan: Plan, text: str, facts: dict[int, str], last: Taught | None, rea
     result, saving = [], [s for s in plan.steps if _saves(s)]
     swap = next((m for m in _SWAP.finditer(text) if last and m[1].lower() in last.inside.lower()), None)
     strange = [s for s in saving if _stranger(s, text, last)]
-    if last and (swap or strange or _REVISES.search(text) and not any(s.action in _OPENS for s in plan.steps)) and not any(_said(last.name, _flat(s.target)) and (not swap or swap[2].lower() in _content(s).lower() and swap[1].lower() not in _content(s).lower()) for s in saving):
+    if last and (swap or strange or _REVISES.search(text) and _about(last, text) and not any(s.action in _OPENS | _LISTS for s in plan.steps)) and not any(_said(last.name, _flat(s.target)) and (not swap or swap[2].lower() in _content(s).lower() and swap[1].lower() not in _content(s).lower()) for s in saving):
         change = f"{swap[1]} diganti {swap[2]}, selebihnya sama. " if swap else ""
         result.append(f"Yang sedang diubah user adalah perintah buatannya '{last.name}', yang sekarang isinya: {last.inside}. {change}Simpan lagi '{last.name}' dengan isi barunya yang utuh, jangan mengubah perintah atau mode lain.")
     elif strange:
@@ -90,7 +112,7 @@ def notes(plan: Plan, text: str, facts: dict[int, str], last: Taught | None, rea
             result.append(f"Bagian ini tidak disinggung user, jadi harus tetap tertulis persis sama di isi barunya: {'; '.join(lost[:6])}. Orang baru hanya mewarisi bagian orang yang ia gantikan.")
     known = _flat(" ".join((*facts.values(), *(f"{s.target} {s.using}" for s in plan.steps if s.action in ("ingat", LESSON)))))
     fresh = _flat(" ".join(f"{s.target} {s.using}" for s in plan.steps if s.action in ("ingat", LESSON)))
-    if missing := [n for m in _CALLED.finditer(text) if (m[1] or _TELLS.search(text)) and (n := _flat(m[1] or m[2])) not in (fresh if m[1] else known)]:
+    if not _ASKS.search(text) and (missing := [n for m in _CALLED.finditer(text) if (m[1] or _TELLS.search(text)) and (n := _flat(m[1] or m[2])) not in (fresh if m[1] else known)]):
         result.append(f"User memberi tahu arti sebutan yang belum tersimpan: {', '.join(dict.fromkeys(missing))}. Tambahkan satu langkah ingat untuk masing-masing, bentuk: 'sebutannya' = artinya.")
     if _OPEN_IT.search(_NO_OPEN.sub(" ", text)) and not saving and plan.say and "?" not in plan.say and not any(s.action in _OPENS for s in plan.steps):
         result.append("User juga minta sesuatu dibukakan, tetapi belum ada langkahnya. Tambahkan langkah bukanya; jawabanmu yang lain dipertahankan.")
@@ -110,6 +132,8 @@ def settled(plan: Plan, text: str, last: Taught | None, catalog: Catalog) -> Pla
 
 def only_a_story(plan: Plan, text: str) -> bool:
     """"Mumet habis kuis, dolanan sebentar ah": bercerita, belum meminta apa pun. Menyiapkannya cukup ditawarkan."""
+    if _HOPES.search(text) and not _VENTS.search(text):
+        return False
     return bool(plan.steps) and all(s.action == "jalankan_mode" and s.target.strip() for s in plan.steps) and len(text.split()) > 4 and not _WANTS.search(text) and not steps.asked(text)
 
 

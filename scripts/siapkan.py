@@ -69,8 +69,15 @@ def _engine(target: Path, archives: dict[str, str], source: Path | None) -> None
                     if inside == "llama-server.exe" or inside.endswith(".dll") or inside.startswith("LICENSE"):
                         (fresh / inside).write_bytes(z.read(info))
     (fresh / stamp.name).write_text(_BUILD, encoding="utf-8")
-    shutil.rmtree(target, ignore_errors=True)
+    old = target.with_name(f"{target.name}.lama")
+    shutil.rmtree(old, ignore_errors=True)
+    if target.exists():
+        try:
+            target.rename(old)  # gagal utuh bila mesinnya sedang dipakai, jadi yang lama tidak pernah tinggal separuh
+        except OSError:
+            raise SystemExit(f"{target.name} sedang dipakai. Tutup Levian dulu, lalu jalankan lagi.") from None
     fresh.rename(target)
+    shutil.rmtree(old, ignore_errors=True)
 
 
 def main() -> None:
