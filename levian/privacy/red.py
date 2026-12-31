@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 import re
 import unicodedata
 
@@ -27,9 +28,20 @@ def normalize(text: str) -> str:
     return "".join(str(unicodedata.digit(c)) if c.isdigit() and not c.isascii() else c for c in text)
 
 
+def _lesson(said: str) -> bool:
+    """Angka pelajaran, bukan nomor orang: alamat jaringan lokal, subnet mask, dan bilangan biner."""
+    if not set(re.sub(r"\D", "", said)) - {"0", "1"}:
+        return True
+    try:
+        address = ipaddress.IPv4Address(said)
+    except ValueError:
+        return False
+    return not address.is_global
+
+
 def _matches(text: str) -> list[tuple[str, int, int]]:
     return [(name, m.start(), m.end()) for name, pattern in PATTERNS.items() for m in pattern.finditer(text)
-            if not (name == "nomor pribadi" and _CALENDAR.fullmatch(m.group()))]
+            if not (name == "nomor pribadi" and (_CALENDAR.fullmatch(m.group()) or _lesson(m.group())))]
 
 
 def find(text: str) -> list[str]:

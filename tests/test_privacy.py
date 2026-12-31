@@ -244,3 +244,13 @@ def test_balance_refusal_is_told_apart_from_a_bad_request(monkeypatch):
         with pytest.raises(egress.Refused) as error:
             egress.post_ai(b"{}", "kunci", providers.ALL["haiku"])
         assert error.value.status == status
+
+
+@pytest.mark.parametrize("said", ["192.168.10.0/26 sampai 192.168.10.63", "mask 255.255.255.192", "host 172.16.5.130", "11111111.11111111.11111111.11000000", "biner 11000000"])
+def test_network_lessons_are_not_personal_numbers(said):
+    assert red.scrub(said) == said
+
+
+@pytest.mark.parametrize("said", ["0812-3456-7890", "nim 13522001", "rek 1234567890", "ip rumahku 36.72.215.40", "0811 0011 1001"])
+def test_real_numbers_are_still_hidden(said):
+    assert "[disembunyikan]" in red.scrub(said)

@@ -315,3 +315,18 @@ def test_something_else_named_after_reading_still_waits(sharp, ctx, document_at,
     e = sharp(([("baca_file", "catatan nlp.md")], ""), ([("buka_situs", "gemini")], ""))
     reply = e.command("temenin belajar nlp dari catatanku dong")
     assert not nothing_real and (reply["confirm"] or reply["options"])
+
+
+def test_only_the_tail_changes_between_messages(sharp, ctx):
+    """Model besar membaca lambat. Yang sudah dibaca di pesan sebelumnya harus tetap menjadi awalan yang sama."""
+    import os
+
+    ctx.memory.add_fact("Alergi udang", NOW)
+    ctx.memory.add_task("Laporan jarkom", "", NOW + timedelta(days=1))
+    e = sharp(([], "Begini ceritanya. " * 20))
+    for n in range(5):
+        ctx.now = lambda n=n: NOW + timedelta(minutes=n)
+        e.command(f"cerita dong yang nomor {n} itu gimana sih sebenarnya")
+    before, after = (scene for _, scene in e.brain.heard[-2:])
+    shared = os.path.commonprefix([before, after])
+    assert len(shared) > before.index("[Keadaan]") - 5 and "Alergi udang" in shared and "nomor 2" in shared

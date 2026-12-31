@@ -151,16 +151,22 @@ class Talk:
         planned = [f"{b['start'][8:10]}/{b['start'][5:7]} {b['start'][11:16].replace(':', '.')} {titles[b['task']]}" for b in self._memory.blocks() if b["end"] > now.isoformat() and b["task"] in titles]
         if planned:
             lines.append(f"Jadwal mengerjakan tugas: {'; '.join(planned[:6])}")
-        lines += memories
-        rows = [r for r in (self._memory.messages(self.chat, 13) if self.chat else [])[:-1] if not r["data"].get("lupa")]
+        talked = self._said(memories)
+        if self.waiting and (self.waiting["confirm"] or self.waiting["status"] != "selesai" or self.waiting["message"].rstrip().endswith("?")):
+            talked.append(f"(Levian masih menunggu jawaban: {', '.join(o['label'] for o in self.waiting['options']) or names([Item('app', '', s['label']) for s in self.waiting['steps']]) or self.waiting['message'][:120]})")
+        # Untuk otak tajam yang besar dan lambat membaca: yang jarang berubah di depan, supaya yang dibaca ulang tiap pesan hanya ekornya.
+        return "\n".join([*memories, *talked, *lines] if memories else [*lines, *talked]) + "\n"
+
+    def _said(self, whole: list[str]) -> list[str]:
+        """Obrolan sejauh ini. `whole` (otak tajam): awal jendelanya hanya bergeser sekali tiap beberapa pesan."""
+        rows = (self._memory.messages(self.chat, 400 if whole else 13) if self.chat else [])[:-1]
+        rows = [r for r in (rows[max(0, len(rows) - 6) // 8 * 8:] if whole else rows) if not r["data"].get("lupa")]
+        lines = ["[Obrolan]"] if rows else []
         if rows:
-            lines.append("[Obrolan]")
             for n, row in enumerate(rows):
-                room = 1600 if n >= len(rows) - 2 else 700  # "yang nomor dua tadi" menunjuk isi jawaban terakhir
+                room = 1600 if whole or n >= len(rows) - 2 else 700  # "yang nomor dua tadi" menunjuk isi jawaban terakhir
                 notes = [f"{s['label']} {'gagal: ' + s['note'] if s['state'] == 'gagal' else s['state']}" for s in row["data"].get("steps", []) if s["state"] in ("gagal", "selesai")]
                 planned = [f"{d['day']} {i['time']} {i['title']}" for d in row["data"].get("plan", []) for i in d["items"]][:6]
                 shown = "; ".join((*planned, *row["data"].get("details", [])[:5], *notes))
                 lines.append(f"{'Levian' if row['role'] == 'levian' else 'User'}: {row['text'][:room].replace(chr(10), chr(10) + '  ')}" + (f" ({shown[:300]})" if shown else ""))
-        if self.waiting and (self.waiting["confirm"] or self.waiting["status"] != "selesai" or self.waiting["message"].rstrip().endswith("?")):
-            lines.append(f"(Levian masih menunggu jawaban: {', '.join(o['label'] for o in self.waiting['options']) or names([Item('app', '', s['label']) for s in self.waiting['steps']]) or self.waiting['message'][:120]})")
-        return "\n".join(lines) + "\n"
+        return lines
