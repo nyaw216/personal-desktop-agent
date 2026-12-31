@@ -500,7 +500,12 @@ class Engine(Learning, Scheduling, Reminding):
         brief = len(text.split()) <= 10 and not re.search(r"[.?!]\s+\w", text)
         if guess.action in ACTIONS and (learned in ACTIONS or guess.confidence >= THRESHOLD and not tangled and brief and not self._for_the_brain(guess, text)):
             return self._carry_out(Plan(steps=(guess,)), text, guess.source)
+        if self._sharp and doubts.about_the_file(text) and self._just_read():
+            self._turn.sharp = True
+            return self._look_first(Plan(steps=(Guess("baca_file", self._read[0], confidence=1.0, source="otak"),)), text)  # isinya sudah pasti dibutuhkan, jadi tidak perlu ditanyakan dulu
         plan, source = self._think(self._without_request(text))
+        if plan is not None and plan.steps and self._turn.sharp and doubts.cheer(text) and not self._offering():
+            plan = replace(plan, steps=(), say=_undone(plan.say) or "Gas! Semangat, ya.")
         if plan is None:
             return self._plain(text, guess)
         self._turn.source, self._turn.meaning = source, plan.meaning
@@ -514,6 +519,17 @@ class Engine(Learning, Scheduling, Reminding):
         if source == "otak" and any(s.action in _READS for s in plan.steps):
             return self._look_first(plan, text)
         return self._carry_out(plan, text, source) if plan.steps else self._answer(plan, text)
+
+    def _before(self) -> dict[str, Any]:
+        """Jawaban Levian yang terakhir di obrolan ini."""
+        return next((r for r in reversed(self.ctx.memory.messages(self.talk.chat, 4)) if r["role"] == "levian"), {}) if self.talk.chat else {}
+
+    def _just_read(self) -> bool:
+        return bool(self._read[0]) and any(s["state"] == "selesai" and s["label"] == f"{TITLES['baca_file']}: {self._read[0]}" for s in self._before().get("data", {}).get("steps", []))
+
+    def _offering(self) -> bool:
+        """Jawaban terakhir berisi tawaran atau pertanyaan, jadi "gas" menyetujuinya."""
+        return "?" in self._before().get("text", "") or bool(re.search(r"\bbilang\b|\bnanti\s+ku", self._before().get("text", ""), re.I))
 
     def _completed(self, plan: Plan, text: str) -> Plan:
         return replace(plan, steps=tuple(self._nicknamed(s) for s in plan.steps)) if self._turn.sharp else steps.completed(plan, text, self.ctx.catalog)
@@ -703,7 +719,8 @@ class Engine(Learning, Scheduling, Reminding):
         if doubt := self._doubt(plan, text, found, known):
             self._turn.meaning = ""
             self._turn.emit({"type": "pikir"})
-            again = self.brain.plan(text + found, scene + doubt, self._hear, quick=self._turn.hard)
+            shown = prompt.BEFORE.format(plan.say[:1500].replace("\n", "\n  ")) if _lengthy(plan.say) or re.search(r"\d", plan.say) else ""  # yang sudah dihitung tidak dikarang ulang
+            again = self.brain.plan(text + found, scene + shown + doubt, self._hear, quick=self._turn.hard)
             plan = plan if prompt.cut_short(again.say) and len(again.say) < len(plan.say) else again
             if not found and _LASTING.search(text) and not doubts.asks(text) and doubts.claims(plan.say) and not any(s.action in _KEEPS for s in plan.steps):
                 plan = self.brain.plan(text, scene + prompt.STILL_NOT + doubt, self._hear, quick=self._turn.hard)
@@ -722,8 +739,7 @@ class Engine(Learning, Scheduling, Reminding):
             result.append(prompt.SCOLD)
         if any(doubts.uninvited(s, text, known, self.ctx.catalog) for s in plan.steps):
             result.append(prompt.NOT_CLOSING)
-        before = next((r["text"] for r in reversed(self.ctx.memory.messages(self.talk.chat, 6)) if r["role"] == "levian"), "") if self.talk.chat else ""
-        if doubts.same_again(plan.say, before, text):
+        if doubts.same_again(plan.say, self._before().get("text", ""), text):
             result.append(prompt.SAME_AGAIN)
         if odd := doubts.misdated(plan, text, self.ctx.now()):
             result.append(prompt.MISDATED.format("; ".join(odd)))
@@ -899,6 +915,9 @@ class Engine(Learning, Scheduling, Reminding):
             step, line = steps.clear(given)
             if step.action == "buka_file" and (likely := work.likely(self.ctx, step.target, self._topic(text))):
                 ready.append(Command("buka_file", text=likely, source=source))
+                continue
+            if step.action == "buka_proyek" and (path := work.told_file(self.ctx, step.target)):
+                ready.append(Command("buka_file", text=path, source=source))
                 continue
             if step.action == "tandai_selesai" and step.where == "coret":
                 ready.append(Command("tandai_selesai", text=step.target, source=source, where="coret"))
@@ -1285,9 +1304,13 @@ def _opened(command: Command, proof: Any) -> list[Item]:
 _ITEM = re.compile(r"\s*(?:\d{1,2}[.)]|[-*•])\s")
 
 
+_DID = re.compile(rf"(?<!yang )(?<!yg )\b{_SELF}\s+(?:juga\s+)?(?:sudah|udah|telah|barusan)\s+(?:juga\s+)?(?:me|nge?)?(?:n?tutup|m?buka)\w*", re.I)
+"""Mengaku sudah membuka atau menutup. Kata lunak di belakangnya ("supaya kamu bisa fokus") tidak mengubahnya."""
+
+
 def _undone(say: str) -> str:
     """Ucapan otak yang tajam tanpa kalimat yang mengaku atau berjanji bertindak. Menyebut keadaan ("sudah terpasang") dan tawaran tetap boleh."""
-    return "\n".join(line if _ITEM.match(line) and not re.search(r"\b(?:sudah|udah|telah)\b", line, re.I) else " ".join(s for s in re.split(r"(?<=[.!?])\s+", line) if not _DEED.search(_RECALLS.sub(" ", s)) or _SOFT.search(_RECALLS.sub(" ", s))) for line in say.strip().split("\n")).strip()
+    return "\n".join(line if _ITEM.match(line) and not re.search(r"\b(?:sudah|udah|telah)\b", line, re.I) else " ".join(s for s in re.split(r"(?<=[.!?])\s+", line) if not _DID.search(s) and (not _DEED.search(_RECALLS.sub(" ", s)) or _SOFT.search(_RECALLS.sub(" ", s)))) for line in say.strip().split("\n")).strip()
 
 
 _ACK = re.compile(r"[^.!?\n]*\bku(?:ingat|simpan|catat|lupakan)\b[^.!?\n]*[.!?]?[ ]*", re.I)

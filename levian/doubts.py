@@ -168,7 +168,25 @@ def misdated(plan: Plan, text: str, now: datetime) -> list[str]:
 def same_again(say: str, before: str, text: str) -> bool:
     """Diminta mengubah gaya tulisannya, tetapi yang ditulis hampir sama dengan sebelumnya."""
     new, old = re.findall(r"\w+", say.lower()), re.findall(r"\w+", before.lower())
-    return bool(_RESTYLE.search(text)) and min(len(new), len(old)) > 15 and SequenceMatcher(None, new, old, autojunk=False).ratio() > 0.75
+    return bool(_RESTYLE.search(text)) and min(len(new), len(old)) > 15 and SequenceMatcher(None, new, old, autojunk=False).ratio() > 0.55
+
+
+_GO = re.compile(r"\W*(?:(?:iy[aoe]+|y[ao]+h?|ok[ei]*|sip+|siap|mantap|gas+|lanjut|yuk|yok|ayo|kuy|cus+|lev|levian)\W*)+", re.I)
+_ABOUT_IT = re.compile(r"\b(?:conto\w*|catat\w*|catet\w*|isi(?:nya|ne)?|bagian\w*|poin\w*|nomor|rumus\w*|itung\w*|hitung\w*|jelas\w*|jelentreh\w*|rinci\w*|detail\w*|maksud\w*|ringkas\w*|halaman|bab|soal\w*)\b", re.I)
+
+
+def cheer(text: str) -> bool:
+    """"Iyo gas": semangat atau persetujuan, tanpa permintaan sendiri."""
+    return bool(_GO.fullmatch(text))
+
+
+def about_the_file(text: str) -> bool:
+    """Menyambung berkas yang barusan dibaca: contohnya, rumusnya, nomor duanya."""
+    return bool(_ABOUT_IT.search(text)) and not _OPEN_IT.search(text) and not _OTHER_NAME.search(text)
+
+
+_OTHER_NAME = re.compile(r"\.\w{2,4}\b|\b(?:file|berkas|catatan|catetan|slide|modul|ppt|pdf)\s+(?!itu|tadi|nya|ini|kui|iku|mau)\w{3,}", re.I)
+"""Menyebut berkas lain."""
 
 
 def _closes_something(text: str) -> bool:

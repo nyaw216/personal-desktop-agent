@@ -135,6 +135,9 @@ SAME_AGAIN = ("(Catatan: user minta gaya tulisannya diubah, tetapi jawabanmu ham
 MISDATED = ("(Catatan: ada tanggal yang tidak cocok dengan harinya. Yang benar: {}. Betulkan di langkah dan di jawab, termasuk urutannya.)\n")
 
 
+BEFORE = "(Jawabanmu yang tadi, untuk diperbaiki. Bagian yang sudah benar disalin lagi:\n  {})\n"
+
+
 def cut_short(say: str) -> bool:
     """Tanda kutip dua di tengah kalimat menutup isian JSON lebih awal, jadi kalimatnya berhenti di kata biasa."""
     last = (say.rstrip().splitlines() or [""])[-1]
@@ -171,6 +174,7 @@ _EXACT = (
     "- \"Yang itu\", \"bahannya\", \"filenya\" menunjuk hal yang terakhir dibicarakan. Belum tahu nama filenya: cari_file dengan topiknya, atau buka_proyek mata kuliahnya. Bertanya hanya bila mencari pun tidak akan menolong.\n"
     "- tutup_app dan kecilkan hanya bila pesannya memang soal app atau jendela. \"Sisanya tetap\" di pembicaraan lain bukan soal app.\n"
     "- Mau fokus dan minta laptopnya diatur: buka bahan tugasnya, lalu tutup_app hanya pengganggunya (game, Discord, media sosial). Browser, musik, dan app kerjanya dibiarkan.\n"
+    "- Ditanya ulang soal pilihan yang kamu sarankan (\"yakin bukan X dulu?\"): bandingkan tenggat dan beratnya, lalu pertahankan atau ubah dengan alasan. Jangan langsung ikut.\n"
     "- Pesan yang jelas ditujukan ke orang lain (sapaan sayang, janji ketemu, \"otw\", \"tunggu di depan\"): langkah kosong, bilang dengan santai sepertinya salah kirim ke kamu. Jangan berperan sebagai orang itu.\n"
     "- Minta ditemani atau disiapkan BELAJAR: lihat tugas atau kuis yang dimaksud di [Keadaan], baca_file catatannya bila ada, buka materinya, lalu sebut pokok bahasannya. Mode kuis hanya untuk saat MENGERJAKAN kuis.\n"
     "- Tugas yang tercatat di [Keadaan] berubah waktunya -> tambah_tugas dengan nama yang sama persis dan waktu baru; ingat saja tidak mengubah daftar tugas.\n"

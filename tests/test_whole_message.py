@@ -8,7 +8,7 @@ from levian import doubts
 from levian.actions import work
 from levian.brain import sums
 from levian.contracts import LESSON, Command, Guess, Plan
-from tests.test_remembering import _facts, _opened, _scene, sharp  # noqa: F401
+from tests.test_remembering import _opened, _scene, opened, sharp  # noqa: F401
 
 LONG = "2NF berarti tiap kolom bergantung pada seluruh kunci, sedangkan 3NF berarti tidak ada kolom yang bergantung pada kolom bukan kunci, contohnya nama dosen."
 
@@ -173,3 +173,62 @@ def test_written_sums_are_checked(said, wrong):
 
 def test_a_wrong_sum_names_the_right_answer():
     assert "64" in sums.wrong("256 - 192 = 32. ")
+
+
+# Menyambung giliran sebelumnya
+
+def test_a_follow_up_about_a_file_reads_it_again_by_itself(sharp, ctx, document_at, nothing_real):  # noqa: F811
+    document_at("catatan nlp.md", "Contoh di kelas: kata kucing muncul 3 kali, N = 4.")
+    e = sharp(([("baca_file", "catatan nlp.md")], ""), ([], "Isinya TF-IDF."), ([], "Bobot kucing 1,8."))
+    e.command("ringkesin catatan nlp ku dong lev")
+    reply = e.command("contoh kucing e itungen sisan, sing rinci")
+    assert len(e.brain.heard) == 3 and "muncul 3 kali" in e.brain.heard[-1][0] and "1,8" in reply["message"]
+
+
+@pytest.mark.parametrize("said", ["makasih, bukain spotify dong sekarang", "eh besok hari apa ya"])
+def test_another_subject_does_not_read_the_file_again(sharp, ctx, document_at, nothing_real, said):  # noqa: F811
+    document_at("catatan nlp.md", "Contoh di kelas.")
+    e = sharp(([("baca_file", "catatan nlp.md")], ""), ([], "Isinya TF-IDF."), ([], "Oke, itu saja."))
+    e.command("ringkesin catatan nlp ku dong lev")
+    e.command(said)
+    assert "Contoh di kelas" not in e.brain.heard[-1][0]
+
+
+def test_cheering_after_everything_is_done_starts_nothing(sharp, ctx, nothing_real):  # noqa: F811
+    e = sharp(([], "Discord kubiarkan jalan, ya."), ([("jalankan_mode", "main")], "Gas!"))
+    e.command("eh discord jangan diapa apain dulu ntar ada kerkom")
+    reply = e.command("iyo gas")
+    assert not reply["steps"] and "Gas!" in reply["message"], reply
+
+
+def test_accepting_an_offer_still_works(sharp, ctx, nothing_real):  # noqa: F811
+    e = sharp(([], "Mau kubukakan Spotify sekalian?"), ([("buka_app", "Spotify")], "Gas!"))
+    e.command("duh sepi banget ya malam ini lev rasanya")
+    assert e.command("iyo gas")["steps"]
+
+
+def test_what_was_worked_out_is_shown_again_when_a_plan_is_sent_back(sharp, ctx):  # noqa: F811
+    e = sharp(([("cari_web", "latihan soal backprop")], "Hasil teratas: 'Backprop step by step'. Bobot barunya 0,7."), ([("cari_web", "latihan soal backprop")], "Bobot barunya 0,7."))
+    e.command("cariin di gugel latihan soal backprop trs ksh tau hasil paling atas, sama w barunya brp")
+    assert "Bobot barunya 0,7" in _scene(e)
+
+
+def test_closing_is_never_claimed_before_it_happens():
+    from levian.engine import _undone
+    assert _undone("Siap, Raka. Aku juga sudah tutup Discord dan Steam supaya kamu bisa fokus.") == "Siap, Raka."
+    assert _undone("Aku belum tutup apa pun supaya kamu bisa pilih.") != ""
+
+
+def test_naming_the_task_opens_its_own_file(sharp, ctx, tmp_path, nothing_real, opened):  # noqa: F811
+    folder = next(iter(ctx.courses.values()))
+    folder.mkdir(parents=True, exist_ok=True)
+    for name in ("tugas erd.docx", "normalisasi.pdf"):
+        (folder / name).write_text("x", encoding="utf-8")
+    label = next(e.label for e in ctx.catalog.matkul if ctx.courses.get(e.id) == folder)
+    reply = sharp(([("buka_proyek", f"tugas erd {label}")], "")).command("bukain tugas erd yang itu dong lev")
+    assert "tugas erd.docx" in str(reply) and "normalisasi" not in str(reply), reply
+
+
+def test_an_event_without_a_clock_does_not_invent_one(sharp, ctx):  # noqa: F811
+    reply = sharp(([("tambah_tugas", "kuis nlp", {"waktu": "2027-01-05"})], "")).command("masukin kuis nlp hari selasa ke tugas, jam e aku gatau")
+    assert "23.59" not in reply["message"] and "jamnya" in reply["message"].lower(), reply["message"]

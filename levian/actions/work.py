@@ -154,6 +154,14 @@ def only_file(ctx: Context, name: str) -> str:
     return str(found[0].path) if len(found) == 1 else ""
 
 
+def told_file(ctx: Context, name: str) -> str:
+    """"tugas erd basdat": mata kuliahnya disebut bersama nama tugasnya. Lokasi satu-satunya file di sana yang memuat nama itu."""
+    root, rest = place(ctx, name)
+    wanted = [w for w in study.words(rest) if len(w) > 2] if root else []
+    found = [f for f in _files(ctx) if wanted and root in f.path.parents and all(study._in(w, f.path.stem.lower()) for w in wanted)]
+    return str(found[0].path) if len(found) == 1 else ""
+
+
 _KINDS = ((r"pdf", (".pdf",)), (r"pptx?|slides?|powerpoint", (".ppt", ".pptx")), (r"docx?|word", (".doc", ".docx")), (r"xlsx?|excel|spreadsheet", (".xls", ".xlsx")))
 _ANY_FILE = re.compile(r"\b(?:file|berkas|dokumen|materi|bahan|semua|apa|apa aja|slides?|pptx?|pdf|docx?|xlsx?|word|excel|powerpoint|nya)\b", re.I)
 
@@ -378,6 +386,8 @@ def add_task(ctx: Context, cmd: Command) -> Outcome:
     event = planner.is_event(cmd.text, cmd.lasts)
     task = ctx.memory.add_task(cmd.text.strip(), course.id if course else "", cmd.when, cmd.lasts)
     fit = (("Masukkan ke jadwal", Command("susun_jadwal", source="klik")),) if any(b["end"] > ctx.now().isoformat() for b in ctx.memory.blocks()) else ()
+    if event and not cmd.lasts and f"{cmd.when:%H.%M}" == "23.59":
+        return Outcome(f"Dicatat: {cmd.text.strip()}, {when(cmd.when, ctx.now()).rsplit(' ', 1)[0]}. Jamnya belum ada; kalau sudah tahu, bilang saja.{aside}", proof=(task, cmd.when), options=fit)
     return Outcome(f"Dicatat: {cmd.text.strip()}, {'mulai' if event else 'tenggat'} {span(cmd.when, cmd.lasts, ctx.now())}.{aside}", proof=(task, cmd.when), options=fit)
 
 
