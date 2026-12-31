@@ -231,6 +231,13 @@ def _sealed(text: str) -> str:
 _RUNS = {f".{s}" for s in "exe msi bat cmd com scr lnk pif ps1 vbs vbe js jse wsf wsh hta jar reg cpl msc dll sys appx msix url inf chm application gadget".split()}
 
 
+def _only_one(inside: list[study.File], rest: str) -> study.File | None:
+    """Judul tugas dipakai sebagai nama file ("gambar ERD perpustakaan"): satu-satunya file di folder itu yang berbagi kata khasnya, "tugas erd.docx"."""
+    wanted = {w for w in study.words(rest) if len(w) > 2}
+    alike = [f for f in inside if wanted & set(study.words(f.path.stem)) and study.exactly(rest, f)]
+    return alike[0] if len(alike) == 1 else None
+
+
 def open_file(ctx: Context, cmd: Command) -> Outcome:
     files = _files(ctx)
     exact = [f for f in files if str(f.path) == cmd.text]
@@ -239,7 +246,9 @@ def open_file(ctx: Context, cmd: Command) -> Outcome:
         ctx.last_file = sealed
         raise ActionError(_sealed(cmd.text), (_home_of(sealed),))
     if root and (not found or not study.named(rest, found[0])):
-        return _instead(ctx, root, inside, rest)
+        if (only := _only_one(inside, rest)) is None:
+            return _instead(ctx, root, inside, rest)
+        found = [only]
     if not found:
         raise ActionError(f"Tidak ada file yang cocok dengan \"{cmd.text}\" di Documents, Desktop, atau Downloads.")
     if not exact and not study.exactly(cmd.text, found[0]):

@@ -480,3 +480,13 @@ def test_a_silent_fallback_is_told_with_its_reason(levian, ctx):
     e.gateway.plan = refuse
     reply = e.command("jelasin bedanya attention sama rnn dong")
     assert reply["message"] == "dari otak lokal" and "Saldo" in reply["notice"]
+
+
+@pytest.mark.parametrize("asked,answer", [("4*log(1000/10)", "8"), ("ln(1)", "0"), ("log2(32)", "5"), ("(4/200)*log(1000/10)", "0,04")])
+def test_logarithms_are_calculated(ctx, asked, answer):
+    assert know.calculate(ctx, Command("hitung", text=asked)).message == f"{asked} = {answer}"
+
+
+def test_a_logarithm_of_nothing_is_refused(ctx):
+    with pytest.raises(ActionError):
+        know.calculate(ctx, Command("hitung", text="log(0)"))

@@ -238,3 +238,19 @@ def test_folders_moved_by_onedrive_are_found(monkeypatch, tmp_path):
     monkeypatch.setattr(winreg, "QueryValueEx", lambda key, name: (str(tmp_path / "OneDrive/Desktop") if name == "Desktop" else str(tmp_path / "hilang"), 2))
     assert study.spot("Desktop") == tmp_path / "OneDrive/Desktop"
     assert study.spot("Documents") == study.Path.home() / "Documents"  # letak yang sudah tidak ada tidak dipakai
+
+
+def test_a_task_title_opens_the_only_file_that_shares_its_subject(campus, monkeypatch):
+    opened = []
+    monkeypatch.setattr(work, "_open_file", lambda ctx, path, using=None: opened.append(path.name) or "")
+    (campus.courses["jarkom"] / "tugas erd.docx").write_text("x")
+    work.open_file(campus, Command("buka_file", text="gambar ERD perpustakaan jarkom"))
+    assert opened == ["tugas erd.docx"]
+
+
+def test_two_files_about_the_subject_are_still_asked(campus, monkeypatch):
+    opened = []
+    monkeypatch.setattr(work, "_open_file", lambda ctx, path, using=None: opened.append(path.name) or "")
+    for name in ("tugas erd.docx", "contoh erd.pdf"):
+        (campus.courses["jarkom"] / name).write_text("x")
+    assert work.open_file(campus, Command("buka_file", text="gambar ERD perpustakaan jarkom")).options and not opened

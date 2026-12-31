@@ -46,7 +46,7 @@ def check_read(ctx: Context, cmd: Command, outcome: Outcome) -> Outcome | None:
 # Menghitung
 
 _OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv, ast.FloorDiv: operator.floordiv, ast.Mod: operator.mod, ast.Pow: operator.pow}
-_CALLS = {"sqrt": math.sqrt, "abs": abs, "round": round, "min": min, "max": max}
+_CALLS = {"sqrt": math.sqrt, "abs": abs, "round": round, "min": min, "max": max, "log": lambda n, base=10: math.log(n, base), "log10": math.log10, "log2": math.log2, "ln": math.log}
 _MOST = 1e15
 
 
@@ -122,7 +122,7 @@ def calculate(ctx: Context, cmd: Command) -> Outcome:
             return Outcome(f"{said} → x = {_spelled(_solved(said))}")
         value = _value(ast.parse(_formula(said), mode="eval").body)
     except (ValueError, SyntaxError, ZeroDivisionError, OverflowError, TypeError, RecursionError, MemoryError):
-        raise ActionError(f"\"{said[:60]}\" tidak bisa kuhitung. Rumusnya hanya boleh berisi angka, tanda hitung, dan paling banyak satu huruf x untuk yang dicari.") from None
+        raise ActionError(f"\"{said[:60]}\" tidak bisa kuhitung. Rumusnya hanya boleh berisi angka, tanda hitung, sqrt, log, ln, log2, dan paling banyak satu huruf x untuk yang dicari.") from None
     return Outcome(f"{said} = {_spelled(value)}")
 
 
