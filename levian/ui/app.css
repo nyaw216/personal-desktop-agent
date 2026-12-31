@@ -69,32 +69,54 @@ input { caret-color: var(--bara); }
 .panel .komposer:focus-within { border-color: var(--bara); box-shadow: 0 0 0 1px var(--bara); }
 [data-sibuk] .komposer::after { content: ""; position: absolute; left: 0; bottom: 0; height: 2px; width: 40%; background: var(--bara); animation: sapu 1s cubic-bezier(.4, 0, .2, 1) infinite; }
 @keyframes sapu { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
-.menunggu { color: var(--redup); padding: var(--j2) 0; }
 
-/* Jawaban: tiap status punya ikon, judul, dan bingkai sendiri. */
+/* Isi jawaban, sama di panel, bar, dan obrolan. */
 .keluaran { display: flex; flex-direction: column; min-height: 0; }
+.ucap { white-space: pre-wrap; text-wrap: pretty; }
+.jawaban, .proses, .proses-isi { display: grid; gap: var(--j2); min-width: 0; }
+.proses-kabar { color: var(--redup); }
+.rincian { display: grid; gap: 2px; padding: var(--j2) var(--j3); border-radius: var(--r-kecil); background: var(--muka-2); }
+.rincian li { font-variant-numeric: tabular-nums; }
+.jawaban[data-status="konfirmasi"] .rincian li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.langkah { display: grid; gap: var(--j1); }
+.langkah li { display: flex; gap: var(--j2); align-items: flex-start; }
+.langkah .ikon { width: 18px; height: 18px; margin-top: 1px; color: var(--redup); }
+.langkah [data-keadaan="selesai"] .ikon { color: var(--beres); }
+.langkah [data-keadaan="gagal"] .ikon { color: var(--buruk); }
+.langkah [data-keadaan="tanya"] .ikon { color: var(--bara); }
+.langkah [data-keadaan="jalan"] .ikon { color: var(--bara); animation: putar .9s linear infinite; }
+.langkah [data-keadaan="menunggu"] p, .langkah [data-keadaan="lewat"] p { color: var(--redup); }
+.langkah-catatan { color: var(--redup); font-size: 13px; }
+@keyframes putar { to { transform: rotate(360deg); } }
+.centang { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0 var(--j2); padding: var(--j1) var(--j3); border: 1px solid var(--garis); border-radius: var(--r-kecil); background: var(--muka); }
+.centang label { display: flex; align-items: center; gap: var(--j2); min-height: 32px; cursor: pointer; }
+.centang input { width: 16px; height: 16px; flex: none; }
+.centang span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.centang small { margin-left: auto; color: var(--redup); font-size: 12px; white-space: nowrap; }
+.centang label:has(input:not(:checked)) span { color: var(--redup); text-decoration: line-through; }
+.opsi { display: grid; gap: var(--j1); padding: 2px; }
+.opsi-tombol { width: 100%; justify-content: flex-start; font-weight: 400; overflow-wrap: anywhere; }
+.aksi { display: flex; flex-wrap: wrap; align-items: center; gap: var(--j2); }
+.alasan summary { width: fit-content; padding: 2px 0; color: var(--redup); font-size: 13px; cursor: pointer; }
+.alasan summary:hover { color: var(--teks); }
+.alasan dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--j1) var(--j4); padding: var(--j2) 0; font-size: 13px; }
+.alasan dt { color: var(--redup); }
+
+/* Bingkai jawaban di panel dan bar. */
 .balasan { display: flex; flex-direction: column; min-height: 0; border: 1px solid var(--garis); border-radius: var(--r); background: var(--muka); padding: var(--j2) var(--j3) var(--j3); animation: muncul .18s cubic-bezier(.16, 1, .3, 1); }
 @keyframes muncul { from { transform: translateY(4px); } }
 .balasan-badan { overflow: auto; min-height: 0; overscroll-behavior: contain; }
-.balasan .aksi, .balasan-kepala { flex: none; }
-.balasan-kepala .tutup { margin: -4px -6px -4px 0; }
-.balasan-kepala { min-height: 24px; display: flex; align-items: center; gap: var(--j2); margin-bottom: var(--j1); }
+.balasan-kepala { flex: none; min-height: 24px; display: flex; align-items: center; gap: var(--j2); margin-bottom: var(--j1); }
+.balasan-kepala .tutup { margin: -4px -6px -4px auto; }
+.balasan-kepala.sunyi { min-height: 0; height: 0; margin: 0; position: relative; z-index: 1; }
+.balasan-kepala.sunyi .tutup { margin-top: 28px; }
+.balasan-kepala.sunyi + .balasan-badan .ucap { padding-right: var(--j5); }
 .balasan-status { font-weight: 700; }
-.balasan-sumber { margin-left: auto; font-size: 12px; color: var(--redup); }
-.balasan[data-status="selesai"] .balasan-kepala > :not(.balasan-sumber, .tutup) { color: var(--beres); }
 .balasan[data-status="gagal"] { border-color: var(--buruk); background: var(--buruk-samar); }
-.balasan[data-status="gagal"] .balasan-kepala > :not(.balasan-sumber, .tutup) { color: var(--buruk); }
+.balasan[data-status="gagal"] .balasan-kepala > :not(.tutup) { color: var(--buruk); }
 .balasan[data-status="konfirmasi"] { border-color: var(--bara); background: var(--bara-samar); }
-.balasan[data-status="konfirmasi"] .balasan-kepala > :not(.balasan-sumber, .tutup) { color: var(--bara); }
-.balasan[data-status="ditolak"] { border-style: dashed; border-color: var(--garis-kuat); background: none; }
-.balasan[data-status="ditolak"] .balasan-kepala > :not(.balasan-sumber, .tutup) { color: var(--redup); }
-.balasan[data-status="gagal"] .balasan-sumber, .balasan[data-status="konfirmasi"] .balasan-sumber { color: var(--teks); }
-.rincian { margin-top: var(--j2); border-top: 1px solid var(--garis); padding-top: var(--j2); }
-.rincian li { padding: 2px 0; font-variant-numeric: tabular-nums; }
-.balasan[data-status="konfirmasi"] .rincian li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.opsi { display: grid; gap: var(--j1); margin-top: var(--j2); padding: 2px; }
-.opsi-tombol { width: 100%; justify-content: flex-start; font-weight: 400; overflow-wrap: anywhere; }
-.aksi { display: flex; flex-wrap: wrap; align-items: center; gap: var(--j2); margin-top: var(--j2); }
+.balasan[data-status="konfirmasi"] .balasan-kepala > * { color: var(--bara); }
+.balasan :is(.rincian, .langkah-catatan), .balasan[data-status="gagal"] :is(.proses-kabar, .alasan summary) { color: var(--teks); }
 .galat { display: flex; gap: var(--j3); padding: var(--j3); border: 1px solid var(--buruk); border-radius: var(--r); background: var(--buruk-samar); }
 .galat > .ikon { color: var(--buruk); margin-top: 2px; }
 .galat .redup { color: var(--teks); }

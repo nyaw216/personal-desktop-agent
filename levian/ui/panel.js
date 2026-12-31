@@ -21,6 +21,7 @@ export function panel(akar) {
   const wadah = h('main', { class: 'panel' },
     h('header', { class: 'panel-atas' },
       h('p', { class: 'redup' }, tanggal, jam), privat,
+      h('button', { type: 'button', class: 'tombol-ikon', 'aria-label': 'Buka obrolan', title: 'Buka obrolan', onclick: () => buka('chat') }, ikon('obrolan')),
       h('button', { type: 'button', class: 'tombol-ikon', 'aria-label': 'Setelan', title: 'Setelan', onclick: bukaSetelan }, ikon('atur'))),
     h('div', { class: 'adegan' },
       h('button', { type: 'button', class: 'sapa', 'aria-label': 'Sapa Levian', onclick: disapa }, sosok.el),
@@ -34,8 +35,8 @@ export function panel(akar) {
     input, keluaran, wadah, sosok,
     onUbah(b, ada) {
       wadah.toggleAttribute('data-ada-balasan', ada);
-      const luas = !!b && (['konfirmasi', 'pilih'].includes(b.status) || b.details?.length > 0 || b.message.length > 90);
-      wadah.toggleAttribute('data-balasan-luas', luas);
+      const luas = ada && (!b || b.confirm || b.options?.length > 0 || b.details?.length > 0 || b.steps?.length > 1 || b.message.length > 90);
+      wadah.toggleAttribute('data-balasan-luas', !!luas);
     },
   });
   tombol.addEventListener('click', () => { perintah.kirim(input.value); input.focus(); });
@@ -65,10 +66,11 @@ export function panel(akar) {
   for (const e of ['pointermove', 'keydown', 'focusin']) wadah.addEventListener(e, bangun, { passive: true });
   bangun();
 
-  function bukaSetelan() {
-    if (bridge()?.open_view) panggil('open_view', 'settings');
-    else location.search = '?view=settings';
+  function buka(jendela) {
+    if (bridge()?.open_view) panggil('open_view', jendela);
+    else location.search = `?view=${jendela}`;
   }
+  function bukaSetelan() { buka('settings'); }
 
   let timerJam;
   let hari = new Date().toDateString();

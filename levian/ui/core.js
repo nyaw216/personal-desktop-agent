@@ -49,6 +49,42 @@ export async function api(method, path, body) {
   return data;
 }
 
+/** Perintah yang prosesnya mengalir: `saatIni` menerima tiap kejadian, hasil akhirnya dikembalikan. */
+export async function alir(path, body, saatIni) {
+  let res;
+  try {
+    res = await fetch(path, {
+      method: 'POST',
+      headers: { 'X-Levian-Token': await ambilToken(), 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new Galat('Levian tidak menjawab.', 'Pastikan Levian masih jalan, lalu coba lagi.');
+  }
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    throw new Galat(data?.friendly_reason ?? 'Levian tidak bisa memproses itu.', data?.suggested_action ?? 'Coba lagi sebentar lagi.');
+  }
+  const baca = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let sisa = '';
+  let hasil = null;
+  try {
+    for (;;) {
+      const { value, done } = await baca.read();
+      if (done) break;
+      const baris = (sisa + value).split('\n');
+      sisa = baris.pop();
+      for (const b of baris) {
+        const kejadian = JSON.parse(b);
+        if (kejadian.type === 'akhir') hasil = kejadian.reply;
+        else saatIni?.(kejadian);
+      }
+    }
+  } catch { /* terputus di tengah: hasilnya tetap tersimpan di obrolan */ }
+  if (!hasil) throw new Galat('Jawabannya terputus di tengah jalan.', 'Lihat obrolannya sebentar lagi; yang sudah dikerjakan tetap tercatat.');
+  return hasil;
+}
+
 // Satu-satunya pembuat elemen: teks selalu lewat textContent.
 export function h(tag, props = {}, ...anak) {
   const el = document.createElement(tag);
@@ -74,6 +110,14 @@ const JALUR = {
   atur: 'M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4',
   kirim: 'M19 6v5a3 3 0 0 1-3 3H6M10 10l-4 4 4 4',
   info: 'M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
+  titik: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
+  putar: 'M12 4a8 8 0 1 0 8 8',
+  tambah: 'M12 5v14M5 12h14',
+  menu: 'M4 7h16M4 12h16M4 17h16',
+  sampah: 'M5 7h14M10 7V4.500h4V7M7 7l1 13h8l1-13',
+  henti: 'M8 8h8v8H8z',
+  obrolan: 'M5 5h14v11h-8l-4 4v-4H5z',
+  naik: 'M12 19V6M6.500 11.500L12 6l5.500 5.500',
   keluar: 'M14 5h5v5M19 5l-8 8M10 6H5v13h13v-5',
 };
 

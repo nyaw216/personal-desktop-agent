@@ -2,8 +2,9 @@ import { panel } from './panel.js';
 import { bar } from './bar.js';
 import { card } from './card.js';
 import { settings } from './settings.js';
+import { obrolan } from './obrolan.js';
 
-const TAMPILAN = { panel, bar, card, settings };
+const TAMPILAN = { panel, bar, card, settings, chat: obrolan };
 const diminta = new URLSearchParams(location.search).get('view');
 const nama = Object.hasOwn(TAMPILAN, diminta) ? diminta : 'panel';
 

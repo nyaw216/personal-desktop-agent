@@ -79,13 +79,11 @@
 .adegan > .sapa { flex: none; border: 0; background: none; border-radius: 50%; padding: 0; line-height: 0; }
 .adegan .levian { width: 104px; height: 104px; }
 .balon { position: relative; flex: 1; min-width: 0; min-height: 0; max-height: calc(100% - var(--j3)); display: flex; flex-direction: column; margin-top: var(--j3); }
-.ucapan, .balon .balasan, .balon .galat, .balon .menunggu { border: 1px solid var(--garis); border-radius: 16px; background: var(--muka); padding: var(--j3) var(--j4); }
+.ucapan, .balon .balasan, .balon .galat { border: 1px solid var(--garis); border-radius: 16px; background: var(--muka); padding: var(--j3) var(--j4); }
 .balon::before { content: ""; position: absolute; left: -7px; top: 34px; width: 13px; height: 13px; background: var(--balon-isi, var(--muka)); border: solid var(--balon-garis, var(--garis)); border-width: 0 0 1px 1px; transform: rotate(45deg); z-index: 1; }
 .balon:has([data-status="gagal"], .galat) { --balon-isi: var(--buruk-samar); --balon-garis: var(--buruk); }
 .balon:has([data-status="konfirmasi"]) { --balon-isi: var(--bara-samar); --balon-garis: var(--bara); }
 .balon .balasan:is([data-status="konfirmasi"], [data-status="gagal"]), .balon .galat { background: var(--balon-isi); border-color: var(--balon-garis); }
-.balon .balasan[data-status="ditolak"] { border-style: solid; border-color: var(--garis); background: var(--muka); }
-.balon .menunggu { color: var(--redup); }
 .ucapan h1 { font-size: 18px; }
 .ucapan .status { margin: 0; min-height: 28px; padding: 0; max-width: 100%; }
 .balon .keluaran:not(:empty) + .ucapan { display: none; }

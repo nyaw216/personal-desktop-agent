@@ -12,7 +12,7 @@ export function bar(akar) {
   const keluaran = h('div', { class: 'keluaran', 'aria-live': 'polite' });
   const wadah = h('main', { class: 'bar' },
     h('div', { class: 'komposer' }, sosok.el, input, privat, h('kbd', { class: 'petunjuk', text: 'Esc' }), tombol,
-      h('button', { type: 'button', class: 'tombol-ikon', 'aria-label': 'Setelan', title: 'Setelan', onclick: () => { panggil('open_view', 'settings'); sembunyi(); } }, ikon('atur'))),
+      h('button', { type: 'button', class: 'tombol-ikon', 'aria-label': 'Buka obrolan', title: 'Buka obrolan', onclick: () => { panggil('open_view', 'chat'); sembunyi(); } }, ikon('obrolan'))),
     keluaran);
   akar.replaceChildren(wadah);
 
@@ -75,7 +75,7 @@ export function bar(akar) {
     focus() {
       clearTimeout(timerTutup);
       // Jawaban lama yang sudah beres dibuang; yang masih menunggu keputusan atau gagal tetap terlihat.
-      if (['selesai', 'ditolak'].includes(perintah.balasan?.status)) { input.value = ''; perintah.bersih(); }
+      if (['selesai', 'ditolak', 'ngobrol'].includes(perintah.balasan?.status)) { input.value = ''; perintah.bersih(); }
       input.focus();
       input.select();
     },
