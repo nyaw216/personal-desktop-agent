@@ -120,10 +120,12 @@ def read(text: str, catalog: Catalog, folder: Finder | None = None) -> Lesson | 
 _PACKED = re.compile(r"\b(?:paket|mode|rutinitas|shortcut|perintah|kegiatan)\b(?:\s+(?:kerja(?:an)?|app|aplikasi|baru))?\s+(?:(?:pas|buat|untuk|kalau|kalo|namanya|bernama)\s+)*[\"'“‘]?([\w +-]{2,40}?)[\"'”’]?\s*[?.,:;]*\s*(?:yang\s+|yg\s+)?(?:isinya|isi|berisi)\b(?!\s*(?:apa|mana))", re.I)
 
 
-def packed(text: str) -> str:
-    """Nama kegiatan dari "bikin paket pas mau gambar, isinya photoshop sama illustrator"."""
+def packed(text: str) -> tuple[str, str] | None:
+    """(nama kegiatan, isinya) dari "bikin paket pas mau gambar, isinya photoshop sama illustrator"."""
     m = _PACKED.search(text)
-    return (wanted(m[1]) or m[1]).strip() if m and words(m[1]) else ""
+    if not m or not words(m[1]):
+        return None
+    return (wanted(m[1]) or m[1]).strip(), re.split(r"[.,;!?]|\b(?:tapi|biar|supaya|soalnya)\b", text[m.end():])[0].strip()
 
 
 _ASKS_INSIDE = re.compile(r"\b(?:isi(?:nya)?|buka|dibuka|bukain|berisi|muat)\b[^.?!]{0,25}\b(?:apa(?:an)?|mana)\b|\b(?:apa(?:an)?)\s+(?:aja\s+|saja\s+)?(?:isi(?:nya)?|yang\s+(?:di)?buka)\b", re.I)

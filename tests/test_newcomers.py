@@ -208,3 +208,26 @@ def test_a_note_meant_for_another_app_says_where_it_went(office):  # noqa: F811
     office.catalog.app.append(Entry("sticky", "Sticky Notes", ("sticky notes",)))
     found = settle(Guess("catat", "beli sabun", source="otak"), "buatkan catatan di sticky notes: beli sabun", Scene(), office.catalog, office.now())
     assert "Sticky Notes" in work.note(office, found).message
+
+
+def test_the_quoted_name_in_a_schedule_request_is_the_task(office):  # noqa: F811
+    asked = levian(office)._without_request("Hapus jadwal tadi, terus buat ulang jadwal ngerjain 'Draf Orasi' buat besok jam 07.00 pagi. Bisa?")
+    assert asked.startswith("catat Draf Orasi besok") and "07.00" in asked
+
+
+def test_a_package_is_a_lesson_even_when_the_brain_only_chats(office):  # noqa: F811
+    asked = levian(office, say="Aku tidak bisa mengajari.").command("bisa bantu bikin paket kerjaan pas mau gambar? isinya buka ilstr sama spotify, tapi gue gatau caranya")
+    assert asked["status"] == "konfirmasi" and set(asked["details"]) == {"Adobe Illustrator 2025", "Spotify"}
+
+
+def test_dictated_text_is_kept_even_when_only_the_app_was_opened(office):  # noqa: F811
+    plan = completed(Plan(steps=(Guess("buka_app", "Spotify", source="otak"),)), "buatkan catatan di spotify, tuliskan: Beli sabun besok pagi.", office.catalog)
+    assert [(s.action, s.target) for s in plan.steps][0] == ("catat", "Beli sabun besok pagi")
+
+
+def test_a_deadline_said_twice_is_not_a_condition(office):  # noqa: F811
+    at = office.now().replace(hour=7, minute=0, second=0, microsecond=0) + timedelta(days=1)
+    office.memory.add_task("Draf Orasi", "", at, 0)
+    e = levian(office)
+    assert e._due_aside("buat ulang jadwal ngerjain 'Draf Orasi' buat besok jam 07.00 pagi") == "buat ulang jadwal ngerjain 'Draf Orasi'"
+    assert e._due_aside("jadwalin draf orasi, besok jam 9 aku kuliah") == "jadwalin draf orasi, besok jam 9 aku kuliah"

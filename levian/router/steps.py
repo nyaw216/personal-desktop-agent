@@ -83,6 +83,7 @@ _SHUTTING = re.compile(rf"\b(?:{_CLOSING}|udahan|sudahi|kelar|selesai|beres|kelu
 _PRESS = re.compile(rf"(?:(?:iya+|ya+|oke?|udah|udh|sudah|langsung|tolong|tlg|cepet(?:an)?|buruan)\s+)*(?:{_CLOSING}|klik|pencet|tekan|jalan(?:in|kan)|lakukan|lakuin)\b", re.I)
 _HURRY = PENGISI | SAMBUNG | set("buruan cepetan cepet cepat sekarang semua semuanya aja saja iya ya oke ok udah udh sudah langsung klik pencet tekan tombol tombolnya appnya aplikasinya app apps aplikasi tolong tlg itu yang".split())
 _ONE_SOUND = re.compile(r"\b(?:hanya|cuma|cuman|khusus)\b.*\b(?:musik|lagu|app|aplikasi|game|spotify|discord)\w*|\b(?:musik|lagu|app|aplikasi|game|spotify|discord)(?:nya)?\s+(?:aja|saja|doang)\b|\byang\s+lain(?:nya)?\s+(?:jangan|biarin|tetap|tetep)", re.I)
+_DICTATED = re.compile(r"\b(?:tulis|ketik|isi)(?:kan|in|nya)?\s*:\s*(.{3,})", re.I)
 _NEW_NOTE = re.compile(r"\b(?:buat|bikin)(?:in|kan)?\s+(?:(?:aku|saya|gue|gw|satu|sebuah)\s+)*catatan\b.*?\b(?:(?:ber)?judul(?:nya)?|(?:ber)?isi(?:nya)?|tentang|soal|bahwa)\b\W*(.{3,})", re.I)
 _BARE_FILE = PENGISI | SAMBUNG | set("file berkas dokumen slide ppt pptx powerpoint pdf doc docx xls xlsx nya filenya di".split())
 _EMPTY = (PENGISI | SAMBUNG | set("oke ok eh yaudah yaudahlah ah wes udah jadinya".split())) - set("buka bukain open tutup close app aplikasi tadi itu lagi".split())
@@ -241,7 +242,7 @@ def names(items: Any) -> str:
 
 def _that_window(piece: str, windows: list[Item]) -> Item | None:
     """Jendela yang tadi dibuka Levian: "pdf-nya", "file nielsen", "folder materi"."""
-    said = [w for w, _, _ in tokens(piece) if w not in PENGISI | SAMBUNG and w not in ("jendela", "window", "kebuka", "terbuka", "dibuka", "tadinya")]
+    said = [w for w, _, _ in tokens(piece.replace("_", " ")) if w not in PENGISI | SAMBUNG and w not in ("jendela", "window", "kebuka", "terbuka", "dibuka", "tadinya")]
     hits = [i for i in windows if said and all(any(w == n or len(w) > 3 and n.startswith(w[:-3] if w.endswith("nya") else w) for n, _, _ in tokens(i.label.replace("_", " "))) for w in said)]
     return hits[-1] if hits else None
 
@@ -285,6 +286,8 @@ def _group(step: Guess, text: str, scene: Scene, catalog: Catalog) -> Command | 
     doc = next((i for i in reversed(scene.recent) if i.kind == "jendela"), None)
     if doc and _DOCUMENT.search(text) and all(not _mentioned(i, text, catalog) for i in named if i.kind == "app") and not any(i.kind == "jendela" for i in named) and not _KEEP.search(text):
         named, missing = [doc], []  # "tutup pdf-nya": app pembacanya boleh tidak dikenal
+    if missing and not named and closing and _CLOSE_FOLDER.search(text):
+        return Question(f"Folder \"{missing[0]}\" sepertinya tidak sedang terbuka. Kalau yang dimaksud semua jendela folder, bilang \"tutup file explorer\".", needs="nama")
     if missing and not named:
         return Question(f"Aku tidak menemukan \"{missing[0]}\" di laptop ini. Coba sebut nama appnya seperti di Start Menu.", needs="nama")
     if closing and not any(i.label == "File Explorer" for i in named) and _CLOSE_FOLDER.search(text) and all(not _mentioned(i, text, catalog) for i in named) and not any(i.kind == "jendela" for i in named):
@@ -510,8 +513,10 @@ def completed(plan: Plan, text: str, catalog: Catalog) -> Plan:
     """Permintaan yang jelas tertulis ("... sekalian tutup steam") tetapi terlewat oleh otak ditambahkan kembali."""
     if not plan.steps and _SAFE_TO_LEAVE.search(text):  # soal pekerjaan yang bisa hilang diperiksa, bukan dikira-kira
         return replace(plan, steps=(Guess("status_git", source="otak"),), say="")
-    if plan.steps and all(s.action in OPENS.values() for s in plan.steps) and (name := packed(text)):  # "bikin paket pas mau gambar, isinya X sama Y" mengajari, bukan minta dibukakan
-        return replace(plan, steps=(Guess(LESSON, name, using=", ".join(s.target for s in plan.steps), source=plan.steps[0].source),), say="")
+    if all(s.action in OPENS.values() for s in plan.steps) and (lesson := packed(text)):  # "bikin paket pas mau gambar, isinya X sama Y" mengajari, bukan minta dibukakan
+        return replace(plan, steps=(Guess(LESSON, lesson[0], using=", ".join(s.target for s in plan.steps) or lesson[1], source="otak"),), say="")
+    if any(s.action == "buka_app" for s in plan.steps) and not any(s.action in ("catat", "tambah_tugas", "ingatkan") for s in plan.steps) and (note := _DICTATED.search(text)):
+        plan = replace(plan, steps=(Guess("catat", note[1].strip(" .\"'"), source="otak"), *plan.steps), say="")  # menulis di dalam app lain tidak bisa, jadi isinya disimpan di catatan Levian
     covered = {i for s in plan.steps for field in (s.target, s.exclude, s.using) for _, i in _names(field, catalog, "app")}
     live, source = orders(text), plan.steps[0].source if plan.steps else "otak"
     # bagian yang memang meminta foldernya sendiri dibuka, bukan sekadar menyebut letak file

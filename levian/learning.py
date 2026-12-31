@@ -121,7 +121,8 @@ class Learning:
         """Ajaran yang ditangkap otak dari kalimat bebas. Yang ikut hanya benda yang memang disebut user, dan tetap menunggu satu persetujuan."""
         name = step.target.strip(" .,!?\"'“”‘’")
         spoken = re.findall(r"[a-z]+", text.lower())
-        items = tuple(i for i in routines.steps_in(step.using, self.ctx.catalog, self._folder)[0] if i.kind == "folder" or i.id in text.lower() or steps._mentioned(i, text, self.ctx.catalog) or any(routines.short_for(w, i.label) for w in spoken))
+        found, unknown = routines.steps_in(step.using, self.ctx.catalog, self._folder)
+        items = tuple(i for i in (*found, *self._decoded(unknown)) if i.kind == "folder" or i.id in text.lower() or steps._mentioned(i, text, self.ctx.catalog) or any(routines.short_for(w, i.label) for w in spoken))
         if not items and _JUST_NOW.search(text):
             items = self._just_opened()
         if routines.words(name) and items:
@@ -131,10 +132,16 @@ class Learning:
         self._learning = (name, time.monotonic() + TOKEN_LIFE, self._built_in(name))
         return self._reply("pilih", f"Boleh. Yang dibuka untuk \"{name[:60]}\" apa saja? Sebut app, situs, atau foldernya, nanti kuingat.")
 
+    def _decoded(self, unknown: str) -> tuple[Item, ...]:
+        """"ps ai" menjadi Photoshop dan Illustrator, bila singkatannya hanya cocok dengan satu app di laptop ini."""
+        return tuple(Item("app", fit[0].id, fit[0].label) for w in unknown.split() if len(fit := [e for e in self.ctx.catalog.app if routines.short_for(w, e.label)]) == 1)
+
     def _by_brain(self, text: str, lesson: routines.Lesson) -> dict[str, Any] | None:
         """Ajaran yang nama appnya tidak dikenal aturan, misalnya "ps sama ai". Otak menebak appnya, dan setiap kata asing harus memang singkatan dari salah satunya."""
         if {"tutup", "tutupin", "close"} & set(lesson.unknown.lower().split()):
             return None
+        if len(guessed := self._decoded(lesson.unknown)) == len(lesson.unknown.split()):
+            return self._propose(routines.Lesson(lesson.phrase, tuple(dict.fromkeys((*lesson.steps, *guessed))), adds=lesson.adds))
         plan, _ = self._think(text)
         meant = ", ".join(s.using or s.target for s in plan.steps if s.action == LESSON or s.action in routines.OPENS.values()) if plan else ""
         items = tuple(dict.fromkeys((*lesson.steps, *(i for i in routines.steps_in(meant, self.ctx.catalog, self._folder)[0] if any(routines.short_for(w, i.label) for w in lesson.unknown.split())))))
@@ -303,6 +310,8 @@ class Learning:
         if _OTHER_DEED.match(text) or text.endswith("?"):
             return None
         items, unknown = routines.steps_in(text, self.ctx.catalog, self._folder)
+        if unknown and len(guessed := self._decoded(unknown)) == len(unknown.split()):
+            items, unknown = tuple(dict.fromkeys((*items, *guessed))), ""
         if not items or unknown and len(unknown.split()) > 2:
             return None
         if unknown:  # satu nama meleset: user cukup menyebut ulang

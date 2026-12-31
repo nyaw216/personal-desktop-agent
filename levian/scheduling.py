@@ -48,6 +48,7 @@ _NO_NAME = set("semua semuanya agenda agendaku kegiatan kegiatanku aktivitas ker
 """Kata di sekitar permintaan jadwal yang bukan nama acaranya."""
 
 
+_CALLED = re.compile(r"[\"'“‘](\w[^\"'“”‘’]{2,60})[\"'”’]")
 _CHATTER = re.compile(r"\b(?:makasih|makasi|terima ?kasih|thanks|thank you|thx|nah|nih|oke?|sip+|mantap|levian|lev|halo|hai|eh|target(?:nya)?|selesai|kelar|beres|harus|udah|sudah|jadi|(?:di)?kumpul\w*|deadline(?:nya)?|tenggat(?:nya)?|dl)\b", re.I)
 
 
@@ -96,6 +97,7 @@ class Scheduling:
             return self._reply("ngobrol", told + (" Kalau usulnya sudah cocok, bilang \"oke\"." if draft else ""))
         if _PAPER.search(text):
             return None
+        text = self._due_aside(text)
         if draft and not _OTHER.search(text) and self._wish(text):
             return self._start(Command("susun_jadwal", text=agenda.said_after(draft[1], text)), text)
         if one := self._asked_when(text):
@@ -116,6 +118,17 @@ class Scheduling:
             return self._start(Command("susun_jadwal", text=agenda.said_after(Command("susun_jadwal"), "")), text)
         return None
 
+    def _due_aside(self, text: str) -> str:
+        """"Jadwalin draf orasi buat besok jam 7" padahal tenggatnya memang itu: yang diulang tenggatnya, bukan syarat jam kerja."""
+        for part in filter(None, map(str.strip, _PARTS.split(text))):
+            row, at = agenda._mentioned(self.ctx, part, self.ctx.memory.tasks()), timeparse.parse(part, self.ctx.now()) if timeparse.has_clock(part) else None
+            if row and at and at.isoformat(timespec="minutes") == row["due"][:16]:
+                bare = part
+                for a, b, *_ in sorted(timeparse.find(part), reverse=True):
+                    bare = f"{bare[:a].rstrip()} {bare[b:].lstrip()}"
+                text = text.replace(part, re.sub(r"\s+(?:buat|untuk|pada|di)\s*$", "", bare.strip()))
+        return text
+
     def _busy(self, text: str) -> bool:
         """"Besok aku ngapain aja?" padahal hari itu memang ada isinya. Tanpa isi, itu obrolan biasa."""
         if not _DOING.search(text):
@@ -129,18 +142,20 @@ class Scheduling:
 
     def _sorted(self, text: str) -> tuple[str, str]:
         """(tugas baru, permintaan dan syarat jadwal) dari satu pesan."""
-        now, kept, rest, found = self.ctx.now(), [], [], False
+        now, kept, rest, fresh = self.ctx.now(), [], [], []
         for part in filter(None, map(str.strip, _PARTS.split(text))):
             days, asks = timeparse.days(part, now), bool(_ARRANGE.search(part))
             known = agenda._mentioned(self.ctx, part, self.ctx.memory.tasks())
             new = bool(timeparse.find(part)) and bool(_DUE.search(part) or not asks and (planner.kind(part) or _EXAM.search(part))) and not (known and any(d.isoformat() == known["due"][:10] for d in days))
             if not asks and planner.read(part, now):
                 new = False
-            found |= new
+            if not known and asks and timeparse.find(part) and (called := _CALLED.search(part)):  # "buat ulang jadwal ngerjain 'Draf Orasi' buat besok jam 7"
+                part, new = f"{called[1]} {' '.join(part[a:b] for a, b, *_ in timeparse.find(part))}", True
+            fresh += [part] if new else []
             (kept if new or not asks and not planner.read(part, now) else rest).append(part)
-        if not found:
+        if not fresh:
             return "", text
-        named = [p for p in kept if _subject(p) or timeparse.find(p)] if any(map(_subject, kept)) else []
+        named = [p for p in kept if timeparse.find(p) or _subject(p) and not re.match(r"\W*(?:hapus|batal|buang|coret)", p, re.I)] if any(map(_subject, fresh)) else []
         if not named and (what := next((s for p in rest if _ARRANGE.search(p) and (s := _subject(p))), "")):  # "jadwal buat draf orasi, targetnya besok pagi"
             named = [what, *(p for p in kept if timeparse.find(p))]
         return ", ".join(named or kept), ", ".join(rest)
