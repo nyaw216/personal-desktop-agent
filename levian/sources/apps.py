@@ -29,11 +29,19 @@ _EDITION = re.compile(r"\(.*?\)|\b(?:v?\d+(?:\.\d+)+|20\d\d|x64|x86|64-bit|32-bi
 EXPLORER = "Microsoft.Windows.Explorer"
 _SETTINGS = {
     "quiethours": ("Setelan Jangan Ganggu", ("mode jangan ganggu", "do not disturb", "dnd", "focus assist")), "notifications": ("Setelan Notifikasi", ("pengaturan notifikasi",)),
-    "network-wifi": ("Setelan Wi-Fi", ("pengaturan wifi", "setting wifi")), "bluetooth": ("Setelan Bluetooth", ("pengaturan bluetooth", "setting bluetooth")),
+    "network-wifi": ("Setelan Wi-Fi", ("setelan wifi", "pengaturan wifi", "setting wifi")), "bluetooth": ("Setelan Bluetooth", ("pengaturan bluetooth", "setting bluetooth")),
     "display": ("Setelan Layar", ("kecerahan layar", "brightness", "resolusi layar")), "sound": ("Setelan Suara", ("pengaturan suara", "setting audio")),
     "powersleep": ("Setelan Daya", ("pengaturan baterai", "setting baterai")), "appsfeatures": ("Daftar App Terpasang", ("uninstall app", "copot app")),
     "windowsupdate": ("Windows Update", ("update windows",)),
+    "storagesense": ("Setelan Penyimpanan", ("storage", "penyimpanan", "disk")), "printers": ("Setelan Printer", ("printer",)), "mousetouchpad": ("Setelan Touchpad", ("touchpad",)),
+    "mousepointer": ("Setelan Mouse", ("mouse", "kursor")), "typing": ("Setelan Keyboard", ("keyboard",)), "nightlight": ("Setelan Cahaya Malam", ("night light", "cahaya malam", "mode malam")),
+    "personalization-background": ("Setelan Wallpaper", ("wallpaper", "latar belakang")), "colors": ("Setelan Warna", ("dark mode", "mode gelap", "tema")), "taskbar": ("Setelan Taskbar", ("taskbar",)),
+    "defaultapps": ("Setelan App Bawaan", ("default app", "app bawaan")), "startupapps": ("Setelan App Startup", ("startup", "app startup")), "dateandtime": ("Setelan Tanggal dan Jam", ("jam", "tanggal", "waktu")),
+    "regionlanguage": ("Setelan Bahasa", ("bahasa",)), "network-vpn": ("Setelan VPN", ("vpn",)), "network-mobilehotspot": ("Setelan Hotspot", ("hotspot",)), "network-airplanemode": ("Setelan Mode Pesawat", ("mode pesawat",)),
+    "privacy-microphone": ("Setelan Izin Mikrofon", ("mikrofon", "mic")), "privacy-webcam": ("Setelan Izin Kamera", ("kamera", "webcam")), "about": ("Setelan Tentang Laptop", ("spesifikasi", "about")),
 }
+_BY_TOPIC = frozenset(list(_SETTINGS)[list(_SETTINGS).index("storagesense"):])
+"""Sebutannya kata sehari-hari ("jam", "mouse"), jadi hanya dikenali bila didahului "setelan" atau "pengaturan"."""
 """Halaman Setelan Windows. Levian tidak mengubah isinya, hanya membukakan halamannya."""
 
 
@@ -90,7 +98,7 @@ def apart(apps: dict[str, App]) -> dict[str, App]:
 
 def entries(apps: dict[str, App], extra: dict[str, list[str]]) -> list[Entry]:
     personal = {k.lower(): tuple(v) for k, v in extra.items() if isinstance(v, list)}
-    pages = {name.lower(): nick for name, nick in _SETTINGS.values()}
+    pages = {name.lower(): tuple(f"{said} {n}" for n in nick for said in ("setelan", "pengaturan", "setting", "settings")) if page in _BY_TOPIC else nick for page, (name, nick) in _SETTINGS.items()}
     return [Entry(a.id, a.name, tuple(dict.fromkeys((*_NICK.get(a.name.lower(), ()), *pages.get(a.name.lower(), ()), *personal.get(a.name.lower(), ()), *_shorter(a.name))))) for a in apps.values()]
 
 

@@ -54,6 +54,8 @@ class Outcome:
     """Sebagian berhasil. Tidak boleh dilaporkan sebagai selesai."""
     plan: tuple[dict[str, Any], ...] = ()
     """Jadwal per hari, bila jawabannya sebuah jadwal."""
+    content: str = ""
+    """Bahan untuk otak lokal, tidak ditampilkan: isi berkas, atau keterangan yang terlalu rinci untuk layar."""
 
 
 @dataclass(frozen=True)

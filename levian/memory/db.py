@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS corrections(id INTEGER PRIMARY KEY, at TEXT NOT NULL,
 CREATE TABLE IF NOT EXISTS sessions(boot TEXT PRIMARY KEY, at TEXT NOT NULL, apps TEXT NOT NULL, project TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS routines(id INTEGER PRIMARY KEY, at TEXT NOT NULL, key TEXT NOT NULL UNIQUE, label TEXT NOT NULL, steps TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS opens(id INTEGER PRIMARY KEY, at TEXT NOT NULL, app TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS facts(id INTEGER PRIMARY KEY, at TEXT NOT NULL, text TEXT NOT NULL UNIQUE);
 CREATE TABLE IF NOT EXISTS choices(text TEXT PRIMARY KEY, at TEXT NOT NULL, action TEXT NOT NULL, item TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS chats(id INTEGER PRIMARY KEY, at TEXT NOT NULL, title TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY, chat INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE, at TEXT NOT NULL, role TEXT NOT NULL, text TEXT NOT NULL, data TEXT NOT NULL DEFAULT '{}');
@@ -94,6 +95,17 @@ class Memory:
             self._db.execute("UPDATE cards SET state='selesai' WHERE source LIKE ? OR source LIKE ?", (f"tenggat-{int(task_id)}-%", f"jadwal-{int(task_id)}-%"))
             self._db.execute("DELETE FROM blocks WHERE task=? AND start>?", (task_id, datetime.now().isoformat()))
             return self._db.execute("UPDATE tasks SET done_at=? WHERE id=? AND done_at IS NULL", (datetime.now().isoformat(), task_id)).rowcount == 1
+
+    # Fakta tentang user, dari ceritanya sendiri. Tidak kedaluwarsa; user yang menghapusnya.
+    def facts(self) -> list[dict[str, Any]]:
+        return self._run("SELECT * FROM facts ORDER BY id")
+
+    def add_fact(self, text: str, now: datetime) -> None:
+        self._run("INSERT INTO facts(at,text) VALUES(?,?) ON CONFLICT(text) DO UPDATE SET at=excluded.at", now.isoformat(), scrub(text))
+        self._run("DELETE FROM facts WHERE id NOT IN (SELECT id FROM facts ORDER BY id DESC LIMIT 200)")
+
+    def delete_fact(self, fact_id: int) -> None:
+        self._run("DELETE FROM facts WHERE id=?", fact_id)
 
     # Jadwal pengerjaan
     def blocks(self) -> list[dict[str, Any]]:

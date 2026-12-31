@@ -22,8 +22,12 @@ from levian.privacy import egress
 
 log = logging.getLogger("levian")
 _IDLE_SECONDS = 300
-_LONGEST = 60
+_LONGEST = 90
 """Detik. Laptop tanpa GPU menulis pelan, tetapi tidak boleh menggantung."""
+_ROOM = 20_480
+"""Token. Perintah sistem dan nama benda di laptop sekitar 10 ribu; sisanya untuk obrolan, isi berkas, dan jawaban."""
+_WORDS = 1400
+"""Token untuk satu jawaban. Cukup untuk rencana belajar tiga minggu."""
 
 
 @dataclass(frozen=True)
@@ -92,7 +96,7 @@ class LocalBrain:
         for place in ((), (), ("--device", "none")):  # port acak bisa kebetulan terpakai; percobaan terakhir tanpa GPU, untuk laptop yang GPU-nya tidak ada atau penuh
             self._port = 20000 + secrets.randbelow(29000)
             self._process = subprocess.Popen(
-                [str(self._engine), "-m", str(self.path), "--host", "127.0.0.1", "--port", str(self._port), "-ngl", "99", "-c", "8192", "-np", "1",
+                [str(self._engine), "-m", str(self.path), "--host", "127.0.0.1", "--port", str(self._port), "-ngl", "99", "-c", str(_ROOM), "-np", "1",
                  "--no-webui", "--jinja", "--reasoning-budget", "0", "--log-disable", *place],
                 env={**_clean_environment(), "LLAMA_API_KEY": self._key}, cwd=self._engine.parent, creationflags=subprocess.CREATE_NO_WINDOW,
                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -119,7 +123,7 @@ class LocalBrain:
         raw, deadline = "", time.monotonic() + _LONGEST
         for piece in egress.loopback_stream(self._port, "/v1/chat/completions", {
             "messages": [{"role": "system", "content": prompt.system() + self.names()}, {"role": "user", "content": text}],
-            "temperature": 0, "max_tokens": 600, "cache_prompt": True, "chat_template_kwargs": {"enable_thinking": False},
+            "temperature": 0, "max_tokens": _WORDS, "cache_prompt": True, "chat_template_kwargs": {"enable_thinking": False},
             "response_format": {"type": "json_schema", "json_schema": {"name": "rencana", "strict": True, "schema": schema}},
         }, timeout, self._key):
             raw += piece

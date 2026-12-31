@@ -28,6 +28,9 @@ _SHOW = re.compile(rf"\b(?:lihat|liat|tampil(?:in|kan)|cek|gimana|apa|mana|show|
 _PARTS = re.compile(r"[,;.\n]+(?=\s|$)|\b(?:terus|trus|trs|tolong|sekalian|dan tolong)\b", re.I)
 _PAPER = re.compile(r"\b(?:gantt|tabel|excel|word|pdf|file|spreadsheet|folder|di google|di internet|kereta|bola|bus|pesawat|film|bioskop|sholat|salat|imsak(?:iyah)?)\b|\b(?:di|dalam|dari)\s+(?:dokumen|berkas)\b", re.I)
 """Jadwal yang bukan pembagian waktu user: dokumen, jadwal bola, jadwal kereta."""
+_IDEA = re.compile(r"\b(?:rencana|planning|plan)(?:ku|nya)?\b", re.I)
+_RECORDED = re.compile(r"\b(?:tugas\w*|deadline|tenggat|(?:di|ter)?jadwal\w*|agenda\w*|timeline|kerjaan\w*|minggu ini|hari ini|besok|malam ini)\b", re.I)
+"""Rencana yang membagi waktu tugas yang tercatat. "Rencana biar lulus dengan nilai A" minta dipikirkan, bukan dijadwalkan."""
 _ACCEPT = re.compile(r"(?:(?:oke?|ya+|sip+|nah|gas|udah)[\s,]+)*(?:pak[ae]i?|simp[ae]n|save|terapkan|cocok|mantap|pas|bagus|deal|fix)(?:in|kan)?(?:[\s,]+(?:itu|ini|yang|jadwal(?:nya)?|aja|dong|deh|ya|banget|udah|tuh|semua(?:nya)?))*[\s.!]*", re.I)
 _ADDS = re.compile(r"\b(?:di)?(?:tambah|catat|catet|masuk|tulis|ingat|inget|input)(?:in|kan)?\b|\b(?:buka|tutup)(?:in|kan)?\b", re.I)
 _DUE = re.compile(r"\b(?:deadline|dl|tenggat|due|(?:di|ke)?kumpul\w*|ngumpul\w*)\b", re.I)
@@ -273,7 +276,7 @@ class Scheduling:
 
     @staticmethod
     def _asks_schedule(text: str) -> bool:
-        return bool(_ARRANGE.search(_ALREADY.sub(" ", text))) and not _on_paper(text)
+        return bool(_ARRANGE.search(_ALREADY.sub(" ", text))) and not _on_paper(text) and not (_IDEA.search(text) and not _RECORDED.search(text))
 
     @staticmethod
     def _one_event(text: str) -> bool:

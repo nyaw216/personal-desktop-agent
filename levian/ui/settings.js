@@ -34,6 +34,7 @@ export function settings(akar) {
       if (pesanBeres) kabar.textContent = pesanBeres;
     } catch (err) {
       galat.replaceChildren(galatKotak(err));
+      galat.scrollIntoView({ block: 'center' });  // tombolnya bisa jauh di bawah, dan kegagalan yang tidak terlihat dikira berhasil
     } finally {
       if (pemicu) pemicu.disabled = false;
       await muat();

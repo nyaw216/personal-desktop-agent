@@ -1,0 +1,84 @@
+"""Isi berkas sebagai teks biasa, untuk dibaca otak lokal. Isinya data dari luar: tidak pernah dijalankan dan tidak pernah dianggap perintah."""
+
+from __future__ import annotations
+
+import html
+import re
+import zipfile
+from pathlib import Path
+
+from levian.sources.study import CODE
+
+LIMIT = 400_000
+"""Huruf. Buku tebal pun cukup; sisanya diabaikan."""
+_LARGEST = 60_000_000
+_PAGES = 80
+_OFFICE = {".docx": r"word/document\.xml", ".pptx": r"ppt/slides/slide\d+\.xml", ".odt": r"content\.xml", ".odp": r"content\.xml"}
+_PLAIN = CODE | {f".{s}" for s in "md txt csv tsv json xml yaml yml toml log tex bib srt vtt html htm ipynb".split()}
+READABLE = {*_OFFICE, *_PLAIN, ".pdf", ".xlsx"}
+
+
+def text(path: Path) -> str:
+    """"" bila tidak ada teks yang bisa diambil: berkas rusak, terkunci, atau hanya gambar."""
+    suffix = path.suffix.lower()
+    try:
+        if suffix not in READABLE or path.stat().st_size > _LARGEST:
+            return ""
+        if suffix == ".pdf":
+            from pypdf import PdfReader
+
+            found = "\n".join(p.extract_text() or "" for p in PdfReader(path).pages[:_PAGES])
+        elif suffix in _PLAIN:
+            with path.open(encoding="utf-8", errors="ignore") as f:
+                found = f.read(LIMIT)
+        else:
+            with zipfile.ZipFile(path) as z:
+                found = _sheets(z) if suffix == ".xlsx" else "\n".join(_flowing(_part(z, n)) for n in _parts(z, _OFFICE[suffix]))
+    except Exception:  # pypdf dan zipfile melempar banyak tipe galat untuk berkas rusak
+        return ""
+    return re.sub(r"\n{3,}", "\n\n", re.sub(r"[ \t]+", " ", found)).strip()[:LIMIT]
+
+
+def _parts(z: zipfile.ZipFile, pattern: str) -> list[str]:
+    return sorted((n for n in z.namelist() if re.fullmatch(pattern, n)), key=lambda n: int((re.search(r"(\d+)\.xml", n) or [0, 0])[1]))
+
+
+def _part(z: zipfile.ZipFile, name: str) -> str:
+    with z.open(name) as f:  # dibaca sebatas perlu: berkas kecil bisa mengembang jadi raksasa
+        return f.read(LIMIT * 20).decode("utf-8", "ignore")
+
+
+def _flowing(xml: str) -> str:
+    """Tag dibuang tanpa pengurai XML, jadi entitas berantai di dalam berkas tidak punya arti."""
+    lines = re.sub(r"</(?:w:p|a:p|text:p|text:h)>|<(?:w:br|a:br)[^>]*>", "\n", xml)
+    return html.unescape(re.sub(r"<[^>]+>", "", re.sub(r"<w:tab[^>]*>", " ", lines))).strip()
+
+
+def _sheets(z: zipfile.ZipFile) -> str:
+    shared = [_flowing(s) for s in re.findall(r"<si>(.*?)</si>", _part(z, "xl/sharedStrings.xml"), re.S)] if "xl/sharedStrings.xml" in z.namelist() else []
+    rows = []
+    for name in _parts(z, r"xl/worksheets/sheet\d+\.xml"):
+        for row in re.findall(r"<row\b[^>]*>(.*?)</row>", _part(z, name), re.S):
+            cells = []
+            for kind, body in re.findall(r"<c\b([^>]*?)(?:/>|>(.*?)</c>)", row, re.S):
+                value = m[1] if (m := re.search(r"<v>(.*?)</v>", body, re.S)) else _flowing(body)
+                cells.append(shared[int(value)] if 't="s"' in kind and value.isdigit() and int(value) < len(shared) else html.unescape(value))
+            if any(cells):
+                rows.append(" | ".join(c for c in cells if c))
+    return "\n".join(rows)
+
+
+def excerpt(whole: str, question: str, limit: int) -> str:
+    """Awal berkas dan bagian yang kata-katanya ditanyakan, sesuai urutan aslinya, bila isinya tidak muat semua."""
+    if len(whole) <= limit:
+        return whole
+    size = 700
+    pieces = [whole[n:n + size] for n in range(0, len(whole), size)]
+    asked = {w for w in re.findall(r"\w{3,}", question.lower())}
+    worth = sorted(range(2, len(pieces)), key=lambda n: (-len(asked & set(re.findall(r"\w{3,}", pieces[n].lower()))), n))
+    chosen = sorted({0, 1, *worth[:max(0, limit // size - 2)]})
+    out, last = [], -1
+    for n in chosen:
+        out.append(("" if n == last + 1 else "\n[...]\n") + pieces[n])
+        last = n
+    return "".join(out)

@@ -53,14 +53,20 @@ ACTIONS: dict[str, ActionSpec] = {
     "cari_web": ActionSpec("Mencari sesuatu di internet lewat browser. Target: yang dicari."),
     "putar_lagu": ActionSpec("Mencarikan lagu, artis, atau playlist tertentu di Spotify. Target: yang dicari."),
     "kunci_layar": ActionSpec("Mengunci layar laptop.", target="tidak"),
-    "serahkan_ke_claude": ActionSpec("Tugas berat: membuat, menulis ulang, memperbaiki kode, atau riset. Target: permintaan utuhnya.", permission="kuning"),
+    "serahkan_ke_claude": ActionSpec("Pekerjaan kode di proyek user: membuat atau memperbaiki program, skrip, atau website. Bukan untuk soal latihan, rencana, penjelasan, atau tulisan; itu kamu tulis sendiri di jawab. Target: permintaan utuhnya.", permission="kuning"),
+    "baca_file": ActionSpec("Membaca isi satu file (pdf, docx, pptx, xlsx, txt, md, kode) supaya kamu bisa merangkum atau menjawab dari isinya. Tidak membukanya di layar. Target: nama filenya."),
+    "hitung": ActionSpec("Menghitung angka atau selisih hari dengan tepat. Target: rumus berisi angka saja, atau satu tanggal."),
+    "ingat": ActionSpec("Mengingat satu fakta tentang user untuk obrolan berikutnya: orang di sekitarnya, kesukaan, kebiasaan, atau cara ia mau dijawab. Target: satu kalimat lengkap."),
+    "lupakan": ActionSpec("Melupakan satu hal dari daftar yang diingat tentang user. Target: hal yang dilupakan."),
 }
+BRAIN_ONLY = frozenset({"baca_file", "hitung", "ingat", "lupakan"})
+"""Hanya dipilih otak AI. Pengenal cepat tidak dilatih mengenalinya."""
 
 REFUSALS: dict[str, str] = {
     "tanya": "Maksudnya belum jelas atau bisa berarti beberapa hal.",
     "tidak_bisa": "Jelas maksudnya, tetapi tidak ada aksinya: mengirim pesan, membaca email, belanja, menghapus file, mengobrol, cuaca, dan lain-lain.",
 }
-LABELS: tuple[str, ...] = (*ACTIONS, *REFUSALS)
+LABELS: tuple[str, ...] = (*(a for a in ACTIONS if a not in BRAIN_ONLY), *REFUSALS)
 
 LESSON = "ingat_kegiatan"
 """Hanya bisa dipilih otak: bukan aksi di laptop, melainkan ajaran yang ditunjukkan dulu lalu disetujui user."""

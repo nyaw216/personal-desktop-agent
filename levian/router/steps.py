@@ -13,7 +13,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from levian.contracts import ACTIONS, LESSON, Catalog, Command, Guess, Item, Plan, Question
+from levian.contracts import ACTIONS, BRAIN_ONLY, LESSON, Catalog, Command, Guess, Item, Plan, Question
 from levian.planner import WORKING, begins, is_event, kind
 from levian.routines import OPENS, addresses, packed
 from levian.sources import study
@@ -33,6 +33,8 @@ class Scene:
     said: str = ""
     """Obrolan sebelumnya, dari user dan Levian."""
     playing: str = ""
+    found: str = ""
+    """Yang baru saja diperiksa di giliran ini."""
 
 
 FREE = frozenset({"buka_folder", "cek_app", "atur_suara", "cari_web", "kunci_layar", "putar_lagu"})
@@ -51,6 +53,7 @@ _CODE = re.compile(r"\b(?:kode|coding|fungsi|script|skrip|program|query|website|
 SOUNDS = (("berikutnya", r"\bberikut|\bnext|\bskip|\blewat|\bganti lagu"), ("sebelumnya", r"\bsebelum|\bprev|\bmundur|\bulang"), ("jeda", r"\bjeda|\bpause|\bstop|\bhenti|\bberhenti"),
           ("lanjut", r"\blanjut|\bplay|\bputar|\bresume"), ("bunyikan", r"\bbunyi|\bunmute|\bnyalain suara"), ("senyap", r"\bsenyap|\bmute|\bdiam|\bbisu|\bsilent"),
           ("naik", r"\bnaik|\bgede|\bbesar|\bkeras|\bkenceng|\btambah|\bup\b|\blouder"), ("turun", r"\bturun|\bkecil|\bpelan|\bkurang|\bdown\b|\blower"))
+_AMENDED = re.compile(r"\b(?:eh|kekecilan|kegedean|kebesaran|kekencengan|kepelanan|kurang|terlalu|lagi|dikit|sedikit)\b", re.I)
 _FILE_NAME = re.compile(rf"((?:[\w-]+\s+){{0,4}}[\w-]+)\.({study.NAMED})\b", re.I)
 _REMIND = re.compile(r"\b(?:ing[ae]t\w*|remind\w*|pengingat|alarm|timer|bangun\w*|colek\w*|panggil\w*|catat\w*|catet\w*|note)\b", re.I)
 _LISTED = re.compile(r"\b(?:tugas|kuis|tenggat|deadline|dobel|duplikat|daftar)\w*\b", re.I)
@@ -64,7 +67,7 @@ _FOLDER_NOISE = PENGISI | SAMBUNG | set("di ke pake pakai pakek dengan lewat dal
 _WHY_ASKED = re.compile(r"\b(?:kenapa|knp|napa|ngapa|kok|gimana|cara)\b", re.I)
 _ORDER = re.compile(rf"\b(?!di)(?:{_OPENING}|{_CLOSING}|cari(?:in|kan)|catat(?:in|kan)?|ing[ae]t(?:in|kan)|kecil(?:in|kan)|pasang(?:in|kan)?)\b", re.I)
 _TOLD = re.compile(r"\b(?:udah|udh|sudah|sdh|telah|tadi|td|kemar[ie]n|kmrn|pas|waktu|habis|abis|kalau|kalo|klo|makasih|thanks|trims|jangan|jgn|mau|bisa(?:nya)?\s+(?:kamu|lu|lo)?\s*apa)\b", re.I)
-_ASKS_HOW = re.compile(r"\b(?:gimana|cara(?:nya)?|pak[ae]i? apa|apa sih|apa itu|kenapa|knp|kok|berapa|brp|kapan)\b", re.I)
+_ASKS_HOW = re.compile(r"\b(?:lagi|sedang|udah|sudah|pernah)\s+(?:buka|tutup|cari)\s+(?:apa|file apa|app apa)\b|\b(?:gimana|cara(?:nya)?|pak[ae]i? apa|apa sih|apa itu|kenapa|knp|kok|berapa|brp|kapan)\b", re.I)
 _BROWSER = re.compile(r"\b(?:chrome|edge|firefox|brave|opera|browser)\b", re.I)
 _SITE_WORD = re.compile(r"\b(?:situs|website|web|halaman|laman)(?:nya)?\b", re.I)
 _PURPOSE = re.compile(r"\b(?:biar|supaya|agar|buat|untuk|soalnya|karena|krn|demi|sambil|gara-gara|karna)\b", re.I)
@@ -307,6 +310,8 @@ def _group(step: Guess, text: str, scene: Scene, catalog: Catalog) -> Command | 
     doc = next((i for i in reversed(scene.recent) if i.kind == "jendela"), None)
     if doc and _DOCUMENT.search(text) and all(not _mentioned(i, text, catalog) for i in named if i.kind == "app") and not any(i.kind == "jendela" for i in named) and not _KEEP.search(text):
         named, missing = [doc], []  # "tutup pdf-nya": app pembacanya boleh tidak dikenal
+    if scene.found and not _ALL.search(step.target) and (picked := [i for i in named if i.id not in safe and _mentioned(i, scene.found, catalog)]):
+        return Command(step.action, tuple(picked), source=step.source)  # dipilih setelah melihat hasilnya: "tutup yang paling berat, tapi jangan chrome" bukan "semua kecuali chrome"
     if missing and not named and closing and _CLOSE_FOLDER.search(text):
         return Question(f"Folder \"{missing[0]}\" sepertinya tidak sedang terbuka. Kalau yang dimaksud semua jendela folder, bilang \"tutup file explorer\".", needs="nama")
     if missing and not named:
@@ -353,6 +358,8 @@ def _free(step: Guess, text: str, catalog: Catalog) -> Command | Question:
         exact = re.search(r"\b(?:volume|vol|suara)\w*\D{0,20}?(\d{1,3})\b|\b(\d{1,3})\s*(?:%|persen)", text, re.I)
         if exact and not re.search(r"\d", target) and not re.search(r"\d\s*%?\s*(?:lagi|poin)|\bsebanyak\b", text, re.I):
             target = exact[1] or exact[2]  # "kecilkan ke 20" berarti 20, bukan turun sedikit
+        if exact and (after := [k for k, pattern in SOUNDS if k in ("naik", "turun") and _AMENDED.search(text, exact.end()) and re.search(pattern, text[exact.end():], re.I)]):
+            target = str(max(0, min(100, int(exact[1] or exact[2]) + (10 if after[-1] == "naik" else -10))))  # "volume 30, eh kekecilan, naikin dikit": koreksinya dihitung dari 30
         if heard and not set(heard) & set(meant) and not re.search(r"\d", target):
             target = heard[0]
     if ACTIONS[step.action].target == "wajib" and not target:
@@ -403,6 +410,9 @@ def own_times(wanted: list[Guess], text: str, now: datetime) -> list[Guess]:
         else:
             spans.append(s)
             tails.append("")
+    if len(spans) == 1:  # "jam 7 malem" yang disalin otak menjadi "jam 7"
+        said = timeparse.parse(" ".join(text[a:b] for a, b in spans[0]), now)
+        wanted = [replace(s, time=" ".join(text[a:b] for a, b in spans[0])) if said and s.action in ("ingatkan", "tambah_tugas") and s.source != "lokal" and s.time and (own := timeparse.parse(s.time, now)) and abs((own - said).total_seconds()) == 43_200 else s for s in wanted]
     noted = [n for n, s in enumerate(wanted) if s.action == "tambah_tugas" and s.source != "lokal"]
     where: dict[int, tuple[int, int]] = {}
     for n in noted:
@@ -472,6 +482,8 @@ def settle(step: Guess, text: str, scene: Scene, catalog: Catalog, now: datetime
     """Satu langkah rencana menjadi perintah pasti, atau pertanyaan. `alone`: satu-satunya langkah, jadi seluruh pesan miliknya."""
     if step.action in ("tutup_app", "kecilkan"):
         return _group(step, text, scene, catalog)
+    if step.action in BRAIN_ONLY:
+        return Command(step.action, text=step.target.strip(), source=step.source) if step.target.strip() else Question("Yang mana? Sebut namanya, ya.", needs="isi")
     if step.action == "serahkan_ke_claude" and _HAPUS.search(text) and (not _CODE.search(text) or re.search(rf"{_HAPUS.pattern}\W+(?:\w+\W+){{0,3}}?(?:file|folder|direktori|dokumen|foto|gambar|isi|semua)", text, re.I)):
         return Question("Menghapus atau mencopot sesuatu belum bisa kulakukan, dan tidak kuserahkan ke siapa pun. Untuk app, buka Setelan Windows lalu Apps. Untuk file, bukakan foldernya bisa kubantu.", refused=True)
     if step.action == "serahkan_ke_claude" and not re.search(r"\bclaude\b", text, re.I) and (ai := _names(text, catalog, "situs")):
@@ -530,7 +542,7 @@ def settle(step: Guess, text: str, scene: Scene, catalog: Catalog, now: datetime
             return Question(f"Oke, {names(found.items)} tidak kubuka.", refused=True)
         found = replace(found, items=left)
     if isinstance(found, Command) and step.source != "lokal":
-        strange = [i for i in found.items if i.kind != "mode" and not _mentioned(i, text, catalog) and not (_POINT.search(text) and _mentioned(i, scene.said, catalog))]
+        strange = [i for i in found.items if i.kind != "mode" and not _mentioned(i, f"{text} {scene.found}", catalog) and not (_POINT.search(text) and _mentioned(i, scene.said, catalog))]
         if strange and found.action != "cek_tugas" and not alone:
             return Question("Maksudmu ini?", (found,))
     if step.action == "buka_situs" and isinstance(found, Question) and not found.options and not found.refused:

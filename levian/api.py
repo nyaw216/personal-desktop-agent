@@ -86,7 +86,8 @@ def _error(status: int, code: str, reason: str, action: str) -> JSONResponse:
 
 
 def _bad_key() -> JSONResponse:
-    return _error(422, "KUNCI", "Kuncinya tidak sesuai bentuknya.", "Salin lagi utuh dari halaman kuncinya.")
+    return _error(422, "KUNCI", "Kuncinya belum tersimpan, karena bentuknya tidak sesuai.",
+                  "Kunci Claude diawali sk-ant-, kunci Gemini diawali AIza atau AQ. Kalau ada titik-titik di tengahnya, itu versi yang disamarkan: buat kunci baru, lalu salin saat pertama kali ditampilkan.")
 
 
 def create_app(token: str, port: int, runtime: Runtime, door: str = "") -> FastAPI:

@@ -96,7 +96,7 @@ class Learning:
         if m := _BUNDLE.match(text):
             return self._bundle(m[1])
         if _FORGET_ALL.match(text):
-            return self._reply("konfirmasi", "Semua yang kupelajari tentang kamu kulupakan: rutinitas, julukan, isi mode, dan catatan app yang sering dibuka. Tugas, pengingat, dan obrolan tetap ada. Lanjut?",
+            return self._reply("konfirmasi", "Semua yang kupelajari tentang kamu kulupakan: rutinitas, julukan, isi mode, cerita tentangmu, dan catatan app yang sering dibuka. Tugas, pengingat, dan obrolan tetap ada. Lanjut?",
                                confirm=self._button("Lupakan semuanya", lambda _: self._forget_all()))
         if (phrase := routines.forget(text)) and (gone := self._forget(phrase)):
             return gone
@@ -422,6 +422,7 @@ class Learning:
                 details.append(f"{mode}: {', '.join(i.label for i in usual)}")
         details += [f"{r['label']}: {routines.shown(r)}" for r in self.ctx.memory.routines()]
         details += [f"\"{word}\" itu {label}" for word, label in settings["nicknames"].items()]
+        details += [f["text"] for f in self.ctx.memory.facts()[-30:]]
         details += [f"Sering kamu buka bareng, sekitar {habits.clock(g.around)}: {', '.join(i.label for i in items)}" for g, items in self.groups()[:3]]
         if not details:
             return self._reply("selesai", "Belum ada, aku masih kosong. Ajari aku, misalnya \"kalau aku mau nonton, buka chrome sama spotify\" atau \"wa itu whatsapp\". Sisanya kupelajari sambil jalan.")
@@ -487,6 +488,8 @@ class Learning:
         for row in self.ctx.memory.routines():
             self.ctx.memory.delete_routine(row["id"])
         self.ctx.memory.clear_opens()
+        for fact in self.ctx.memory.facts():
+            self.ctx.memory.delete_fact(fact["id"])
         for word in self.ctx.settings["nicknames"]:
             self.ctx.catalog.nickname({}, drop=word)
         self.ctx.settings.update(nicknames={}, modes=json.loads(json.dumps(DEFAULTS["modes"])), habits_skipped=[])
