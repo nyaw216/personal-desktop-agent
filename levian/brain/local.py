@@ -6,6 +6,7 @@ import json
 import logging
 import re
 import secrets
+import shutil
 import subprocess
 import threading
 import time
@@ -28,6 +29,8 @@ _LONGEST = 90
 """Detik. Laptop tanpa GPU menulis pelan, tetapi tidak boleh menggantung."""
 _ROOM = 20_480
 """Token. Perintah sistem dan nama benda di laptop sekitar 10 ribu; sisanya untuk obrolan, isi berkas, dan jawaban."""
+_SLACK = 5 * 2**30
+"""Ruang disk yang tetap disisakan untuk Windows setelah model terunduh."""
 _WORDS = 1400
 """Token untuk satu jawaban. Cukup untuk rencana belajar tiga minggu."""
 
@@ -48,6 +51,12 @@ class Model:
     """Paling banyak sekian token dipakai berpikir sebelum menjawab. 0: langsung menjawab."""
     ram_gb: float = 0
     """RAM yang harus masih bebas sebelum dimuat, supaya app lain tidak ikut tersendat."""
+    more: tuple[tuple[str, str, str], ...] = ()
+    """Bagian berikutnya (nama berkas, alamat, sidik jari) untuk model yang berkasnya terbagi. Mesinnya menemukan sendiri dari nama berkas pertama."""
+
+    @property
+    def parts(self) -> tuple[tuple[str, str, str], ...]:
+        return ((self.file, self.url, self.sha256), *self.more)
 
 
 class LocalUnavailable(Exception):
@@ -88,19 +97,18 @@ class LocalBrain:
         return self._running.sharp if self._alive() else any(m.sharp for m in self._usable()[:1])
 
     @property
-    def path(self) -> Path:
-        return self.folder / self.model.file
-
-    @property
     def installed(self) -> bool:
-        return self.path.is_file()
+        return self._has(self.model)
+
+    def _has(self, model: Model) -> bool:
+        return all((self.folder / name).is_file() for name, _, _ in model.parts)
 
     def _alive(self) -> bool:
         return bool(self._process and self._process.poll() is None)
 
     def _usable(self) -> list[Model]:
         """Model yang ada di laptop, yang sebaiknya dimuat lebih dulu di depan."""
-        here = [m for m in (self.model, self.spare) if m and (self.folder / m.file).is_file()]
+        here = [m for m in (self.model, self.spare) if m and self._has(m)]
         return here[1:] if len(here) > 1 and self._free() < here[0].ram_gb else here
 
     @property
@@ -254,14 +262,26 @@ class LocalBrain:
 
     def download(self) -> None:
         with self._lock:
-            if self._downloading or self.path.is_file():
+            if self._downloading or self.installed:
                 return
-            self._downloading, self.error = True, ""
+            self._downloading, self.error, self._progress = True, "", (0, 0)
             self._cancel.clear()
 
         def work() -> None:
+            total, finished = self.model.size_mb * 10**6, 0
             try:
-                egress.download(self.model.url, self.path, self.model.sha256, lambda d, t: setattr(self, "_progress", (d, t)), self._cancel.is_set)
+                self.folder.mkdir(parents=True, exist_ok=True)
+                here = sum(f.stat().st_size for name, _, _ in self.model.parts for f in (self.folder / name, self.folder / f"{name}.part") if f.is_file())
+                if (free := shutil.disk_usage(self.folder).free) < total - here + _SLACK:
+                    self.error = f"Butuh ruang kosong {(total - here + _SLACK) / 2**30:.0f} GB di disk, sekarang tinggal {free / 2**30:.0f} GB. Kosongkan dulu, lalu tekan Unduh lagi."
+                    return
+                for name, url, sha256 in self.model.parts:
+                    path = self.folder / name
+                    if not path.is_file():
+                        egress.download(url, path, sha256, lambda d, _, before=finished: setattr(self, "_progress", (before + d, total)), self._cancel.is_set)
+                    if not path.is_file():
+                        return  # dibatalkan
+                    finished += path.stat().st_size
             except Exception as error:  # jaringan melempar banyak tipe galat; user cukup tahu harus mencoba lagi
                 self.error = "Unduhan terputus. Cek internet dan ruang disk, lalu tekan Unduh lagi. Dilanjutkan dari yang sudah ada."
                 log.warning("unduhan gagal: %s", type(error).__name__)
@@ -276,9 +296,11 @@ class LocalBrain:
     def delete(self) -> None:
         """Yang ditawarkan di setelan. Bila itu belum diunduh, yang dihapus penggantinya."""
         self.unload()
-        path = self.folder / self.spare.file if self.spare and not self.installed else self.path
-        path.unlink(missing_ok=True)
-        self.path.with_suffix(self.path.suffix + ".part").unlink(missing_ok=True)
+        gone = self.spare if self.spare and not self.installed else self.model
+        for name, _, _ in gone.parts:
+            (self.folder / name).unlink(missing_ok=True)
+        for name, _, _ in self.model.parts:
+            (self.folder / f"{name}.part").unlink(missing_ok=True)
 
 
 def _clean_environment() -> dict[str, str]:

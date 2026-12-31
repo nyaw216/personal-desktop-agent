@@ -1,4 +1,5 @@
 import json
+import threading
 from pathlib import Path
 
 import pytest
@@ -141,3 +142,58 @@ def test_without_a_spare_the_only_model_is_used_even_when_memory_is_short(two):
 @pytest.mark.parametrize(("ram", "vram", "expected"), [(32, 8, models.BEST), (16, 8, models.QWEN_4B), (32, 0, models.QWEN_4B), (8, 0, models.QWEN_4B), (31.2, 7.99, models.BEST)])
 def test_each_laptop_gets_the_model_it_can_carry(ram, vram, expected):
     assert models.for_laptop(ram, vram)[0] == expected
+
+
+# Mengunduh
+
+@pytest.fixture
+def in_two_parts(tmp_path, monkeypatch):
+    model = Model("belah", "Belah", "belah-1.gguf", "https://huggingface.co/a/1", "s1", 30, more=(("belah-2.gguf", "https://huggingface.co/a/2", "s2"),))
+    fetched, state = [], {"free": 10**12, "stop_at": ""}
+
+    def download(url, target, sha256, progress, cancelled):
+        fetched.append((url[-1], sha256))
+        progress(10_000_000, 10_000_000)
+        if state["stop_at"] == url[-1]:
+            raise OSError("putus")
+        target.write_bytes(b"x" * 10)
+    monkeypatch.setattr(local.egress, "download", download)
+    monkeypatch.setattr(local.shutil, "disk_usage", lambda path: type("", (), {"free": state["free"]})())
+    (tmp_path / "server.exe").touch()
+    return LocalBrain(tmp_path, model, engine=tmp_path / "server.exe"), fetched, state
+
+
+def fetch(brain):
+    brain.download()
+    for thread in threading.enumerate():
+        if thread.name == "levian-unduh":
+            thread.join(5)
+
+
+def test_every_part_is_needed_before_the_model_counts_as_installed(in_two_parts, tmp_path):
+    brain, fetched, state = in_two_parts
+    state["stop_at"] = "2"
+    fetch(brain)
+    assert not brain.installed and brain.state == "belum_ada" and "lagi" in brain.error
+    state["stop_at"] = ""
+    fetch(brain)
+    assert fetched == [("1", "s1"), ("2", "s2"), ("2", "s2")], "bagian yang sudah utuh tidak diunduh ulang"
+    assert brain.installed and brain.state == "mati" and not brain.error
+    brain.delete()
+    assert not brain.installed and not list(tmp_path.glob("*.gguf"))
+
+
+def test_the_percentage_covers_all_parts(in_two_parts, monkeypatch):
+    brain, _, state = in_two_parts
+    seen = []
+    keep = local.egress.download
+    monkeypatch.setattr(local.egress, "download", lambda *a: (keep(*a), seen.append(brain.percent)))
+    fetch(brain)
+    assert seen[0] < 50 and seen == sorted(seen)
+
+
+def test_a_full_disk_is_reported_before_downloading(in_two_parts):
+    brain, fetched, state = in_two_parts
+    state["free"] = 20_000_000
+    fetch(brain)
+    assert fetched == [] and "ruang" in brain.error and brain.state == "belum_ada"
