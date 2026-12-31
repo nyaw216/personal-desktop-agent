@@ -20,7 +20,7 @@ _CALLED = re.compile(r"\b(?:di)?(?:sebut|nyebut|panggil|manggil|juluk\w*)\w*\s+(
 _TELLS = re.compile(r"\b(?:bukan|bkn|udu|dudu|maksud\w*|arti\w*|(?:bi|ngomo?)\w*ng|blg|skrg|sekarang|saiki|sebut\w*|nyebut)\b", re.I)
 _QUIZ = re.compile(r"\b(?:kuis|quiz|ujian|uts|uas|tes|test)\w*", re.I)
 _STUDY = re.compile(r"\b(?:belajar|blajar|sinau|latihan|review|materi|catat\w*|catet\w*|persiapan|paham\w*|mudeng)\b", re.I)
-_CHANGES = re.compile(r"\b(?:oper|ganti\w*|tukar\w*|tuker\w*|ijol\w*|pindah\w*|ngilang|keluar|mundur|diundur|batal|(?:skrg|sekarang|saiki)\s+(?:jd|jadi|dadi|aku|gw|gue)|(?:jd|jadi|dadi)\s+(?:bagian|tugas|punya)\w*)\b", re.I)
+_CHANGES = re.compile(r"\b(?:oper|(?:di)?ganti\w*|(?:di)?tukar\w*|(?:di)?tuker\w*|ijol\w*|(?:di)?pindah\w*|(?:di)?geser\w*|(?:di)?ubah\w*|dimajuin|dimajukan|ngilang|keluar|mundur|diundur|batal|(?:skrg|sekarang|saiki)\s+(?:jd|jadi|dadi|aku|gw|gue)|(?:jd|jadi|dadi)\s+(?:bagian|tugas|punya)\w*)\b", re.I)
 """Yang dulu diceritakan sekarang berubah."""
 _STAY_OPEN = re.compile(r"\b(\w{2,}?)(?:-?(?:nya|ne|e))?\s+(?:ga|gak|gk|nggak|ora|ra|jangan|jgn|ojo)\s?(?:usah|perlu)?\s+(?:di)?tutup\w*", re.I)
 _REVISES = re.compile(r"\b(?:revisi|ralat|ubah|(?:ga|gak|gk|nggak|ora|ra)\s?(?:usah|perlu)\s+(?:ikut|di\w+)|(?:ga|gak|nggak|ora)\s+ikut\s+lagi)\b", re.I)
@@ -47,6 +47,7 @@ _FUN = re.compile(r"steam|discord|whatsapp|telegram|epic games|riot|\bea\b|ubiso
 """Yang mengganggu saat mau fokus. Browser, musik, dan app kerja tidak termasuk."""
 _TOP_RESULT = re.compile(r"\bhasil\w*\s+(?:pencarian\w*\s+)?(?:yang\s+|yg\s+)?(?:paling\s+|ter)?(?:atas|pertama)\w*|\bteratas\b", re.I)
 _BLIND = re.compile(r"\b(?:tidak|tak|nggak|gak|ga|enggak|belum)\s+(?:bisa|dapat|tahu|tau)\b", re.I)
+_NONE = re.compile(r"\b(?:tidak|tak|nggak|gak|ga|enggak|belum)\s+(?:ada|ketemu|nemu\w*|menemukan|kutemukan|bisa)\b", re.I)
 _PLAYING = re.compile(r"\b(?:ku|aku\s+|tak\s*)(?:puter|putar|setel|play|nyala)\w*", re.I)
 _RESTYLE = re.compile(r"\b(?:\w*santai\w*|kaku\w*|\w*pendek\w*|\w*singkat\w*|\w*ringkas\w*|formal\w*|sopan\w*|lebay|\w*luwes\w*|halus\w*|gaul\w*)\b", re.I)
 _VENTS = re.compile(r"\b(?:pusing|mumet|cape[kq]?|capai|suntuk|bosen|bosan|stres+|kesel|lelah|penat)\b", re.I)
@@ -113,6 +114,36 @@ def _dropped(new: Guess, old: dict[int, str], text: str) -> list[str]:
 def asks(text: str) -> bool:
     """Bertanya tentang ajarannya, bukan mengajari: "kalau aku bilang kebut, biasanya kamu ngapain?"."""
     return bool(re.search(r"\bngapain\b|\b(?:apa|opo)(?:\s+(?:aja|saja|sih|to|ya|yang|yg))?\s*\?*\s*$|\bisi(?:nya|ne)\s+(?:apa|opo)\b", text, re.I))
+
+
+_LEAVES = re.compile(r"\b(\w{3,})\s+(?:\w+\s+){0,2}?(?:(?:di)?pindah\w*|keluar|cabut|mundur|ngilang|(?:di)?ganti\w*|resign|ora melu|ga(?:k)? ikut)\b", re.I)
+_QUOTED = re.compile(r"\b(?:tak|ku|aku|di|gw|gue|kita)?\s*(?:sebut|nyebut|panggil|manggil|juluk\w*|namain|tak\s?jenengi)\w*\s+[\"'“‘]([^\"'”’]{2,30})[\"'”’]", re.I)
+_SKIPPED = re.compile(r"([\w.]{3,})(?:\s?-?\s?(?:nya|ne|e))?\s+(?:(?:di)?skip|(?:di)?lewat(?:i|in|kan)|(?:ga|gak|gk|nggak|ora|ra)\s?usah|jangan|jgn|ojo)(?:\s+(?:dulu|dl|dlu|sek|sik|ya|yo|aja|wae|deh))*\s*(?=$|[,.;!?]|\b(?:lg|lagi|soal\w*|mergo|karena|krn)\b)|\b(?:tanpa|kecuali|skip)\s+([\w.]{3,})", re.I)
+"""Nama yang diminta tidak ikut dibuka: "spotify ne skip", "tanpa spotify"."""
+
+
+def _forgotten(new: Guess, old: dict[int, str], text: str) -> list[str]:
+    """Orang di daftar lama yang hilang dari isi barunya, padahal ia tidak disebut pergi."""
+    replaced = [t for n, t in old.items() if f"#{n}" in re.findall(r"#\d+", new.using) or same_list(t, new.target)]
+    gone, fresh = {m[1].lower() for m in _LEAVES.finditer(text)}, new.target.lower()
+    people = [n for t in replaced if heading(t) for n in re.findall(r"\b[A-Z][a-z]{2,}\b", t.split(":", 1)[1])]
+    return [n for n in dict.fromkeys(people) if n.lower() not in fresh and n.lower() not in gone and n.lower() in text.lower()]
+
+
+def without_skipped(plan: Plan, text: str) -> Plan:
+    """"Gas, tapi spotify-nya skip": perintah buatannya dijalankan tanpa yang dilewati."""
+    out = {(m[1] or m[2]).lower() for m in _SKIPPED.finditer(text)}
+    if not out or not any(s.action in ("buka_app", "buka_situs") for s in plan.steps):
+        return plan
+    steps_left = []
+    for step in plan.steps:
+        if step.action in ("buka_app", "buka_situs"):
+            kept = [n for n in (p.strip() for p in step.target.split(",")) if not out & set(re.findall(r"\w+", n.lower()))]
+            step = replace(step, target=", ".join(kept))
+            if not kept:
+                continue
+        steps_left.append(step)
+    return replace(plan, steps=tuple(steps_left))
 
 
 def _outdated(plan: Plan, facts: dict[int, str]) -> list[int]:
@@ -224,6 +255,8 @@ def notes(plan: Plan, text: str, facts: dict[int, str], last: Taught | None, rea
     elif strange:
         result.append(f"Pesan ini tidak menyebut perintah bernama '{strange[0].target}', jadi jangan disimpan. Kalau yang diminta soal cara menjawab atau fakta lain, pakai langkah ingat dengan aturan utuhnya.")
     for step in plan.steps:
+        if step.action == "ingat" and (missed := _forgotten(step, facts, text)):
+            result.append(f"Tidak ada di isi barunya padahal masih anggota: {', '.join(missed)}. Tulis semua orangnya dalam satu ingatan, dengan bagian terbarunya.")
         if step.action == "ingat" and (lost := _dropped(step, facts, text)):
             result.append(f"Bagian ini tidak disinggung user, jadi harus tetap tertulis persis sama di isi barunya: {'; '.join(lost[:6])}. Orang baru hanya mewarisi bagian orang yang ia gantikan.")
     if _CHANGES.search(text) and (old := _outdated(plan, facts)):
@@ -235,7 +268,11 @@ def notes(plan: Plan, text: str, facts: dict[int, str], last: Taught | None, rea
     fresh = _flat(" ".join(f"{s.target} {s.using}" for s in plan.steps if s.action in ("ingat", LESSON)))
     if not _ASKS.search(text) and (missing := [n for m in _CALLED.finditer(text) if (m[1] or _TELLS.search(text)) and (n := _flat(m[1] or m[2])) not in (fresh if m[1] else known)]):
         result.append(f"User memberi tahu arti sebutan yang belum tersimpan: {', '.join(dict.fromkeys(missing))}. Tambahkan satu langkah ingat untuk masing-masing, bentuk: 'sebutannya' = artinya.")
-    if _OPEN_IT.search(_NO_OPEN.sub(" ", text)) and not saving and plan.say and "?" not in plan.say and not any(s.action in _OPENS for s in plan.steps):
+    named = {m[1].strip().lower(): m[0] for t in facts.values() if (m := NAMED.match(t))}
+    renamed = [m[1] for m in _QUOTED.finditer(text)] + [n for n in named if re.search(rf"\b{re.escape(n)}\b(?:\s+(?:itu|tu|ki))?\s+(?:skrg|sekarang|saiki)\s+(?:buat|untuk|utk|jadi|jd|dadi|nggo|artinya|=)\b", text, re.I)]
+    if left := [n for n in dict.fromkeys(renamed) if not any(s.action in ("ingat", LESSON) and n.lower() in f"{s.target} {s.using}".lower() for s in plan.steps)]:
+        result.append(f"User memberi arti untuk sebutan '{left[0]}', tetapi belum tersimpan. Pakai langkah ingat (bukan catat), bentuk: '{left[0]}' = nama lengkap bendanya. Jangan membukanya bila tidak diminta.")
+    if _OPEN_IT.search(_NO_OPEN.sub(" ", text)) and not saving and plan.say and "?" not in plan.say and not _NONE.search(plan.say) and not any(s.action in _OPENS for s in plan.steps):
         asked = next((c for c in steps.clauses(text) if _OPEN_IT.search(c)), text)
         result.append(f"User minta dibukakan sesuatu di bagian ini: '{asked.strip()[:120]}'. Belum ada langkahnya. Yang tadi dibatalkan boleh ia minta lagi. Tambahkan langkah bukanya; jawabanmu yang lain dipertahankan.")
     if saving and _TEACHES.search(text) and _closes_something(text) and not any(_CLOSES.search(_content(s)) for s in saving):
@@ -251,6 +288,7 @@ def notes(plan: Plan, text: str, facts: dict[int, str], last: Taught | None, rea
 
 def settled(plan: Plan, text: str, known: Iterable[Taught], catalog: Catalog, manner: bool = False) -> Plan:
     """Yang tetap janggal sesudah diingatkan tidak dijalankan: menutup yang tidak diminta, dan perintah yang tidak pernah disebut. `manner`: pesannya hanya mengatur cara menjawab."""
+    plan = without_skipped(plan, text)
     revising = any(_saves(s) for s in plan.steps) and not _CLOSES.search(text)
     kept = tuple(s for s in plan.steps if not (s.action == "tutup_app" and (revising or uninvited(s, text, known, catalog)) or s.action == "jalankan_mode" and not s.target.strip() and plan.say or _stranger(s, text, known) or manner and s.action in ("buka_app", "buka_situs", "jalankan_mode") and not _OPEN_IT.search(text)))
     say = plan.say

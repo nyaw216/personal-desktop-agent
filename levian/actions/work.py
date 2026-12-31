@@ -154,6 +154,25 @@ def only_file(ctx: Context, name: str) -> str:
     return str(found[0].path) if len(found) == 1 else ""
 
 
+def sure(ctx: Context, name: str) -> bool:
+    """Nama ini langsung menunjuk satu berkas yang ada, jadi tidak perlu dicari atau ditanyakan dulu."""
+    if any(str(f.path) == name for f in _files(ctx)):
+        return True
+    found, rest, root, inside = _look(ctx, name)
+    if not found:
+        return _any_kind(name) is not None
+    if root and rest and not study.named(rest, found[0]):
+        return _only_one(inside, rest) is not None
+    return (bool(rest) or len(found) == 1) and study.exactly(name, found[0])
+
+
+def on_hand(ctx: Context, name: str, limit: int = 40) -> str:
+    """Nama berkas yang benar-benar ada, yang paling mungkin dimaksud lebih dulu, supaya otak memilih dan bukan menebak."""
+    wanted, kinds, root = {w for w in study.words(name) if len(w) > 2}, _kinds(name), place(ctx, name)[0]
+    near = lambda f: (2 * len(wanted & set(study.words(f.path.stem))) + 2 * (f.suffix in kinds) + (root is not None and root in f.path.parents), f.modified)  # noqa: E731
+    return "; ".join(f"{f.path.name} ({f.path.parent.name})" for f in sorted(_files(ctx), key=near, reverse=True)[:limit])
+
+
 def told_file(ctx: Context, name: str) -> str:
     """"tugas erd basdat": mata kuliahnya disebut bersama nama tugasnya. Lokasi satu-satunya file di sana yang memuat nama itu."""
     root, rest = place(ctx, name)
@@ -172,6 +191,7 @@ def _kinds(text: str) -> list[str]:
 
 def _look(ctx: Context, text: str) -> tuple[list[study.File], str, Path | None, list[study.File]]:
     """(yang cocok, kata yang dicari, folder yang disebut, isi folder itu). Folder yang disebut mengunci pencarian: "materi jarkom" tidak pernah berisi file NLP."""
+    text = re.sub(r"\bcat[ae]t[ae]n", "catatan", text, flags=re.I)
     root, rest = place(ctx, text)
     files, asked = _files(ctx), text.lower().strip()
     if whole := [f for f in files if f.path.name.lower() in asked or "." in asked and len(asked) > 4 and f.path.name.lower().endswith(asked)]:

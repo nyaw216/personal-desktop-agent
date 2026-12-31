@@ -529,7 +529,7 @@ def test_a_question_back_is_not_reported_as_done(sharp, ctx, document_at, nothin
     document_at("laporan awal kimia.md", "x")
     reply = sharp(([("buka_file", "laporan kimia bab 7")], "Ini file laporannya. Semangat!")).command("bukain laporan kimia yang bab 7 itu dong")
     assert not nothing_real and reply["options"] and "Semangat" not in reply["message"]
-    assert [s["state"] for s in reply["steps"]] in ([], ["tanya"]), reply["steps"]
+    assert [s["state"] for s in reply["steps"] if s["label"].startswith("Buka file")] in ([], ["tanya"]), reply["steps"]  # mencarinya dulu boleh selesai
 
 
 def test_an_answer_cut_in_the_middle_is_written_again(sharp, ctx):

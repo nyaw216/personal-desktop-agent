@@ -211,11 +211,13 @@ class _Seen:
     finer: str = ""
     """Keterangan yang lebih rinci daripada yang tampil di layar."""
     plan: tuple[dict[str, Any], ...] = ()
+    aside: str = ""
+    """Hanya untuk otak, tidak pernah tampil."""
 
     def told(self) -> tuple[str, str]:
         """(keterangan, isi berkas) untuk otak."""
         days = "; ".join(f"{d['day']} {i['time']} {i['title']}" for d in self.plan for i in d["items"])
-        return self.message if self.inside else " ".join(p for p in (f"{self.row['label']}:", self.message, self.finer or "; ".join(self.details), days) if p), self.inside
+        return self.message if self.inside else " ".join(p for p in (f"{self.row['label']}:", self.message, self.finer or "; ".join(self.details), days, self.aside) if p), self.inside
 
 
 class Engine(Learning, Scheduling, Reminding):
@@ -498,7 +500,7 @@ class Engine(Learning, Scheduling, Reminding):
             if unfinished[2] == "isi" or timeparse.parse(text, now):
                 return self._understand(f"{unfinished[0]} {text}")
         brief = len(text.split()) <= 10 and not re.search(r"[.?!]\s+\w", text)
-        if guess.action in ACTIONS and (learned in ACTIONS or guess.confidence >= THRESHOLD and not tangled and brief and not self._for_the_brain(guess, text)):
+        if guess.action in ACTIONS and (learned in ACTIONS or guess.confidence >= THRESHOLD and not tangled and brief and not self._for_the_brain(guess, text)) and not (self._sharp and doubts.called(text, self._commands())):
             return self._carry_out(Plan(steps=(guess,)), text, guess.source)
         if self._sharp and doubts.about_the_file(text) and self._just_read():
             self._turn.sharp = True
@@ -516,9 +518,14 @@ class Engine(Learning, Scheduling, Reminding):
         plan = self._completed(plan, text)
         if _UNSEEN.search(text) and (not plan.steps or all(s.action == "cek_laptop" for s in plan.steps) and not _MACHINE.search(text)) and (last := self._reopening()):
             plan = replace(plan, steps=(last,), say="")
+        if source == "otak" and self._turn.sharp:  # nama berkas yang tidak ada: otak melihat dulu apa yang ada, lalu memilih
+            plan = replace(plan, steps=tuple(replace(s, action="cari_file") if s.action == "buka_file" and not self._on_disk(s, text) else s for s in plan.steps))
         if source == "otak" and any(s.action in _READS for s in plan.steps):
             return self._look_first(plan, text)
         return self._carry_out(plan, text, source) if plan.steps else self._answer(plan, text)
+
+    def _on_disk(self, step: Guess, text: str) -> bool:
+        return bool(work.sure(self.ctx, step.target) or work.likely(self.ctx, step.target, self._topic(text)) or self._task_called(step.target))
 
     def _before(self) -> dict[str, Any]:
         """Jawaban Levian yang terakhir di obrolan ini."""
@@ -610,14 +617,20 @@ class Engine(Learning, Scheduling, Reminding):
             outcome = action.run(self.ctx, found)
             checked = action.verify(self.ctx, found, outcome)
         except ActionError as error:
-            return _Seen(step.action, _row(label, "gagal", str(error)), str(error), options=tuple(error.options))
+            return _Seen(step.action, _row(label, "gagal", str(error)), str(error), options=tuple(error.options), aside=self._there(step))
         if checked is None:
             note = outcome.failed or "Sudah kucoba, tapi belum berhasil."
-            return _Seen(step.action, _row(label, "gagal", note), note)
+            return _Seen(step.action, _row(label, "gagal", note), note, aside=self._there(step))
         inside = document.excerpt(checked.content, f"{text} {step.target}", _INSIDE) if step.action == "baca_file" else ""
         if inside:
             label, self._read = f"{TITLES[found.action]}: {checked.proof.name}", (checked.proof.name, time.monotonic())
-        return _Seen(step.action, _row(label, "selesai"), checked.message, checked.details, checked.options, inside, "" if inside else checked.content, checked.plan)
+        return _Seen(step.action, _row(label, "selesai"), checked.message, checked.details, checked.options, inside, "" if inside else checked.content, checked.plan, "" if inside else self._there(step))
+
+    def _there(self, step: Guess) -> str:
+        """Nama yang dicari tidak menunjuk satu berkas pun: daftar yang benar-benar ada, untuk otak saja."""
+        if not self._turn.sharp or step.action not in ("cari_file", "baca_file") or work.sure(self.ctx, step.target) or not (there := work.on_hand(self.ctx, step.target)):
+            return ""
+        return f"Berkas yang ada: {there}. Pilih yang dimaksud user dan pakai nama itu persis; bila tidak ada yang cocok, katakan."
 
     def _reopening(self) -> Guess | None:
         """"Belum kebuka tuh": yang terakhir dibuka dicoba lagi, bukan dijawab dengan alasan."""
@@ -1304,7 +1317,7 @@ def _opened(command: Command, proof: Any) -> list[Item]:
 _ITEM = re.compile(r"\s*(?:\d{1,2}[.)]|[-*•])\s")
 
 
-_DID = re.compile(rf"(?<!yang )(?<!yg )\b{_SELF}\s+(?:juga\s+)?(?:sudah|udah|telah|barusan)\s+(?:juga\s+)?(?:me|nge?)?(?:n?tutup|m?buka)\w*", re.I)
+_DID = re.compile(rf"(?<!yang )(?<!yg )\b(?:sudah|udah|telah)\s+ku(?:tutup|buka)\w*|(?<!yang )(?<!yg )\b{_SELF}\s+(?:juga\s+)?(?:sudah|udah|telah|barusan)\s+(?:juga\s+)?(?:me|nge?)?(?:n?tutup|m?buka)\w*", re.I)
 """Mengaku sudah membuka atau menutup. Kata lunak di belakangnya ("supaya kamu bisa fokus") tidak mengubahnya."""
 
 

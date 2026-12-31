@@ -8,6 +8,7 @@ from levian import doubts
 from levian.actions import work
 from levian.brain import sums
 from levian.contracts import LESSON, Command, Guess, Plan
+from tests.test_looking import NOW
 from tests.test_remembering import _opened, _scene, opened, sharp  # noqa: F401
 
 LONG = "2NF berarti tiap kolom bergantung pada seluruh kunci, sedangkan 3NF berarti tidak ada kolom yang bergantung pada kolom bukan kunci, contohnya nama dosen."
@@ -232,3 +233,82 @@ def test_naming_the_task_opens_its_own_file(sharp, ctx, tmp_path, nothing_real, 
 def test_an_event_without_a_clock_does_not_invent_one(sharp, ctx):  # noqa: F811
     reply = sharp(([("tambah_tugas", "kuis nlp", {"waktu": "2027-01-05"})], "")).command("masukin kuis nlp hari selasa ke tugas, jam e aku gatau")
     assert "23.59" not in reply["message"] and "jamnya" in reply["message"].lower(), reply["message"]
+
+
+# Nama berkas yang tidak ada: lihat dulu apa yang ada, baru pilih
+
+@pytest.mark.parametrize("guessed, real", [("PPT WBS kelompok 4", "presentasi manpro kelompok 4.pptx"), ("sing gawe presentasi besok iku", "presentasi manpro kelompok 4.pptx"), ("excel pasangane", "WBS proyek.xlsx")])
+def test_a_file_name_that_does_not_exist_is_chosen_from_what_is_there(sharp, ctx, document_at, nothing_real, guessed, real):  # noqa: F811
+    for name in ("presentasi manpro kelompok 4.pptx", "WBS proyek.xlsx", "subnetting.pdf"):
+        document_at(name, "x")
+    e = sharp(([("buka_file", guessed)], "Siap."), ([("buka_file", real)], "Siap."))
+    reply = e.command(f"bukain {guessed} dong lev sekarang")
+    assert real in e.brain.heard[-1][0] and len(e.brain.heard) == 2 and f"Buka file: {real}" in _opened(reply), reply
+
+
+def test_a_file_that_exists_opens_at_once(sharp, ctx, document_at, nothing_real):  # noqa: F811
+    document_at("subnetting.pdf", "x")
+    e = sharp(([("buka_file", "modul subnetting")], "Siap."))
+    assert "subnetting.pdf" in e.command("bukain modul subnetting dong lev sekarang")["message"] and len(e.brain.heard) == 1
+
+
+def test_a_missing_file_is_only_looked_for_once(sharp, ctx, document_at, nothing_real):  # noqa: F811
+    document_at("subnetting.pdf", "x")
+    e = sharp(([("buka_file", "skripsi mbak rani")], "Siap."), ([], "Tidak ada berkas skripsi mbak Rani di laptop ini."))
+    assert "Tidak ada" in e.command("bukain skripsi mbak rani dong lev sekarang")["message"] and len(e.brain.heard) == 2
+
+
+# Yang diminta dilewati
+
+@pytest.mark.parametrize("said, opens", [
+    ("gas.. tp spotify ne skip, adikku wes turu", "Visual Studio Code"), ("gas, spotify gausah dulu ya", "Visual Studio Code"), ("gas tanpa spotify", "Visual Studio Code"),
+    ("gas, spotify ojo sek", "Visual Studio Code"), ("gas, spotify jangan lupa", "Visual Studio Code, Spotify"), ("gas, spotify ga usah ditutup", "Visual Studio Code, Spotify"), ("gas", "Visual Studio Code, Spotify")])
+def test_what_is_skipped_is_not_opened(ctx, said, opens):
+    plan = doubts.settled(Plan(steps=(Guess("buka_app", "Visual Studio Code, Spotify"),)), said, [], ctx.catalog)
+    assert [s.target for s in plan.steps] == [opens]
+
+
+def test_a_taught_command_with_its_words_swapped_goes_to_the_brain(sharp, ctx, nothing_real):  # noqa: F811
+    ctx.memory.add_fact("'mode kuli' = buka Discord, YouTube Music", NOW)
+    e = sharp(([("buka_app", "Discord")], "Gas!"))
+    assert "Discord" in _opened(e.command("kuli mode lgi nih, gasss")) and e.brain.heard
+
+
+# Ingatan yang berubah
+
+def _notes(said, *planned, facts=()):
+    return " ".join(doubts.notes(Plan(steps=planned), said, dict(enumerate(facts, 1)), None))
+
+
+def test_a_moved_class_replaces_the_old_hour():
+    old, new = "Kuliah Sistem Operasi setiap Senin jam 10 di R.302", Guess("ingat", "Kuliah Sistem Operasi setiap Rabu jam 13.00 di R.302")
+    for said in ("sisop dipindah jd rebo jam 1 siang", "kelas sisop digeser ke rebo jam 1", "jam sisop diubah jadi rebo jam 1"):
+        assert "#1" in _notes(said, new, facts=[old]), said
+
+
+def test_a_member_who_only_changed_his_part_is_not_lost():
+    old = "Kelompok manpro Raka: Dimas (WBS), Sekar (slide), Bayu"
+    said = "Bayu pindah kelompok wkwk, gantine Intan. trs WBS skrg aku yg pegang, si Dimas jd bikin slide bareng Sekar"
+    told = _notes(said, Guess("ingat", "Kelompok manpro Raka: Intan, Sekar (slide), Raka (WBS)", using="#1"), facts=[old])
+    assert "Dimas" in told and "Bayu" not in told.split("Tidak ada")[-1], told
+    assert not _notes(said, Guess("ingat", "Kelompok manpro Raka: Intan, Sekar (slide), Dimas (slide), Raka (WBS)", using="#1"), facts=[old])
+
+
+@pytest.mark.parametrize("said, facts, names", [
+    ("catatan nlp ku tu tak sebut 'primbon' ya", (), "primbon"), ("eh ganti deh, primbon skrg buat pdf subnetting aja", ("'primbon' = catatan nlp.md",), "primbon"),
+    ("primbon isinya apa aja", ("'primbon' = catatan nlp.md",), "")])
+def test_a_quoted_nickname_is_kept_as_one(said, facts, names):
+    told = _notes(said, Guess("cari_file", "subnetting"), facts=facts)
+    assert (names in told and bool(told)) if names else not told, told
+
+
+def test_closing_said_from_the_other_side_is_not_claimed_early():
+    from levian.engine import _undone
+    assert "kututup" not in _undone("Siap, Chrome, Excel, sama Steam sudah kututup biar laptopmu lebih enteng buat gladi nanti.")
+
+
+def test_the_file_list_for_the_brain_is_never_shown(sharp, ctx, document_at, nothing_real):  # noqa: F811
+    document_at("subnetting.pdf", "x")
+    e = sharp(([("buka_file", "skripsi mbak rani")], ""), ([], ""))
+    reply = e.command("bukain skripsi mbak rani dong lev sekarang")
+    assert "Berkas yang ada" in e.brain.heard[1][0] and "Berkas yang ada" not in str(reply), reply
