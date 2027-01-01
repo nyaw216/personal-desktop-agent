@@ -215,6 +215,33 @@ console.log(JSON.stringify(hasil, (k, v) => v ?? 'biarkan'));
         "sepulangAltTab": "biarkan", "shiftDitahan": {"teks": "B"}}
 
 
+# Yang benar-benar datang di Windows 11 (26300) setelah wallpaper diklik: tombol asli dan titipan Lively, urutannya tidak tentu.
+_TWINS = {
+    "titipan dulu": ([("Shift", "", 0), ("a", "", 3), ("Shift", "ShiftLeft", 5), ("A", "KeyA", 6), ("B", "AudioVolumeUp", 51), ("b", "KeyB", 55), ("1", "", 103), ("1", "Digit1", 105)], "Shift a b 1"),
+    "titipan terlambat": ([("h", "KeyH", 0), ("h", "", 2), ("a", "KeyA", 90), ("l", "KeyL", 180), ("a", "", 190), ("l", "", 260)], "h a l"),
+    "huruf kembar yang cepat": ([("l", "KeyL", 0), ("l", "", 2), ("l", "KeyL", 70), ("l", "", 73)], "l l"),
+    "ditahan": ([("l", "KeyL", 0), ("l", "", 2), ("l", "KeyL", 500), ("l", "", 502), ("l", "KeyL", 533), ("l", "", 535)], "l l l"),
+    "garis miring, enter, hapus": ([("/", "NumpadDivide", 0, 191), ("?", "Slash", 3, 191), ("/", "NumpadDivide", 100, 191), ("/", "Slash", 104, 191), ("Delete", "Delete", 200), ("Delete", "Delete", 203), ("Backspace", "", 300), ("Backspace", "Backspace", 303), ("Enter", "NumpadEnter", 400), ("Enter", "Enter", 403)], "/ / Delete Backspace Enter"),
+    "angka di kanan": ([("/", "NumpadDivide", 0, 111), ("7", "Numpad7", 200), ("/", "NumpadDivide", 400, 111)], "/ 7 /"),
+    "tanda tanya sesudah huruf": ([("g", "KeyG", 0), ("g", "", 2), ("Shift", "", 50), ("/", "NumpadDivide", 52, 191), ("Shift", "ShiftLeft", 54), ("?", "Slash", 55, 191)], "g Shift ?"),
+    "hanya titipan": ([("h", "", 0), ("a", "", 90), ("a", "", 180), ("B", "AudioVolumeUp", 270)], "h a a B"),
+    "fokus hilang": ([("h", "KeyH", 0), ("h", "", 2), None, ("a", "", 90), ("l", "", 180)], "h a l"),
+}
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="butuh Node")
+@pytest.mark.parametrize("events, typed", _TWINS.values(), ids=_TWINS)
+def test_a_key_that_arrives_twice_is_typed_once(monkeypatch, events, typed):
+    monkeypatch.setattr(subprocess, "Popen", _POPEN)
+    script = f"""import {{ papanTombol }} from './tombol.js';
+const papan = papanTombol();
+const jadi = [];
+for (const k of {json.dumps(events)}) {{ if (!k) papan.pergi(); else if (!papan.kembar({{ key: k[0], code: k[1], timeStamp: 1000 + k[2], keyCode: k[3] ?? k[0].toUpperCase().charCodeAt(0) + 1000 * (k[0].length - 1) }})) jadi.push(k[0]); }}
+console.log(jadi.join(' '));"""
+    ran = subprocess.run(["node", "--input-type=module", "-e", script], cwd=config.ROOT / "levian/ui", capture_output=True, text=True, encoding="utf-8", timeout=30)
+    assert ran.stdout.strip() == typed, ran.stderr
+
+
 def test_turning_it_on_moves_the_chat_and_turning_it_off_puts_everything_back(home, app, lively_app):
     rt, client = app
     good = {"x-levian-token": "rahasia-sesi"}

@@ -298,3 +298,5 @@ def test_the_apps_offered_for_a_slow_laptop_are_the_owners_own(ctx, monkeypatch)
     assert offered() == ["Buka MyASUS"]
     ctx.settings.update(tuner="Kipas Kencang")
     assert offered() == ["Buka Kipas Kencang"]
+    monkeypatch.setattr(laptop, "answer", lambda state, text: "Baterai 85%, sedang dicas.")
+    assert offered() == []  # pertanyaannya sudah terjawab, tidak ada yang perlu disetel

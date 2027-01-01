@@ -155,6 +155,10 @@ class Memory:
     def card(self, card_id: int) -> dict[str, Any] | None:
         return next(iter(self._run("SELECT * FROM cards WHERE id=?", card_id)), None)
 
+    def close_alerts(self, source: str) -> None:
+        """Keadaan yang dikabarkannya sudah lewat."""
+        self._run("UPDATE cards SET state='selesai' WHERE source LIKE ? AND state='menunggu'", f"{source}%")
+
     def close_card(self, card_id: int, now: datetime | None = None) -> None:
         """Pengingat yang berulang langsung menunggu giliran berikutnya."""
         card = self.card(card_id)

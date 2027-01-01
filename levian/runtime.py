@@ -41,6 +41,10 @@ def read_key(provider: str) -> str | None:
     return keyring.get_password(_SERVICES[provider], _USER)
 
 
+_COOLED = 75
+"""Derajat GPU yang dianggap sudah dingin lagi."""
+
+
 class Runtime:
     def __init__(self, folder: Path | None = None) -> None:
         folder = folder or config.data_dir()
@@ -182,7 +186,9 @@ class Runtime:
         reading = laptop.gpu()
         if reading.get("throttled") and reading.get("gpu_c", 0) >= 87:
             now = datetime.now()
-            self.memory.add_card(now, f"GPU {reading['gpu_c']}°C dan mulai menahan kecepatan", "Cek ventilasinya, atau turunkan setelan grafis.", True, f"panas-{now:%Y%m%d%H}")
+            self.memory.add_card(now, f"GPU {reading['gpu_c']}°C dan mulai menahan kecepatan", f"Cek ventilasinya, {'atau turunkan setelan grafis' if self.gaming() else 'dan beri waktu sampai dingin'}.", True, f"panas-{now:%Y%m%d%H}")
+        elif 0 < reading.get("gpu_c", 0) < _COOLED:
+            self.memory.close_alerts("panas-")  # sudah dingin, jadi kabarnya basi
 
     def current_card(self) -> dict[str, Any] | None:
         for card in self.memory.due_cards(datetime.now()):

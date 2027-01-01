@@ -205,6 +205,7 @@ async function minta(path, body) {
   kabar.textContent = hasil.message;
   sosok.rupa(...(RUPA[hasil.status] ?? ['diam']));
   if (hasil.status === 'selesai') air.denyut();
+  segarkan(); // otaknya baru bangun, jadi keterangan di bawah kolom ketik ikut berubah
   keAwal(baris);
   input.focus();
 }
@@ -229,6 +230,7 @@ const TOMBOL = {
 
 input.addEventListener('input', () => { if (sesi && !ruang.hasAttribute('data-terisi')) api('POST', '/api/warm').catch(() => {}); tulisan(); jagaSepi(); if (!sibuk) sosok.rupa(input.value ? 'simak' : 'diam'); });
 document.addEventListener('keydown', (e) => {
+  if (papan.kembar(e)) { e.preventDefault(); return; }
   const perintah = papan.turun(e);
   if (!sesi) return;
   if (document.activeElement !== input && !(e.key === 'Enter' && document.activeElement?.closest('button'))) input.focus();
@@ -252,7 +254,7 @@ document.addEventListener('keydown', (e) => {
   }
 });
 document.addEventListener('keyup', (e) => papan.naik(e));
-addEventListener('blur', () => papan.lupa());
+addEventListener('blur', () => papan.pergi());
 document.addEventListener('pointerdown', () => papan.lupa(), true);
 document.addEventListener('pointerup', (e) => { if (!e.target.closest('button, input, label, summary') && !String(getSelection())) input.focus(); });
 document.addEventListener('visibilitychange', () => { papan.lupa(); if (!document.hidden) { periksa(); segarkan(); } });

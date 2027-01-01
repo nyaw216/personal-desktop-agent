@@ -539,6 +539,8 @@ def check_laptop(ctx: Context, cmd: Command) -> Outcome:
     if direct := laptop.answer(state, cmd.text):
         message = f"{direct} {message}" if message.startswith("Kemungkinan") else direct
     options = []
+    if direct and message == direct:  # "baterai berapa persen" tidak butuh penyetel laptop
+        return Outcome(message, tuple(details), proof=state)
     app = next((a for a in ctx.apps.values() if hog and hog.lower() in a.name.lower()), None)
     if app:
         options.append((f"Tutup {app.name}", Command("tutup_app", (Item("app", app.id, app.name),))))
