@@ -121,7 +121,9 @@ class Runtime:
                 if time.monotonic() - self._used > _IDLE_SECONDS:
                     self.engine.router.lepas()
                 self._watch_deadlines()
-                if self._game and minutes % 2 == 0:
+                if not self._game:
+                    self.memory.close_alerts("panas-")  # gamenya sudah ditutup
+                elif minutes % 2 == 0:
                     self._watch_heat()
                 if minutes % 5 == 0:
                     self._remember_session()
@@ -186,7 +188,7 @@ class Runtime:
         reading = laptop.gpu()
         if reading.get("throttled") and reading.get("gpu_c", 0) >= 87:
             now = datetime.now()
-            self.memory.add_card(now, f"GPU {reading['gpu_c']}°C dan mulai menahan kecepatan", f"Cek ventilasinya, {'atau turunkan setelan grafis' if self.gaming() else 'dan beri waktu sampai dingin'}.", True, f"panas-{now:%Y%m%d%H}")
+            self.memory.add_card(now, f"GPU {reading['gpu_c']}°C dan mulai menahan kecepatan", "Cek ventilasinya, atau turunkan setelan grafis.", True, f"panas-{now:%Y%m%d%H}")
         elif 0 < reading.get("gpu_c", 0) < _COOLED:
             self.memory.close_alerts("panas-")  # sudah dingin, jadi kabarnya basi
 

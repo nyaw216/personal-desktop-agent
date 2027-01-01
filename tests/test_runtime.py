@@ -102,10 +102,18 @@ def test_a_heat_warning_goes_away_once_it_is_cool_again(rt, monkeypatch):
     reading = {"throttled": True, "gpu_c": 88}
     monkeypatch.setattr(module.laptop, "gpu", lambda: reading)
     rt._watch_heat()
-    assert "grafis" not in rt.current_card()["body"]  # tidak sedang main game
     reading.update(throttled=False, gpu_c=80)
     rt._watch_heat()
     assert rt.current_card()
     reading.update(gpu_c=54)
     rt._watch_heat()
     assert rt.current_card() is None
+
+
+def test_a_heat_warning_from_last_nights_game_is_gone_this_morning(rt, monkeypatch):
+    rt.memory.add_card(datetime.now(), "GPU 87°C", source="panas-2026123123")
+    rt.memory.add_card(datetime.now(), "Minum obat")
+    monkeypatch.setattr(rt._stop, "is_set", iter([False, True]).__next__)
+    monkeypatch.setattr(rt._wake, "wait", lambda seconds: None)
+    rt._background()
+    assert rt.current_card()["title"] == "Minum obat"
