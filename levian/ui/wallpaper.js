@@ -262,7 +262,12 @@ document.addEventListener('keydown', (e) => {
 });
 document.addEventListener('keyup', (e) => papan.naik(e));
 addEventListener('blur', () => papan.pergi());
-document.addEventListener('pointerdown', () => papan.lupa(), true);
+let ditekan = false;
+document.addEventListener('pointerdown', () => { ditekan = true; papan.lupa(); }, true);
+document.addEventListener('pointerup', () => { // dilepas tanpa pernah ditekan: klik pertama sesudah memakai app lain, yang baru mengaktifkan desktop
+  if (!ditekan && sesi) api('POST', '/api/touch').catch(() => {});
+  ditekan = false;
+}, true);
 document.addEventListener('pointerup', (e) => { if (!e.target.closest('button, input, label, summary') && !String(getSelection())) input.focus(); });
 document.addEventListener('visibilitychange', () => { papan.lupa(); if (!document.hidden) { periksa(); segarkan(); } });
 

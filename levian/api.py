@@ -37,7 +37,7 @@ _HEADERS = {
 _MAX_BODY = 16_384
 _WALLPAPER = re.compile(r"https://[0-9a-f]{8,64}\.localhost")
 """Asal halaman yang ditampilkan Lively dari folder paketnya."""
-_DOOR = frozenset({("GET", "/api/home"), ("POST", "/api/command"), ("POST", "/api/choose"), ("POST", "/api/cancel"), ("POST", "/api/correct"), ("POST", "/api/stop"), ("POST", "/api/paste"), ("POST", "/api/warm")})
+_DOOR = frozenset({("GET", "/api/home"), ("POST", "/api/command"), ("POST", "/api/choose"), ("POST", "/api/cancel"), ("POST", "/api/correct"), ("POST", "/api/stop"), ("POST", "/api/paste"), ("POST", "/api/warm"), ("POST", "/api/touch")})
 """Yang boleh dipakai wallpaper: ngobrol dan keadaan maskot. Setelan, kunci, dan obrolan lama tidak."""
 
 
@@ -189,6 +189,11 @@ def create_app(token: str, port: int, runtime: Runtime, door: str = "") -> FastA
         """User mulai mengetik di wallpaper: otaknya disiapkan sebelum pesannya terkirim."""
         runtime.warm()
         return {"ok": True}
+
+    @app.post("/api/touch")
+    def touch() -> dict[str, bool]:
+        """Klik pertama di wallpaper sesudah memakai app lain tidak sampai ke halamannya."""
+        return {"ok": lively.touch()}
 
     @app.post("/api/paste")
     def paste() -> dict[str, str]:

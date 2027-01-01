@@ -47,6 +47,36 @@ def clipboard() -> str:
         return ""
 
 
+_DESKTOP = ("Progman", "WorkerW")
+_PAGE = "Chrome_WidgetWin_1"
+_DOWN, _UP = 0x0201, 0x0202
+
+
+def touch() -> bool:
+    """Mengulang klik user ke halamannya. Klik pertama sesudah memakai app lain hanya mengaktifkan desktop: Lively tidak meneruskannya, jadi halamannya tidak mendapat fokus dan ketikannya hilang."""
+    import win32gui
+
+    here = win32gui.GetCursorPos()
+    if win32gui.GetClassName(win32gui.GetForegroundWindow()) not in _DESKTOP or win32gui.GetClassName(win32gui.GetAncestor(win32gui.WindowFromPoint(here), 2)) not in _DESKTOP:
+        return False  # ada jendela lain di bawah kursor: kliknya bukan untuk wallpaper
+    roots: list[int] = []
+    win32gui.EnumWindows(lambda h, _: roots.append(h) if win32gui.GetClassName(h) in _DESKTOP else None, None)
+    pages: list[int] = []
+    for root in roots:
+        try:
+            win32gui.EnumChildWindows(root, lambda h, _: pages.append(h) if win32gui.GetClassName(h) == _PAGE and win32gui.GetWindowText(h) == "Levian" else None, None)
+        except win32gui.error:  # tidak punya anak
+            continue
+    for page in pages:
+        left, top, right, bottom = win32gui.GetWindowRect(page)
+        if left <= here[0] < right and top <= here[1] < bottom:
+            spot = (here[1] - top) << 16 | (here[0] - left)
+            win32gui.PostMessage(page, _DOWN, 1, spot)
+            win32gui.PostMessage(page, _UP, 0, spot)
+            return True
+    return False
+
+
 def icons_shown() -> bool:
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced") as key:

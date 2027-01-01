@@ -3,6 +3,7 @@
 import json
 import shutil
 import subprocess
+import sys
 
 import pytest
 from fastapi.testclient import TestClient
@@ -72,6 +73,39 @@ def test_door_stays_shut_when_the_wallpaper_is_not_used(tmp_path, app):
     rt, _ = app
     client = TestClient(create_app("rahasia-sesi", 5000, rt), base_url="http://127.0.0.1:5000")
     assert client.get("/api/home", headers={**DOOR, "x-levian-token": ""}).status_code == 403
+
+
+class _Desk:
+    """Susunan jendela tiruan: desktop (1) berisi halaman Levian (2) dan wallpaper lain (3)."""
+    error = OSError
+
+    def __init__(self, front="Progman", under=1, cursor=(1100, 1239)):
+        self.names, self.front, self.under, self.cursor, self.sent = {1: front, 2: "Chrome_WidgetWin_1", 3: "Chrome_WidgetWin_1", 9: "Notepad"}, 1, under, cursor, []
+
+    GetCursorPos = lambda self: self.cursor  # noqa: E731
+    GetForegroundWindow = lambda self: self.front  # noqa: E731
+    GetClassName = lambda self, h: self.names[h]  # noqa: E731
+    WindowFromPoint = lambda self, at: self.under  # noqa: E731
+    GetAncestor = lambda self, h, kind: h  # noqa: E731
+    GetWindowText = lambda self, h: {2: "Levian", 3: "Hujan"}[h]  # noqa: E731
+    GetWindowRect = lambda self, h: (100, 200, 2560, 1440)  # noqa: E731
+    EnumWindows = lambda self, each, extra: [each(h, extra) for h in (1, 9)]  # noqa: E731
+    EnumChildWindows = lambda self, root, each, extra: [each(h, extra) for h in (3, 2)]  # noqa: E731
+    PostMessage = lambda self, *message: self.sent.append(message)  # noqa: E731
+
+
+def test_the_first_click_after_another_app_is_repeated_on_levians_page_only(app, monkeypatch):
+    _, client = app
+    desk = _Desk()
+    monkeypatch.setitem(sys.modules, "win32gui", desk)
+    assert client.post("/api/touch", headers=DOOR, json={}).json() == {"ok": True}
+    assert desk.sent == [(2, 0x201, 1, 1039 << 16 | 1000), (2, 0x202, 0, 1039 << 16 | 1000)]
+
+
+@pytest.mark.parametrize("desk", [_Desk(front="Notepad"), _Desk(under=9), _Desk(cursor=(5, 5))], ids=["app lain di depan", "app lain di bawah kursor", "di luar halaman"])
+def test_a_click_meant_for_something_else_is_not_repeated(monkeypatch, desk):
+    monkeypatch.setitem(sys.modules, "win32gui", desk)
+    assert not lively.touch() and not desk.sent
 
 
 def test_clipboard_is_read_only_through_the_door_and_never_logged(app, monkeypatch, caplog):
