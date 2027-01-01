@@ -14,6 +14,7 @@ Halaman: `/?view=panel|bar|card|settings|chat`. Shell memanggil `window.levian.r
 | `POST /api/stop` | `{ok}`. Berhenti berpikir, atau berhenti sebelum langkah berikutnya |
 | `POST /api/warm` | `{ok}`. Otak dibangunkan lebih dulu, dipanggil begitu user mulai mengetik |
 | `POST /api/paste` | `{text}` dari papan klip Windows. Hanya untuk wallpaper, yang tidak bisa membacanya sendiri |
+| `POST /api/touch` | `{ok}`. Mengulang klik terakhir ke halaman wallpaper, karena klik pertama sesudah memakai app lain hanya mengaktifkan desktop |
 | `GET /api/chats` | `{chats:[{id, at, title}], current}` |
 | `GET /api/chats/{id}` | `{messages:[{id, at, role:"user"\|"levian", text, data}], waiting: null \| Reply}` |
 | `POST /api/chats` · `POST /api/chats/{id}/open` | `{current}`. Obrolan baru, atau lanjutkan yang lama |
@@ -33,7 +34,7 @@ Halaman: `/?view=panel|bar|card|settings|chat`. Shell memanggil `window.levian.r
 | `GET /api/outbox` | `{entries:[{id, at, purpose, body, usd}]}` isi persis setiap kiriman hari ini |
 | `DELETE /api/outbox` | `{deleted}` |
 
-**Wallpaper.** Halaman wallpaper di Lively memakai token sendiri dan hanya bisa memanggil `home`, `command`, `choose`, `cancel`, `correct`, `stop`, `paste`, dan `warm`, selama setelannya menyala.
+**Wallpaper.** Halaman wallpaper di Lively memakai token sendiri dan hanya bisa memanggil `home`, `command`, `choose`, `cancel`, `correct`, `stop`, `paste`, `warm`, dan `touch`, selama setelannya menyala.
 
 Aliran NDJSON, satu kejadian per baris: `{type:"pikir"}` · `{type:"paham", meaning}` · `{type:"jawab", text}` · `{type:"langkah", steps}` · `{type:"akhir", reply: Reply}`. Baris terakhir selalu `akhir`, kecuali Levian ditutup di tengah jalan.
 
