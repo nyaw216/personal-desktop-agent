@@ -136,6 +136,18 @@ def test_package_is_complete_and_carries_no_secret_after_goodbye(home):
     assert not any("token-rahasia" in p.read_text(encoding="utf-8", errors="ignore") for p in folder.rglob("*") if p.is_file())
 
 
+def test_the_page_can_tell_that_it_was_updated(home, monkeypatch, tmp_path):
+    wall = lively.Lively()
+    mark = lambda: json.loads((wall.install() / "versi.json").read_text(encoding="utf-8"))["versi"]  # noqa: E731
+    first = mark()
+    assert mark() == first
+    shutil.copytree(config.ROOT / "levian/ui", tmp_path / "baru/levian/ui")
+    with (tmp_path / "baru/levian/ui/tombol.js").open("a", encoding="utf-8") as script:
+        script.write("// berubah")
+    monkeypatch.setattr(config, "ROOT", tmp_path / "baru")
+    assert mark() != first
+
+
 def test_without_lively_nothing_is_written(tmp_path, monkeypatch):
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
     wall = lively.Lively()

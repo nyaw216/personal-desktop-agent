@@ -93,6 +93,11 @@ function keterangan(b) {
 
 // Sambungan
 
+async function versi() {
+  try { return (await (await fetch('./versi.json', { cache: 'no-store' })).json()).versi; } catch { return null; }
+}
+const versiku = versi();
+
 async function periksa() {
   let baru = null;
   try {
@@ -101,6 +106,8 @@ async function periksa() {
   } catch { /* berkasnya memang tidak ada selama Levian mati */ }
   if (!baru) { if (sesi) mati(); return; }
   if (sesi && sesi.token === baru.token) return;
+  const kini = await versi();
+  if (kini && kini !== await versiku) { location.reload(); return; } // Levian baru diperbarui
   try {
     sambungkan(baru.port, baru.token);
     const b = await api('GET', '/api/home');

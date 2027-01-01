@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -17,6 +18,8 @@ from levian import config
 
 _FOLDER = "levian"
 _SESSION = "sesi.json"
+_VERSION = "versi.json"
+"""Halaman yang sudah tampil membandingkannya, lalu memuat ulang dirinya setelah Levian diperbarui."""
 _PARTS = ("wallpaper.html", "wallpaper.css", "wallpaper.js", "laut.js", "tombol.js", "wallpaper.jpg", "LivelyInfo.json", "app.css", "maskot.css", "core.js", "maskot.js", "pesan.js")
 _KEYBOARD = 2
 """Nilai `InputForward` di Lively untuk mouse dan keyboard."""
@@ -100,6 +103,8 @@ class Lively:
         folder.mkdir(parents=True, exist_ok=True)
         for name in _PARTS:
             shutil.copyfile(config.ROOT / "levian/ui" / name, folder / name)
+        mark = hashlib.sha256(b"".join((folder / name).read_bytes() for name in _PARTS)).hexdigest()[:12]
+        (folder / _VERSION).write_text(json.dumps({"versi": mark}), encoding="utf-8")
         return folder
 
     def open(self) -> None:
