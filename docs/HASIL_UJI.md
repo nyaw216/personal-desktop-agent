@@ -34,6 +34,16 @@ Kunci set ini ditulis untuk Levian yang hanya menjalankan satu perintah, jadi ja
 
 Hitungan yang ditulis otak diperiksa mesin saat jawabannya keluar: persamaan yang tidak cocok menghentikan jawaban itu, lalu otak menulis ulang sekali. Yang diperiksa hanya persamaan angka yang utuh. Rumus dengan huruf dan langkah yang salah alur tidak tertangkap.
 
+### Di wallpaper sungguhan
+
+Dicoba di Windows 11 (build 26300) dengan Lively 2.2.1, lewat klik dan ketikan buatan di desktop asli. Tiga masalah baru ketahuan di situ dan sudah diperbaiki:
+
+- Setelah wallpaper diklik, setiap tombol datang dua kali: sekali dari Windows, sekali titipan Lively, dengan urutan yang tidak tentu. Kembarannya dibuang.
+- Klik pertama sesudah memakai app lain hanya mengaktifkan desktop, jadi ketikannya hilang. Levian mengulang klik itu ke halamannya sendiri.
+- Halaman yang sudah tampil tetap memakai skrip lama setelah Levian diperbarui. Sekarang ia memuat ulang dirinya.
+
+Belum dicoba: papan ketik dan mouse sungguhan, lebih dari satu monitor, dan Windows versi lain.
+
 ## Percakapan: persona yang berperan
 
 Kalimat tunggal tidak cukup untuk menguji asisten yang diajak ngobrol. Di uji ini, sebuah AI lain memerankan 12 orang berbeda. Tiap orang memakai Levian delapan giliran di laptop tiruan, menulis dulu harapannya, melihat jawaban dan kejadian sebenarnya, lalu memberi nilai: pas, kurang, atau salah. Kalau kesal, mereka mengulang, meralat, atau pindah permintaan.

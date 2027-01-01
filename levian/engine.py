@@ -562,7 +562,7 @@ class Engine(Learning, Scheduling, Reminding):
             seen += [_Seen(s.action, dict(row), noted["message"] if n == 0 else "") for n, (s, row) in enumerate(zip(written, noted["steps"] or [_row(self._label_of(s), "tanya") for s in written]))]
         fresh = lambda s: not any(s.action == w.action and (a <= b or b <= a) for w in written for a, b in [(set(study.words(s.target)), set(study.words(w.target)))])  # noqa: E731
         for _ in range(_ROUNDS):
-            looks = [s for s in plan.steps if s.action in _READS and _key(s) not in done]
+            looks = [s for s in plan.steps if s.action in _READS and _key(s) not in done and not (s.action == "hitung" and re.fullmatch(r"[\d.,\s]+", s.target))]  # satu angka saja tidak perlu dihitung
             if not looks:
                 break
             waiting = tuple(s for s in plan.steps if s.action not in _READS)
